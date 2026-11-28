@@ -314,6 +314,121 @@ describe('runPrepare & runPublish pipeline', () => {
     expect(stateAfterDryRun['900']?.platforms).toBeUndefined();
   });
 
+  it('leaves a repo unrecorded when all platforms are skipped (disabled or dry-run) or none return ok, so it is picked up again later', async () => {
+    const dir = await makeTempDir();
+    const statePath = path.join(dir, 'state', 'posted.json');
+    const draftsPath = path.join(dir, 'drafts.json');
+    const cardsDir = path.join(dir, 'cards');
+
+    await saveState(statePath, {
+      '100': { name: 'old-repo', announcedAt: '2026-11-01T00:00:00.000Z' },
+    });
+
+    const repo = makeGitHubRepo({
+      id: 808,
+      name: 'unrecorded-candidate',
+      full_name: 'WebDesigner786/unrecorded-candidate',
+    });
+    const fetchFn = makeMockGitHubFetch([repo]);
+
+    await runPrepare({
+      username: 'WebDesigner786',
+      statePath,
+      draftsPath,
+      cardsDir,
+      cardsRepo: 'WebDesigner786/social-autopilot',
+      cardsBranch: 'main',
+      dryRun: true,
+      fetchFn,
+      logger: () => {},
+    });
+
+    // 1) All platforms disabled (live mode): must NOT record repo in state/posted.json
+    const allDisabled = await runPublish({
+      statePath,
+      draftsPath,
+      dryRun: false,
+      env: {
+        ENABLE_LINKEDIN: 'false',
+        ENABLE_FACEBOOK: 'false',
+        ENABLE_INSTAGRAM: 'false',
+        ENABLE_X: 'false',
+      },
+      logger: () => {},
+    });
+
+    expect(allDisabled.hasFailures).toBe(false);
+    expect(allDisabled.stateUpdated).toBe(false);
+    expect((await loadState(statePath))['808']).toBeUndefined();
+
+    // 2) Enabled platform returns dryRun: true even when global dryRun is false: must NOT record repo
+    const perPlatformDryRun: PlatformPublisher[] = [
+      {
+        name: 'linkedin',
+        envFlag: 'ENABLE_LINKEDIN',
+        isEnabled: () => true,
+        async publish() {
+          return { status: 'ok', dryRun: true, detail: 'platform-level dry-run' };
+        },
+      },
+    ];
+    const dryRunPlatformResult = await runPublish({
+      statePath,
+      draftsPath,
+      dryRun: false,
+      env: { ENABLE_LINKEDIN: 'true' },
+      platforms: perPlatformDryRun,
+      logger: () => {},
+    });
+
+    expect(dryRunPlatformResult.hasFailures).toBe(false);
+    expect(dryRunPlatformResult.stateUpdated).toBe(false);
+    expect(dryRunPlatformResult.reports[0]?.results[0]?.action).toBe('dry-run');
+    expect((await loadState(statePath))['808']).toBeUndefined();
+
+    // 3) All enabled platforms fail (zero live "ok"): must NOT record repo as announced
+    const allFailingPlatforms: PlatformPublisher[] = [
+      {
+        name: 'linkedin',
+        envFlag: 'ENABLE_LINKEDIN',
+        isEnabled: () => true,
+        async publish() {
+          throw new Error('LinkedIn 503');
+        },
+      },
+    ];
+    const allFailedResult = await runPublish({
+      statePath,
+      draftsPath,
+      dryRun: false,
+      env: { ENABLE_LINKEDIN: 'true' },
+      platforms: allFailingPlatforms,
+      logger: () => {},
+    });
+
+    expect(allFailedResult.hasFailures).toBe(true);
+    expect(allFailedResult.stateUpdated).toBe(false);
+    expect(allFailedResult.reports[0]?.results[0]?.stateStatus).toBeUndefined();
+    expect((await loadState(statePath))['808']).toBeUndefined();
+
+    // Subsequent prepare still picks up the unrecorded repo as a new candidate
+    const nextPrepare = await runPrepare({
+      username: 'WebDesigner786',
+      statePath,
+      draftsPath,
+      cardsDir,
+      cardsRepo: 'WebDesigner786/social-autopilot',
+      cardsBranch: 'main',
+      dryRun: true,
+      fetchFn,
+      logger: () => {},
+    });
+
+    expect(nextPrepare.hasDraft).toBe(true);
+    expect(nextPrepare.drafts.items[0]?.repo.id).toBe(808);
+    expect(nextPrepare.drafts.items[0]?.selectionReason).toBe('new-candidate');
+  });
+
   it('refuses to run prepare when state/posted.json does not exist', async () => {
     const dir = await makeTempDir();
     await expect(

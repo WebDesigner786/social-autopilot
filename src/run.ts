@@ -624,19 +624,27 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
             action: 'disabled',
             detail: outcome.reason,
           });
+        } else if (options.dryRun || outcome.dryRun) {
+          results.push({
+            platform: publisher.name,
+            action: 'dry-run',
+            detail: outcome.detail,
+          });
         } else {
           attemptedStatuses[publisher.name] = 'ok';
           results.push({
             platform: publisher.name,
-            action: options.dryRun ? 'dry-run' : 'posted',
-            stateStatus: options.dryRun ? undefined : 'ok',
+            action: 'posted',
+            stateStatus: 'ok',
             detail: outcome.detail,
           });
         }
       } catch (error) {
         const failureStatus = formatPlatformFailureReason(error);
         hasFailures = true;
-        attemptedStatuses[publisher.name] = failureStatus;
+        if (!options.dryRun) {
+          attemptedStatuses[publisher.name] = failureStatus;
+        }
         log(`[ERROR][${publisher.name}] Failed for "${item.repo.fullName}": ${failureStatus}`);
         results.push({
           platform: publisher.name,
@@ -648,9 +656,15 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     }
 
     const attemptedCount = Object.keys(attemptedStatuses).length;
+    const hasNewLiveSuccess = Object.values(attemptedStatuses).some((status) => status === 'ok');
+    const alreadyHasLiveSuccess = Object.values(existingRecord?.platforms ?? {}).some(
+      (status) => status === 'ok',
+    );
+    const shouldPersistState =
+      !options.dryRun && attemptedCount > 0 && (hasNewLiveSuccess || alreadyHasLiveSuccess);
     let itemStateUpdated = false;
 
-    if (!options.dryRun && attemptedCount > 0) {
+    if (shouldPersistState) {
       postedState = mergePublishResultsIntoState(
         postedState,
         item.repo.id,
@@ -661,10 +675,19 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       await saveState(options.statePath, postedState);
       itemStateUpdated = true;
       anyStateUpdated = true;
-    } else if (!options.dryRun && attemptedCount === 0) {
-      log(
-        `No enabled pending platforms were attempted for "${item.repo.fullName}"; leaving state/posted.json unchanged.`,
-      );
+    } else {
+      for (const row of results) {
+        if (row.action !== 'already-posted') {
+          row.stateStatus = undefined;
+        }
+      }
+      if (!options.dryRun) {
+        log(
+          attemptedCount === 0
+            ? `All platforms were skipped (disabled or dry-run) for "${item.repo.fullName}"; leaving state/posted.json unchanged so it will be picked up again later.`
+            : `No enabled platform returned "ok" for "${item.repo.fullName}"; leaving state/posted.json unchanged so it will be picked up again later.`,
+        );
+      }
     }
 
     reports.push({

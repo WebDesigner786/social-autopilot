@@ -1,0 +1,34 @@
+{
+  "name": "social-autopilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub Actions automation that detects new public GitHub repos for WebDesigner786 and announces them across social platforms.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "baseline": "tsx src/cli/baseline.ts",
+    "detect": "tsx src/cli/detect.ts",
+    "copy": "tsx src/cli/copy.ts",
+    "card": "tsx src/cli/card.ts",
+    "run:prepare": "tsx src/run.ts prepare",
+    "run:publish": "tsx src/run.ts publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@fontsource/geist": "^5.3.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "satori": "^0.63.2",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,140 @@
+name: Announce New Repos
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'Optional repo name to force-announce (e.g. my-app or owner/my-app)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Run in dry-run mode (preview only, do not post or update state)'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: social-autopilot-announce
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      has_draft: ${{ steps.prepare.outputs.has_draft }}
+      repo_name: ${{ steps.prepare.outputs.repo_name }}
+      dry_run: ${{ steps.mode.outputs.dry_run }}
+    steps:
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare candidate draft and render cards
+        id: prepare
+        run: npm run run:prepare -- --drafts drafts.json
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          FORCE_REPO: ${{ inputs.repo }}
+          GITHUB_USERNAME: WebDesigner786
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          CARDS_REPO: ${{ github.repository }}
+          CARDS_BRANCH: ${{ github.ref_name }}
+          ENABLE_LINKEDIN: ${{ vars.ENABLE_LINKEDIN || 'false' }}
+          ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
+          ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
+          ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+
+      - name: Commit generated cards
+        if: ${{ steps.mode.outputs.dry_run != 'true' && steps.prepare.outputs.has_draft == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cards
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: add cards for ${{ steps.prepare.outputs.repo_name }} [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push
+          fi
+
+      - name: Upload drafts artifact
+        if: ${{ steps.prepare.outputs.has_draft == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: drafts
+          path: drafts.json
+          retention-days: 7
+
+  publish:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.has_draft == 'true' }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout latest branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download drafts artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: drafts
+          path: .
+
+      - name: Publish to enabled platforms and update state
+        run: npm run run:publish -- --drafts drafts.json
+        env:
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          ENABLE_LINKEDIN: ${{ vars.ENABLE_LINKEDIN || 'false' }}
+          ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
+          ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
+          ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+
+      - name: Commit state updates
+        if: ${{ !cancelled() && needs.prepare.outputs.dry_run != 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/posted.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update state [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push
+          fi

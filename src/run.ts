@@ -1,0 +1,777 @@
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { generateProjectCards } from './card.js';
+import {
+  generateCopy,
+  getPrimaryLink,
+  truncateReadme,
+  X_LINK_PLACEHOLDER,
+  type GeneratedCopy,
+  type RepoCopyInput,
+} from './copy.js';
+import {
+  getCardsBranch,
+  getCardsDir,
+  getCardsRepo,
+  getGeminiApiKey,
+  getGeminiModel,
+  getGitHubToken,
+  getGitHubUsername,
+  getStateFilePath,
+  isDryRun,
+  loadDotEnv,
+} from './env.js';
+import {
+  detectCandidates,
+  fetchRepoByName,
+  fetchRepoLogo,
+  fetchRepoReadme,
+  resolveLiveUrl,
+  type FetchLike,
+} from './github.js';
+import {
+  ALL_PLATFORMS,
+  PLATFORM_NAMES,
+  type PlatformName,
+  type PlatformPostPayload,
+  type PlatformPublisher,
+} from './platforms/index.js';
+import {
+  getRetryableRepoEntries,
+  isPlatformSucceeded,
+  loadState,
+  mergePublishResultsIntoState,
+  saveState,
+  type PlatformStatuses,
+} from './state.js';
+
+export const DEFAULT_DRAFTS_FILE = 'drafts.json';
+export const MAX_CANDIDATES_PER_RUN = 1;
+
+export type SelectionReason = 'new-candidate' | 'retry-failed-platforms' | 'forced';
+
+const cardAssetMetaSchema = z.object({
+  fileName: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  bytes: z.number().int().nonnegative(),
+  filePath: z.string().min(1),
+  publicUrl: z.string().url(),
+});
+
+const draftItemSchema = z.object({
+  selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'forced']),
+  repo: z.object({
+    id: z.number().int().positive(),
+    name: z.string().min(1),
+    fullName: z.string().min(1),
+    htmlUrl: z.string().url(),
+    description: z.string().nullable(),
+    liveUrl: z.string().nullable(),
+    primaryLink: z.string().url(),
+    language: z.string().nullable(),
+    topics: z.array(z.string()),
+  }),
+  copySource: z.enum(['gemini', 'fallback']),
+  copyModel: z.string().min(1),
+  copyFallbackReason: z.string().optional(),
+  copy: z.object({
+    linkedin: z.string().min(1),
+    facebook: z.string().min(1),
+    instagram: z.string().min(1),
+    x: z.string().min(1),
+    hashtags: z.array(z.string()),
+    cardTitle: z.string().min(1),
+    cardTagline: z.string().min(1),
+    techStack: z.array(z.string()),
+  }),
+  xResolvedText: z.string().min(1),
+  cards: z.object({
+    usedLogo: z.boolean(),
+    logoPath: z.string().nullable(),
+    monogram: z.string().min(1),
+    written: z.boolean(),
+    portrait: cardAssetMetaSchema,
+    landscape: cardAssetMetaSchema,
+  }),
+  alreadySucceededPlatforms: z.array(z.enum(PLATFORM_NAMES)),
+});
+
+export const draftsFileSchema = z.object({
+  version: z.literal(1),
+  generatedAt: z.string().min(1),
+  dryRun: z.boolean(),
+  forcedRepo: z.string().nullable(),
+  items: z.array(draftItemSchema).max(MAX_CANDIDATES_PER_RUN),
+});
+
+export type DraftItem = z.infer<typeof draftItemSchema>;
+export type DraftsFile = z.infer<typeof draftsFileSchema>;
+
+export interface PrepareOptions {
+  username?: string;
+  githubToken?: string;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  statePath: string;
+  draftsPath: string;
+  cardsDir: string;
+  cardsRepo: string;
+  cardsBranch: string;
+  dryRun: boolean;
+  forcedRepo?: string;
+  env?: NodeJS.ProcessEnv;
+  platforms?: readonly PlatformPublisher[];
+  fetchFn?: FetchLike;
+  stepSummaryPath?: string;
+  githubOutputPath?: string;
+  logger?: (message: string) => void;
+}
+
+export interface PrepareResult {
+  drafts: DraftsFile;
+  hasDraft: boolean;
+  summaryMarkdown: string;
+}
+
+export interface PlatformExecutionRecord {
+  platform: PlatformName;
+  action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
+  stateStatus?: string;
+  detail: string;
+}
+
+export interface RepoPublishReport {
+  repoId: number;
+  repoName: string;
+  fullName: string;
+  results: PlatformExecutionRecord[];
+  stateUpdated: boolean;
+}
+
+export interface PublishOptions {
+  statePath: string;
+  draftsPath: string;
+  dryRun: boolean;
+  env?: NodeJS.ProcessEnv;
+  platforms?: readonly PlatformPublisher[];
+  stepSummaryPath?: string;
+  logger?: (message: string) => void;
+}
+
+export interface PublishResult {
+  reports: RepoPublishReport[];
+  hasFailures: boolean;
+  stateUpdated: boolean;
+  summaryMarkdown: string;
+}
+
+export function resolveXText(templateText: string, primaryLink: string): string {
+  return templateText.split(X_LINK_PLACEHOLDER).join(primaryLink);
+}
+
+export function parseForcedRepoInput(
+  rawRepo: string,
+  defaultOwner: string,
+): { owner: string; repoName: string } {
+  const trimmed = rawRepo.trim();
+  if (!trimmed) {
+    throw new Error('Forced repo input cannot be empty.');
+  }
+
+  if (trimmed.includes('/')) {
+    const [owner, repoName, ...rest] = trimmed.split('/');
+    if (!owner || !repoName || rest.length > 0) {
+      throw new Error(`Invalid repository identifier "${trimmed}". Expected <repo-name> or <owner>/<repo-name>.`);
+    }
+    return { owner, repoName };
+  }
+
+  return { owner: defaultOwner, repoName: trimmed };
+}
+
+export function formatPrepareStepSummary(drafts: DraftsFile): string {
+  const modeBadge = drafts.dryRun ? 'DRY RUN (no cards committed, publish will not post)' : 'LIVE (awaiting production approval)';
+  const lines: string[] = [
+    '## Social Autopilot — Prepare Summary',
+    '',
+    `- **Mode:** ${modeBadge}`,
+    `- **Generated at:** \`${drafts.generatedAt}\``,
+  ];
+
+  if (drafts.forcedRepo) {
+    lines.push(`- **Forced repository:** \`${drafts.forcedRepo}\``);
+  }
+
+  if (drafts.items.length === 0) {
+    lines.push('', 'No new eligible repositories or pending platform retries found. Publish job will be skipped.');
+    return `${lines.join('\n')}\n`;
+  }
+
+  for (const item of drafts.items) {
+    lines.push(
+      '',
+      `### Candidate: \`${item.repo.fullName}\``,
+      '',
+      `- **Selection reason:** \`${item.selectionReason}\``,
+      `- **Repository:** ${item.repo.htmlUrl}`,
+      `- **Live URL:** ${item.repo.liveUrl ?? '_None (using GitHub repository URL)_'}`,
+      `- **Primary Link:** ${item.repo.primaryLink}`,
+      `- **Copy Source:** \`${item.copySource}\` (\`${item.copyModel}\`)${item.copyFallbackReason ? ` — _${item.copyFallbackReason}_` : ''}`,
+      `- **Card Title:** ${item.copy.cardTitle}`,
+      `- **Card Tagline:** ${item.copy.cardTagline}`,
+      `- **Tech Stack:** ${item.copy.techStack.map((t) => `\`${t}\``).join(', ')}`,
+      `- **Hashtags:** ${item.copy.hashtags.join(' ')}`,
+    );
+
+    if (item.alreadySucceededPlatforms.length > 0) {
+      lines.push(
+        `- **Already posted (will skip for idempotency):** ${item.alreadySucceededPlatforms.map((p) => `\`${p}\``).join(', ')}`,
+      );
+    }
+
+    lines.push(
+      '',
+      '#### Branded Cards (JPEG)',
+      '',
+      '| Variant | Dimensions | Size | Public URL |',
+      '| --- | --- | --- | --- |',
+      `| Portrait (4:5) | ${item.cards.portrait.width}×${item.cards.portrait.height} | ${(item.cards.portrait.bytes / 1024).toFixed(1)} KB | [portrait.jpg](${item.cards.portrait.publicUrl}) |`,
+      `| Landscape | ${item.cards.landscape.width}×${item.cards.landscape.height} | ${(item.cards.landscape.bytes / 1024).toFixed(1)} KB | [landscape.jpg](${item.cards.landscape.publicUrl}) |`,
+      '',
+      `> Logo source: ${item.cards.usedLogo ? `repo asset (\`${item.cards.logoPath ?? 'logo'}\`)` : `monogram (\`${item.cards.monogram}\`)`}`,
+      '',
+      `#### LinkedIn Draft (${item.copy.linkedin.length} chars)`,
+      '',
+      '```text',
+      item.copy.linkedin,
+      '```',
+      '',
+      `#### Facebook Draft (${item.copy.facebook.length} chars)`,
+      '',
+      '```text',
+      item.copy.facebook,
+      '```',
+      '',
+      `#### Instagram Draft (${item.copy.instagram.length} chars)`,
+      '',
+      '```text',
+      item.copy.instagram,
+      '```',
+      '',
+      `#### X Draft (${item.copy.x.length} chars with placeholder / ${item.xResolvedText.length} chars resolved)`,
+      '',
+      '```text',
+      item.xResolvedText,
+      '```',
+    );
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+export function formatPublishStepSummary(reports: readonly RepoPublishReport[], dryRun: boolean): string {
+  const lines: string[] = [
+    '## Social Autopilot — Publish Summary',
+    '',
+    `- **Mode:** ${dryRun ? 'DRY RUN (no posts sent, state/posted.json unchanged)' : 'LIVE'}`,
+  ];
+
+  if (reports.length === 0) {
+    lines.push('', 'No draft items to publish.');
+    return `${lines.join('\n')}\n`;
+  }
+
+  for (const report of reports) {
+    lines.push(
+      '',
+      `### \`${report.fullName}\` (state updated: \`${report.stateUpdated}\`)`,
+      '',
+      '| Platform | Action | Recorded Status | Detail |',
+      '| --- | --- | --- | --- |',
+    );
+
+    for (const row of report.results) {
+      lines.push(
+        `| ${row.platform} | \`${row.action}\` | ${row.stateStatus ? `\`${row.stateStatus}\`` : '—'} | ${row.detail} |`,
+      );
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+async function appendStepSummary(markdown: string, summaryPath?: string): Promise<void> {
+  if (!summaryPath) return;
+  await appendFile(summaryPath, `\n${markdown}\n`, 'utf8');
+}
+
+async function writeGitHubOutputs(
+  outputs: Record<string, string>,
+  outputPath?: string,
+): Promise<void> {
+  if (!outputPath) return;
+  const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`);
+  await appendFile(outputPath, `${lines.join('\n')}\n`, 'utf8');
+}
+
+interface SelectedRepoTarget {
+  selectionReason: SelectionReason;
+  owner: string;
+  repoName: string;
+  defaultBranch?: string;
+}
+
+export async function runPrepare(options: PrepareOptions): Promise<PrepareResult> {
+  const env = options.env ?? process.env;
+  const log = options.logger ?? ((msg: string) => console.error(msg));
+  const platforms = options.platforms ?? ALL_PLATFORMS;
+  const username = options.username?.trim() || getGitHubUsername(env);
+
+  // Refuse to run if state/posted.json does not exist yet.
+  const postedState = await loadState(options.statePath);
+
+  const enabledPlatformNames = platforms
+    .filter((platform) => platform.isEnabled(env))
+    .map((platform) => platform.name);
+
+  let target: SelectedRepoTarget | null = null;
+  const forcedRepo = options.forcedRepo?.trim() || null;
+
+  if (forcedRepo) {
+    const parsed = parseForcedRepoInput(forcedRepo, username);
+    target = {
+      selectionReason: 'forced',
+      owner: parsed.owner,
+      repoName: parsed.repoName,
+    };
+  } else {
+    const retryable = getRetryableRepoEntries(postedState, enabledPlatformNames);
+    const firstRetry = retryable[0];
+    if (firstRetry) {
+      log(
+        `Found partially-failed repo "${firstRetry.record.name}" needing retry for: ${firstRetry.failedPlatforms.join(', ')}.`,
+      );
+      target = {
+        selectionReason: 'retry-failed-platforms',
+        owner: username,
+        repoName: firstRetry.record.name,
+      };
+    } else {
+      const candidates = await detectCandidates({
+        username,
+        token: options.githubToken,
+        postedState,
+        fetchFn: options.fetchFn,
+      });
+      const firstCandidate = candidates[0];
+      if (firstCandidate) {
+        const [owner, repoName] = firstCandidate.fullName.split('/');
+        target = {
+          selectionReason: 'new-candidate',
+          owner: owner || username,
+          repoName: repoName || firstCandidate.name,
+        };
+      }
+    }
+  }
+
+  const items: DraftItem[] = [];
+
+  if (target) {
+    const repo = await fetchRepoByName(target.owner, target.repoName, {
+      token: options.githubToken,
+      fetchFn: options.fetchFn,
+    });
+    const [readme, logoAsset] = await Promise.all([
+      fetchRepoReadme(target.owner, repo.name, {
+        token: options.githubToken,
+        fetchFn: options.fetchFn,
+      }),
+      fetchRepoLogo(target.owner, repo.name, repo.default_branch ?? 'main', {
+        token: options.githubToken,
+        fetchFn: options.fetchFn,
+      }),
+    ]);
+
+    const liveUrl = resolveLiveUrl(repo.homepage, readme);
+    const copyInput: RepoCopyInput = {
+      name: repo.name,
+      description: repo.description,
+      readme: truncateReadme(readme),
+      language: repo.language,
+      topics: repo.topics ?? [],
+      homepageUrl: liveUrl,
+      repoUrl: repo.html_url,
+    };
+
+    const copyResult = await generateCopy(copyInput, {
+      apiKey: options.geminiApiKey,
+      model: options.geminiModel,
+      fetchFn: options.fetchFn,
+    });
+
+    const cardsResult = await generateProjectCards(
+      {
+        repoName: repo.name,
+        cardTitle: copyResult.copy.cardTitle,
+        cardTagline: copyResult.copy.cardTagline,
+        techStack: copyResult.copy.techStack,
+        language: repo.language,
+        logoBytes: logoAsset?.bytes ?? null,
+      },
+      {
+        outputRootDir: options.cardsDir,
+        cardsRepo: options.cardsRepo,
+        cardsBranch: options.cardsBranch,
+        dryRun: options.dryRun,
+      },
+    );
+
+    const primaryLink = getPrimaryLink({ homepageUrl: liveUrl, repoUrl: repo.html_url });
+    const existingRecord = postedState[String(repo.id)];
+    const alreadySucceededPlatforms = PLATFORM_NAMES.filter((platform) =>
+      isPlatformSucceeded(existingRecord, platform),
+    );
+
+    items.push({
+      selectionReason: target.selectionReason,
+      repo: {
+        id: repo.id,
+        name: repo.name,
+        fullName: repo.full_name,
+        htmlUrl: repo.html_url,
+        description: repo.description?.trim() || null,
+        liveUrl,
+        primaryLink,
+        language: repo.language,
+        topics: [...(repo.topics ?? [])],
+      },
+      copySource: copyResult.source,
+      copyModel: copyResult.model,
+      copyFallbackReason: copyResult.fallbackReason,
+      copy: copyResult.copy,
+      xResolvedText: resolveXText(copyResult.copy.x, primaryLink),
+      cards: {
+        usedLogo: cardsResult.usedLogo,
+        logoPath: logoAsset?.path ?? null,
+        monogram: cardsResult.monogram,
+        written: cardsResult.written,
+        portrait: {
+          fileName: cardsResult.portrait.fileName,
+          width: cardsResult.portrait.width,
+          height: cardsResult.portrait.height,
+          bytes: cardsResult.portrait.bytes,
+          filePath: cardsResult.portrait.filePath,
+          publicUrl: cardsResult.portrait.publicUrl,
+        },
+        landscape: {
+          fileName: cardsResult.landscape.fileName,
+          width: cardsResult.landscape.width,
+          height: cardsResult.landscape.height,
+          bytes: cardsResult.landscape.bytes,
+          filePath: cardsResult.landscape.filePath,
+          publicUrl: cardsResult.landscape.publicUrl,
+        },
+      },
+      alreadySucceededPlatforms,
+    });
+  }
+
+  const drafts: DraftsFile = {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    dryRun: options.dryRun,
+    forcedRepo,
+    items,
+  };
+
+  await mkdir(path.dirname(path.resolve(options.draftsPath)), { recursive: true });
+  await writeFile(options.draftsPath, `${JSON.stringify(drafts, null, 2)}\n`, 'utf8');
+
+  const summaryMarkdown = formatPrepareStepSummary(drafts);
+  await appendStepSummary(summaryMarkdown, options.stepSummaryPath);
+  await writeGitHubOutputs(
+    {
+      has_draft: items.length > 0 ? 'true' : 'false',
+      repo_name: items[0]?.repo.name ?? '',
+    },
+    options.githubOutputPath,
+  );
+
+  log(
+    items.length > 0
+      ? `Prepared draft for "${items[0]!.repo.fullName}" (dryRun=${options.dryRun}, written to ${options.draftsPath}).`
+      : `No candidates to prepare (dryRun=${options.dryRun}, empty drafts written to ${options.draftsPath}).`,
+  );
+
+  return {
+    drafts,
+    hasDraft: items.length > 0,
+    summaryMarkdown,
+  };
+}
+
+function buildPayloadForPlatform(item: DraftItem, platform: PlatformName): PlatformPostPayload {
+  const copy: GeneratedCopy = item.copy;
+  const textByPlatform: Record<PlatformName, string> = {
+    linkedin: copy.linkedin,
+    facebook: copy.facebook,
+    instagram: copy.instagram,
+    x: item.xResolvedText,
+  };
+
+  return {
+    repoId: item.repo.id,
+    repoName: item.repo.name,
+    fullName: item.repo.fullName,
+    repoUrl: item.repo.htmlUrl,
+    liveUrl: item.repo.liveUrl,
+    primaryLink: item.repo.primaryLink,
+    text: textByPlatform[platform],
+    hashtags: copy.hashtags,
+    cardTitle: copy.cardTitle,
+    cardTagline: copy.cardTagline,
+    portraitImagePath: item.cards.portrait.filePath,
+    portraitImageUrl: item.cards.portrait.publicUrl,
+    landscapeImagePath: item.cards.landscape.filePath,
+    landscapeImageUrl: item.cards.landscape.publicUrl,
+  };
+}
+
+function formatPlatformFailureReason(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const cleaned = raw.replace(/\s+/g, ' ').trim() || 'unknown error';
+  return `failed: ${cleaned.slice(0, 240)}`;
+}
+
+export async function runPublish(options: PublishOptions): Promise<PublishResult> {
+  const env = options.env ?? process.env;
+  const log = options.logger ?? ((msg: string) => console.log(msg));
+  const platforms = options.platforms ?? ALL_PLATFORMS;
+
+  let rawDrafts: string;
+  try {
+    rawDrafts = await readFile(options.draftsPath, 'utf8');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not read drafts artifact at "${options.draftsPath}": ${message}`);
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(rawDrafts);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid JSON in drafts artifact "${options.draftsPath}": ${message}`);
+  }
+
+  const parsedDrafts = draftsFileSchema.safeParse(parsedJson);
+  if (!parsedDrafts.success) {
+    const issues = parsedDrafts.error.issues
+      .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Drafts artifact "${options.draftsPath}" failed validation: ${issues}`);
+  }
+
+  // Refuse to publish if state/posted.json does not exist yet.
+  let postedState = await loadState(options.statePath);
+  const reports: RepoPublishReport[] = [];
+  let hasFailures = false;
+  let anyStateUpdated = false;
+
+  for (const item of parsedDrafts.data.items) {
+    const existingRecord = postedState[String(item.repo.id)];
+    const results: PlatformExecutionRecord[] = [];
+    const attemptedStatuses: PlatformStatuses = {};
+
+    for (const publisher of platforms) {
+      if (!publisher.isEnabled(env)) {
+        results.push({
+          platform: publisher.name,
+          action: 'disabled',
+          detail: `${publisher.envFlag} is not set to "true"`,
+        });
+        continue;
+      }
+
+      if (isPlatformSucceeded(existingRecord, publisher.name)) {
+        log(
+          `[IDEMPOTENT][${publisher.name}] Skipping "${item.repo.fullName}" — already marked "ok" in state.`,
+        );
+        results.push({
+          platform: publisher.name,
+          action: 'already-posted',
+          stateStatus: 'ok',
+          detail: 'already recorded as ok in state/posted.json',
+        });
+        continue;
+      }
+
+      const payload = buildPayloadForPlatform(item, publisher.name);
+      try {
+        const outcome = await publisher.publish(payload, {
+          dryRun: options.dryRun,
+          env,
+          logger: log,
+        });
+
+        if (outcome.status === 'skipped') {
+          results.push({
+            platform: publisher.name,
+            action: 'disabled',
+            detail: outcome.reason,
+          });
+        } else {
+          attemptedStatuses[publisher.name] = 'ok';
+          results.push({
+            platform: publisher.name,
+            action: options.dryRun ? 'dry-run' : 'posted',
+            stateStatus: options.dryRun ? undefined : 'ok',
+            detail: outcome.detail,
+          });
+        }
+      } catch (error) {
+        const failureStatus = formatPlatformFailureReason(error);
+        hasFailures = true;
+        attemptedStatuses[publisher.name] = failureStatus;
+        log(`[ERROR][${publisher.name}] Failed for "${item.repo.fullName}": ${failureStatus}`);
+        results.push({
+          platform: publisher.name,
+          action: 'failed',
+          stateStatus: options.dryRun ? undefined : failureStatus,
+          detail: failureStatus,
+        });
+      }
+    }
+
+    const attemptedCount = Object.keys(attemptedStatuses).length;
+    let itemStateUpdated = false;
+
+    if (!options.dryRun && attemptedCount > 0) {
+      postedState = mergePublishResultsIntoState(
+        postedState,
+        item.repo.id,
+        item.repo.name,
+        attemptedStatuses,
+        new Date().toISOString(),
+      );
+      await saveState(options.statePath, postedState);
+      itemStateUpdated = true;
+      anyStateUpdated = true;
+    } else if (!options.dryRun && attemptedCount === 0) {
+      log(
+        `No enabled pending platforms were attempted for "${item.repo.fullName}"; leaving state/posted.json unchanged.`,
+      );
+    }
+
+    reports.push({
+      repoId: item.repo.id,
+      repoName: item.repo.name,
+      fullName: item.repo.fullName,
+      results,
+      stateUpdated: itemStateUpdated,
+    });
+  }
+
+  const summaryMarkdown = formatPublishStepSummary(reports, options.dryRun);
+  await appendStepSummary(summaryMarkdown, options.stepSummaryPath);
+
+  return {
+    reports,
+    hasFailures,
+    stateUpdated: anyStateUpdated,
+    summaryMarkdown,
+  };
+}
+
+interface ParsedRunCli {
+  command: 'prepare' | 'publish';
+  draftsPath: string;
+  forcedRepo?: string;
+}
+
+function parseRunCli(argv: readonly string[]): ParsedRunCli {
+  const command = argv[0];
+  if (command !== 'prepare' && command !== 'publish') {
+    throw new Error(
+      'Usage: tsx src/run.ts <prepare|publish> [--drafts drafts.json] [--repo <repo-name>]',
+    );
+  }
+
+  let draftsPath = DEFAULT_DRAFTS_FILE;
+  let forcedRepo: string | undefined;
+
+  for (let i = 1; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === '--drafts' && argv[i + 1]) {
+      draftsPath = argv[i + 1]!;
+      i += 1;
+    } else if (token === '--repo' && argv[i + 1]) {
+      forcedRepo = argv[i + 1]!;
+      i += 1;
+    }
+  }
+
+  return { command, draftsPath, forcedRepo };
+}
+
+async function main(): Promise<void> {
+  loadDotEnv();
+
+  const cli = parseRunCli(process.argv.slice(2));
+  const dryRun = isDryRun();
+  const statePath = getStateFilePath();
+  const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY?.trim() || undefined;
+  const githubOutputPath = process.env.GITHUB_OUTPUT?.trim() || undefined;
+
+  if (cli.command === 'prepare') {
+    const forcedRepo = cli.forcedRepo ?? (process.env.FORCE_REPO?.trim() || undefined);
+    const result = await runPrepare({
+      username: getGitHubUsername(),
+      githubToken: getGitHubToken(),
+      geminiApiKey: getGeminiApiKey(),
+      geminiModel: getGeminiModel(),
+      statePath,
+      draftsPath: cli.draftsPath,
+      cardsDir: getCardsDir(),
+      cardsRepo: getCardsRepo(),
+      cardsBranch: getCardsBranch(),
+      dryRun,
+      forcedRepo,
+      stepSummaryPath,
+      githubOutputPath,
+    });
+    console.log(JSON.stringify(result.drafts, null, 2));
+    return;
+  }
+
+  const result = await runPublish({
+    statePath,
+    draftsPath: cli.draftsPath,
+    dryRun,
+    stepSummaryPath,
+  });
+
+  console.log(JSON.stringify(result.reports, null, 2));
+  if (result.hasFailures) {
+    console.error('One or more platforms failed during publish. Per-platform state has been recorded for retry.');
+    process.exitCode = 1;
+  }
+}
+
+function isDirectCliRun(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+}
+
+if (isDirectCliRun()) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Pipeline failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

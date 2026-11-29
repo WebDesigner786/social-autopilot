@@ -79,7 +79,9 @@
     "name": "wasooli",
     "announcedAt": "2026-11-28T16:34:37.428Z",
     "platforms": {
-      "linkedin": "ok"
+      "linkedin": "ok",
+      "facebook": "failed: META_PAGE_ID is not set. Run \"npm run auth:meta\" and configure the META_PAGE_ID GitHub secret.",
+      "instagram": "failed: META_IG_USER_ID is not set. Run \"npm run auth:meta\" and configure the META_IG_USER_ID GitHub secret."
     }
   },
   "1475619631": {

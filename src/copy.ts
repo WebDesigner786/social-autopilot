@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import type { ProjectBrief } from './brief.js';
 import { DEFAULT_GEMINI_MODEL } from './env.js';
 import type { FetchLike } from './github.js';
 import { redactErrorMessage, redactText } from './redact.js';
+import { FALLBACK_VOICE_GUIDE, loadVoiceGuide } from './voice.js';
 
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 export const MAX_README_CHARS = 5000;
@@ -28,12 +30,15 @@ export interface RepoCopyInput {
   topics: string[];
   homepageUrl: string | null;
   repoUrl: string;
+  brief?: ProjectBrief;
 }
 
 export interface GeneratedCopy {
   linkedin: string;
   facebook: string;
+  facebookRomanUrdu: string;
   instagram: string;
+  instagramRomanUrdu: string;
   x: string;
   hashtags: string[];
   cardTitle: string;
@@ -44,6 +49,8 @@ export interface GeneratedCopy {
 export interface GenerateCopyOptions {
   apiKey?: string;
   model?: string;
+  voiceGuide?: string;
+  voiceGuidePath?: string;
   fetchFn?: FetchLike;
 }
 
@@ -64,11 +71,22 @@ export const GEMINI_COPY_RESPONSE_SCHEMA = {
     },
     facebook: {
       type: 'STRING',
-      description: 'Facebook Page post (300-600 chars, first person, factual, max 2 emojis).',
+      description: 'Facebook Page post in English (300-600 chars, first person, factual, max 2 emojis).',
+    },
+    facebookRomanUrdu: {
+      type: 'STRING',
+      description:
+        'Facebook Page post in natural everyday Roman-Urdu with English tech terms (300-600 chars, first person, factual, max 2 emojis).',
     },
     instagram: {
       type: 'STRING',
-      description: 'Instagram caption with no clickable URLs, includes "link in bio", 5-8 hashtags, max 2 emojis.',
+      description:
+        'Instagram caption in English with no clickable URLs, includes "link in bio", 5-8 hashtags, max 2 emojis.',
+    },
+    instagramRomanUrdu: {
+      type: 'STRING',
+      description:
+        'Instagram caption in natural everyday Roman-Urdu with English tech terms, no clickable URLs, includes "link in bio", 5-8 hashtags, max 2 emojis.',
     },
     x: {
       type: 'STRING',
@@ -96,7 +114,9 @@ export const GEMINI_COPY_RESPONSE_SCHEMA = {
   required: [
     'linkedin',
     'facebook',
+    'facebookRomanUrdu',
     'instagram',
+    'instagramRomanUrdu',
     'x',
     'hashtags',
     'cardTitle',
@@ -167,6 +187,15 @@ export function createCopySchema(input: Pick<RepoCopyInput, 'homepageUrl' | 'rep
         (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
         `facebook must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
       ),
+    facebookRomanUrdu: z
+      .string()
+      .trim()
+      .min(FACEBOOK_MIN_CHARS, `facebookRomanUrdu must be at least ${FACEBOOK_MIN_CHARS} characters`)
+      .max(FACEBOOK_MAX_CHARS, `facebookRomanUrdu must be at most ${FACEBOOK_MAX_CHARS} characters`)
+      .refine(
+        (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
+        `facebookRomanUrdu must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
+      ),
     instagram: z
       .string()
       .trim()
@@ -181,6 +210,24 @@ export function createCopySchema(input: Pick<RepoCopyInput, 'homepageUrl' | 'rep
       .refine(
         (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
         `instagram must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
+      ),
+    instagramRomanUrdu: z
+      .string()
+      .trim()
+      .min(60, 'instagramRomanUrdu caption is too short')
+      .max(2200, 'instagramRomanUrdu caption exceeds platform limit')
+      .refine(
+        (val) => !CLICKABLE_LINK_RE.test(val),
+        'instagramRomanUrdu must not contain clickable URLs (http/https/www)',
+      )
+      .refine((val) => /link in bio/i.test(val), 'instagramRomanUrdu must mention "link in bio"')
+      .refine((val) => {
+        const count = extractHashtagsFromText(val).length;
+        return count >= MIN_HASHTAGS && count <= MAX_HASHTAGS;
+      }, `instagramRomanUrdu must include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags`)
+      .refine(
+        (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
+        `instagramRomanUrdu must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
       ),
     x: z
       .string()
@@ -250,26 +297,24 @@ function normalizeRawCopyPayload(raw: unknown): unknown {
   return record;
 }
 
-export function buildSystemPrompt(): string {
+export function buildSystemPrompt(voiceGuide: string = FALLBACK_VOICE_GUIDE): string {
   return [
     'You write grounded, concise social media announcements for Muhammad Abdullah, a BSCS student at NUST SEECS and full-stack developer.',
     '',
-    'Voice & Style Rules:',
-    '- Always write in first person ("I built...", "I shipped...", "I put together...").',
-    '- Sound confident, practical, and specific.',
-    '- NO hype words or buzzword fluff (never use words like revolutionary, game-changer, disruptive, groundbreaking, unleash, supercharge, elevate, next-gen, cutting-edge).',
-    '- NO emoji spam: use at most 2 emojis per post (0 or 1 is preferred).',
-    '- STRICT FACTUALITY: ONLY use facts explicitly present in the provided repository metadata and README. Never invent features, benchmarks, users, traction, metrics, or live deployment status. If no homepage/live URL is provided, do NOT say the project is "live" or "deployed".',
+    'Brand Voice Guide (from brand/voice.md — follow closely):',
+    voiceGuide.trim(),
     '',
     'Output Format Constraints:',
     `- linkedin: ${LINKEDIN_MIN_CHARS}-${LINKEDIN_MAX_CHARS} characters, short paragraphs separated by blank lines (\\n\\n), and MUST end with the exact primary link provided.`,
-    `- facebook: ${FACEBOOK_MIN_CHARS}-${FACEBOOK_MAX_CHARS} characters, clear and conversational, may include the primary link.`,
-    `- instagram: NO clickable URLs (no http://, https://, or www.), explicitly tell readers "link in bio", and include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags.`,
+    `- facebook: ${FACEBOOK_MIN_CHARS}-${FACEBOOK_MAX_CHARS} characters in English, clear and conversational, may include the primary link.`,
+    `- facebookRomanUrdu: ${FACEBOOK_MIN_CHARS}-${FACEBOOK_MAX_CHARS} characters in natural everyday Roman-Urdu (keeping technical terms in English), clear and grounded, may include the primary link.`,
+    `- instagram: English caption with NO clickable URLs (no http://, https://, or www.), explicitly tell readers "link in bio", and include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags.`,
+    `- instagramRomanUrdu: Natural Roman-Urdu caption (keeping technical terms in English) with NO clickable URLs (no http://, https://, or www.), explicitly include "link in bio", and include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags.`,
     `- x: maximum ${X_MAX_CHARS} characters TOTAL including the literal link placeholder ${X_LINK_PLACEHOLDER}. Always include ${X_LINK_PLACEHOLDER} instead of a raw URL.`,
     `- hashtags: array of ${MIN_HASHTAGS}-${MAX_HASHTAGS} relevant hashtags formatted with a leading # (e.g. "#TypeScript").`,
     '- cardTitle: concise display title for the project.',
     '- cardTagline: single factual sentence summarizing what the project does (10-140 chars).',
-    '- techStack: array of technologies strictly supported by the repository language, topics, or README.',
+    '- techStack: array of technologies strictly supported by the repository language, topics, brief, or README.',
   ].join('\n');
 }
 
@@ -278,7 +323,7 @@ export function buildUserPrompt(input: RepoCopyInput): string {
   const readmeSnippet = truncateReadme(input.readme, MAX_README_CHARS);
   const hasLiveSite = Boolean(input.homepageUrl?.trim());
 
-  return [
+  const lines = [
     'Generate structured social media copy for this GitHub repository using ONLY the facts below.',
     '',
     `Repository Name: ${input.name}`,
@@ -288,12 +333,33 @@ export function buildUserPrompt(input: RepoCopyInput): string {
     `Primary Language: ${input.language ?? 'Not specified'}`,
     `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
     `Description: ${input.description?.trim() || 'None provided'}`,
+  ];
+
+  if (input.brief) {
+    lines.push(
+      '',
+      'Grounded Project Brief (use as primary factual source):',
+      `- One-liner: ${input.brief.oneLiner}`,
+      `- Problem: ${input.brief.problem}`,
+      `- Solution: ${input.brief.solution}`,
+      `- Verified Features: ${input.brief.features.join(' | ')}`,
+      `- Tech Stack: ${input.brief.techStack.join(', ')}`,
+      `- Target Audience: ${input.brief.targetAudience}`,
+      `- Build Story: ${input.brief.buildStory}`,
+      `- Key Numbers: ${input.brief.keyNumbers.length > 0 ? input.brief.keyNumbers.join(' | ') : 'None'}`,
+      `- Confidence Note: ${input.brief.confidenceNote}`,
+    );
+  }
+
+  lines.push(
     '',
     `README (truncated to ${MAX_README_CHARS} chars):`,
     '```markdown',
     readmeSnippet || '(No README content provided)',
     '```',
-  ].join('\n');
+  );
+
+  return lines.join('\n');
 }
 
 function buildRetryPrompt(previousRawText: string, validationErrors: string[]): string {
@@ -343,6 +409,7 @@ function extractGeminiResponseText(payload: GeminiGenerateContentResponse): stri
 async function callGeminiApi(
   model: string,
   apiKey: string,
+  systemPrompt: string,
   contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
   fetchFn: FetchLike,
 ): Promise<string> {
@@ -358,7 +425,7 @@ async function callGeminiApi(
       },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: buildSystemPrompt() }],
+          parts: [{ text: systemPrompt }],
         },
         contents,
         generationConfig: {
@@ -634,6 +701,24 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
     FACEBOOK_MAX_CHARS,
   );
 
+  const facebookRomanUrduIntro = hasLiveSite
+    ? `Maine abhi ${cardTitle} share kiya hai, aur iska live version bhi available hai. ${truncateAtWordBoundary(factualSummary, 160)}`
+    : `Maine abhi ${cardTitle} GitHub par open-source publish kiya hai. ${truncateAtWordBoundary(factualSummary, 160)}`;
+
+  const facebookRomanUrduBody = `NUST SEECS mein BSCS aur full-stack development ke sath yeh project build kiya hai. Stack: ${techStack.join(', ')}. Yahan dekh sakte hain: ${primaryLink}`;
+
+  const facebookRomanUrduPadding = [
+    `Agar aap code dekhna chahein ya koi practical feedback dena chahein to zaroor batayein.`,
+  ];
+
+  const facebookRomanUrdu = fitTextWithSuffix(
+    [facebookRomanUrduIntro, facebookRomanUrduBody],
+    facebookRomanUrduPadding,
+    null,
+    FACEBOOK_MIN_CHARS,
+    FACEBOOK_MAX_CHARS,
+  );
+
   const instagram = [
     hasLiveSite
       ? `Just shared ${cardTitle} along with its live site.`
@@ -641,6 +726,16 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
     truncateAtWordBoundary(factualSummary, 220),
     `Built as part of my full-stack work while studying BSCS at NUST SEECS. ${stackSentence}`,
     `Check the link in bio to explore ${cardTitle} and my other projects.`,
+    hashtags.join(' '),
+  ].join('\n\n');
+
+  const instagramRomanUrdu = [
+    hasLiveSite
+      ? `Maine abhi ${cardTitle} aur iski live site share ki hai.`
+      : `Maine abhi ${cardTitle} GitHub par publish kiya hai.`,
+    truncateAtWordBoundary(factualSummary, 200),
+    `NUST SEECS mein BSCS aur full-stack projects ke sath is par kaam kiya. Stack: ${techStack.join(', ')}.`,
+    `Project aur code dekhne ke liye link in bio check karein.`,
     hashtags.join(' '),
   ].join('\n\n');
 
@@ -654,7 +749,9 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
   return {
     linkedin,
     facebook,
+    facebookRomanUrdu,
     instagram,
+    instagramRomanUrdu,
     x,
     hashtags,
     cardTitle,
@@ -707,6 +804,8 @@ export async function generateCopy(
   }
 
   const schema = createCopySchema(input);
+  const voiceGuide = options.voiceGuide ?? (await loadVoiceGuide(options.voiceGuidePath));
+  const systemPrompt = buildSystemPrompt(voiceGuide);
   const userPrompt = buildUserPrompt(input);
 
   let firstRawText: string;
@@ -714,6 +813,7 @@ export async function generateCopy(
     firstRawText = await callGeminiApi(
       model,
       apiKey,
+      systemPrompt,
       [{ role: 'user', parts: [{ text: userPrompt }] }],
       fetchFn,
     );
@@ -744,6 +844,7 @@ export async function generateCopy(
     retryRawText = await callGeminiApi(
       model,
       apiKey,
+      systemPrompt,
       [
         { role: 'user', parts: [{ text: userPrompt }] },
         { role: 'model', parts: [{ text: firstRawText }] },

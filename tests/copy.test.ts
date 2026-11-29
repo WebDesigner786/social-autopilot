@@ -39,9 +39,16 @@ function makeValidCopy(input: RepoCopyInput): GeneratedCopy {
     facebook:
       `I just shipped Portfolio Tracker, a React and TypeScript dashboard I built to organize my public GitHub projects and live deployment links in one place.\n\n` +
       `Built with React, Vite, TypeScript, and Tailwind CSS while working on my full-stack projects at NUST SEECS. Take a look here: ${primaryLink}`,
+    facebookRomanUrdu:
+      `Maine abhi Portfolio Tracker share kiya hai, ek React aur TypeScript dashboard jo public GitHub projects aur unke live deployment links ek jagah organize karta hai.\n\n` +
+      `NUST SEECS mein BSCS aur full-stack development ke sath React, Vite, aur Tailwind CSS mein build kiya hai. Yahan dekh sakte hain: ${primaryLink}`,
     instagram:
       `Just shipped Portfolio Tracker, a dashboard built with React, Vite, and TypeScript to organize my public GitHub repositories and live deployments.\n\n` +
       `Check the link in bio to explore the project.\n\n` +
+      `#TypeScript #React #Vite #TailwindCSS #FullStack #GitHub`,
+    instagramRomanUrdu:
+      `Maine abhi Portfolio Tracker share kiya hai, jo React, Vite, aur TypeScript mein built hai aur public GitHub repos aur deployment links ko ek dashboard mein rakhta hai.\n\n` +
+      `Project dekhne ke liye link in bio check karein.\n\n` +
       `#TypeScript #React #Vite #TailwindCSS #FullStack #GitHub`,
     x: `I built Portfolio Tracker with React, Vite, and TypeScript to organize my public GitHub repos and deployment links in one dashboard. ${X_LINK_PLACEHOLDER}`,
     hashtags: ['#TypeScript', '#React', '#Vite', '#TailwindCSS', '#FullStack', '#GitHub'],
@@ -212,8 +219,11 @@ describe('generateCopy', () => {
     expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
 
     const body = JSON.parse(String(init?.body)) as {
+      systemInstruction: { parts: Array<{ text: string }> };
       generationConfig: { responseMimeType: string; responseSchema: unknown };
     };
+    expect(body.systemInstruction.parts[0]?.text).toContain('Brand Voice Guide');
+    expect(body.systemInstruction.parts[0]?.text).toContain('NUST SEECS');
     expect(body.generationConfig.responseMimeType).toBe('application/json');
     expect(body.generationConfig.responseSchema).toEqual(GEMINI_COPY_RESPONSE_SCHEMA);
   });

@@ -2,16 +2,18 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { generateProjectCards } from './card.js';
+import { collectProjectBriefInput, getOrGenerateBrief } from './brief.js';
+import { generateProjectCards, getLayoutDisplayLabel } from './card.js';
 import {
   generateCopy,
   getPrimaryLink,
   truncateReadme,
   X_LINK_PLACEHOLDER,
-  type GeneratedCopy,
   type RepoCopyInput,
 } from './copy.js';
 import {
+  getBrandAvatarPath,
+  getBriefsDir,
   getCardsBranch,
   getCardsDir,
   getCardsRepo,
@@ -87,7 +89,9 @@ const draftItemSchema = z.object({
   copy: z.object({
     linkedin: z.string().min(1),
     facebook: z.string().min(1),
+    facebookRomanUrdu: z.string().min(1).optional(),
     instagram: z.string().min(1),
+    instagramRomanUrdu: z.string().min(1).optional(),
     x: z.string().min(1),
     hashtags: z.array(z.string()),
     cardTitle: z.string().min(1),
@@ -96,12 +100,15 @@ const draftItemSchema = z.object({
   }),
   xResolvedText: z.string().min(1),
   cards: z.object({
+    layout: z.string().min(1).optional(),
     usedLogo: z.boolean(),
     logoPath: z.string().nullable(),
     monogram: z.string().min(1),
     written: z.boolean(),
     portrait: cardAssetMetaSchema,
     landscape: cardAssetMetaSchema,
+    story: cardAssetMetaSchema.optional(),
+    carousel: z.array(cardAssetMetaSchema).optional(),
   }),
   alreadySucceededPlatforms: z.array(z.enum(PLATFORM_NAMES)),
 });
@@ -125,6 +132,7 @@ export interface PrepareOptions {
   statePath: string;
   draftsPath: string;
   cardsDir: string;
+  briefsDir?: string;
   cardsRepo: string;
   cardsBranch: string;
   dryRun: boolean;
@@ -250,8 +258,17 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
       '| --- | --- | --- | --- |',
       `| Portrait (4:5) | ${item.cards.portrait.width}×${item.cards.portrait.height} | ${(item.cards.portrait.bytes / 1024).toFixed(1)} KB | [portrait.jpg](${item.cards.portrait.publicUrl}) |`,
       `| Landscape | ${item.cards.landscape.width}×${item.cards.landscape.height} | ${(item.cards.landscape.bytes / 1024).toFixed(1)} KB | [landscape.jpg](${item.cards.landscape.publicUrl}) |`,
+      ...(item.cards.story
+        ? [
+            `| Story / Cover (9:16) | ${item.cards.story.width}×${item.cards.story.height} | ${(item.cards.story.bytes / 1024).toFixed(1)} KB | [story.jpg](${item.cards.story.publicUrl}) |`,
+          ]
+        : []),
+      ...((item.cards.carousel ?? []).map(
+        (slide, idx) =>
+          `| Carousel ${idx + 1}/5 | ${slide.width}×${slide.height} | ${(slide.bytes / 1024).toFixed(1)} KB | [${slide.fileName}](${slide.publicUrl}) |`,
+      )),
       '',
-      `> Logo source: ${item.cards.usedLogo ? `repo asset (\`${item.cards.logoPath ?? 'logo'}\`)` : `monogram (\`${item.cards.monogram}\`)`}`,
+      `> Layout: \`${item.cards.layout ?? 'auto'}\` · Logo source: ${item.cards.usedLogo ? `repo asset (\`${item.cards.logoPath ?? 'logo'}\`)` : `monogram (\`${item.cards.monogram}\`)`}`,
       '',
       `#### LinkedIn Draft (${item.copy.linkedin.length} chars)`,
       '',
@@ -259,17 +276,37 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
       item.copy.linkedin,
       '```',
       '',
-      `#### Facebook Draft (${item.copy.facebook.length} chars)`,
+      `#### Facebook Draft — English (${item.copy.facebook.length} chars)`,
       '',
       '```text',
       item.copy.facebook,
       '```',
+      ...(item.copy.facebookRomanUrdu
+        ? [
+            '',
+            `#### Facebook Draft — Roman-Urdu (${item.copy.facebookRomanUrdu.length} chars)`,
+            '',
+            '```text',
+            item.copy.facebookRomanUrdu,
+            '```',
+          ]
+        : []),
       '',
-      `#### Instagram Draft (${item.copy.instagram.length} chars)`,
+      `#### Instagram Draft — English (${item.copy.instagram.length} chars)`,
       '',
       '```text',
       item.copy.instagram,
       '```',
+      ...(item.copy.instagramRomanUrdu
+        ? [
+            '',
+            `#### Instagram Draft — Roman-Urdu (${item.copy.instagramRomanUrdu.length} chars)`,
+            '',
+            '```text',
+            item.copy.instagramRomanUrdu,
+            '```',
+          ]
+        : []),
       '',
       `#### X Draft (${item.copy.x.length} chars with placeholder / ${item.xResolvedText.length} chars resolved)`,
       '',
@@ -408,6 +445,27 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     ]);
 
     const liveUrl = resolveLiveUrl(repo.homepage, readme);
+
+    // Load or generate cached project brief so downstream copy/cards/scripts reuse it without re-calling Gemini.
+    let projectBrief = undefined;
+    try {
+      const briefInput = await collectProjectBriefInput(target.owner, repo.name, {
+        token: options.githubToken,
+        fetchFn: options.fetchFn,
+        includeLiveSite: !options.fetchFn,
+      });
+      const briefResult = await getOrGenerateBrief(briefInput, {
+        apiKey: options.geminiApiKey,
+        model: options.geminiModel,
+        briefsDir: options.briefsDir ?? getBriefsDir(env),
+        dryRun: options.dryRun,
+        fetchFn: options.fetchFn,
+      });
+      projectBrief = briefResult.cached.brief;
+    } catch {
+      // Non-fatal: copy generation can still proceed from raw repo metadata + README
+    }
+
     const copyInput: RepoCopyInput = {
       name: repo.name,
       description: repo.description,
@@ -416,6 +474,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       topics: repo.topics ?? [],
       homepageUrl: liveUrl,
       repoUrl: repo.html_url,
+      brief: projectBrief,
     };
 
     const copyResult = await generateCopy(copyInput, {
@@ -427,17 +486,25 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     const cardsResult = await generateProjectCards(
       {
         repoName: repo.name,
+        repoOwner: target.owner,
         cardTitle: copyResult.copy.cardTitle,
         cardTagline: copyResult.copy.cardTagline,
         techStack: copyResult.copy.techStack,
         language: repo.language,
+        homepageUrl: liveUrl,
+        repoUrl: repo.html_url,
         logoBytes: logoAsset?.bytes ?? null,
+        brief: projectBrief,
       },
       {
         outputRootDir: options.cardsDir,
         cardsRepo: options.cardsRepo,
         cardsBranch: options.cardsBranch,
         dryRun: options.dryRun,
+        captureScreenshots: !options.fetchFn,
+        allowedOwner: username,
+        avatarPath: getBrandAvatarPath(env),
+        fetchAvatarFromGitHub: !options.fetchFn,
       },
     );
 
@@ -468,6 +535,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       copy: copyResult.copy,
       xResolvedText: resolveXText(copyResult.copy.x, primaryLink),
       cards: {
+        layout: getLayoutDisplayLabel(cardsResult.layout),
         usedLogo: cardsResult.usedLogo,
         logoPath: logoAsset?.path ?? null,
         monogram: cardsResult.monogram,
@@ -488,6 +556,22 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           filePath: cardsResult.landscape.filePath,
           publicUrl: cardsResult.landscape.publicUrl,
         },
+        story: {
+          fileName: cardsResult.story.fileName,
+          width: cardsResult.story.width,
+          height: cardsResult.story.height,
+          bytes: cardsResult.story.bytes,
+          filePath: cardsResult.story.filePath,
+          publicUrl: cardsResult.story.publicUrl,
+        },
+        carousel: cardsResult.carousel.map((slide) => ({
+          fileName: slide.fileName,
+          width: slide.width,
+          height: slide.height,
+          bytes: slide.bytes,
+          filePath: slide.filePath,
+          publicUrl: slide.publicUrl,
+        })),
       },
       alreadySucceededPlatforms,
     });
@@ -545,7 +629,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
 }
 
 function buildPayloadForPlatform(item: DraftItem, platform: PlatformName): PlatformPostPayload {
-  const copy: GeneratedCopy = item.copy;
+  const { copy } = item;
   const textByPlatform: Record<PlatformName, string> = {
     linkedin: copy.linkedin,
     facebook: copy.facebook,
@@ -822,6 +906,7 @@ async function main(): Promise<void> {
       statePath,
       draftsPath: cli.draftsPath,
       cardsDir: getCardsDir(),
+      briefsDir: getBriefsDir(),
       cardsRepo: getCardsRepo(),
       cardsBranch: getCardsBranch(),
       dryRun,

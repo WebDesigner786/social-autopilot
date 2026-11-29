@@ -48,6 +48,8 @@ Environment variables (see `.env.example`):
 | `CARDS_REPO` | `WebDesigner786/social-autopilot` | GitHub `owner/repo` slug used to construct public `raw.githubusercontent.com` URLs for Instagram/social cards |
 | `CARDS_BRANCH` | `main` | Branch name used in public card URLs |
 | `CARDS_DIR` | `cards` | Directory where rendered JPEG cards are saved (`cards/<repo-name>/`) |
+| `BRAND_AVATAR_PATH` | _(unset)_ | Optional local avatar image path for the personal brand strip (falls back to `brand/avatar.*`, GitHub profile avatar, or `MA` monogram) |
+| `BRIEFS_DIR` | `briefs` | Cache directory for structured project briefs (`briefs/<repo-name>.json`) |
 | `FORCE_REPO` | _(unset)_ | Optional repo name to force-announce in `prepare` (bypasses eligibility checks; still idempotent per platform) |
 | `ENABLE_LINKEDIN` | `false` | Enable LinkedIn publisher module (`true` / `false`) |
 | `ENABLE_FACEBOOK` | `false` | Enable Facebook Page publisher module (`true` / `false`) |
@@ -80,24 +82,57 @@ Environment variables (see `.env.example`):
    ```bash
    npm run copy -- <repo-name>
    ```
-   (Or `<owner>/<repo-name>` for another account. If `GEMINI_API_KEY` is omitted or Gemini fails, the fallback template runs automatically.)
+   (Or `<owner>/<repo-name>` for another account. Generates English + Roman-Urdu variants for Facebook and Instagram, reads [brand/voice.md](brand/voice.md), and falls back automatically if `GEMINI_API_KEY` is omitted or Gemini fails.)
 
-### 2c. Render Branded Social Cards (JPEG Only)
+### 2b-ii. Project Briefs & Brand Voice Guide
 
-Cards are rendered deterministically with `satori` + `@resvg/resvg-js` + `sharp` using the bundled Geist font (`@fontsource/geist`) — no AI image APIs or paid services.
+- **Brand Voice ([brand/voice.md](brand/voice.md)):** Edit this file anytime to adjust tone rules, Roman-Urdu phrasing, and example posts. `src/copy.ts` and `src/brief.ts` read it automatically.
+- **Cached Project Briefs (`briefs/<repo>.json`):** `src/brief.ts` aggregates repo metadata, README (up to 8,000 chars), `package.json`/`requirements.txt`/`pyproject.toml`, repo tree summary, languages, recent commit titles, and optional HTTPS live-site `<title>`/`<meta description>`, then generates a Zod-validated brief (`oneLiner`, `problem`, `solution`, 3–5 verified `features`, `techStack`, `targetAudience`, 2–3 sentence `buildStory`, repo-only `keyNumbers`, all 5 `contentAngles`, and a `confidenceNote`).
+- Generate or inspect a cached brief locally:
+  ```bash
+  npm run brief -- <repo-name>
+  ```
+  (Subsequent runs reuse `briefs/<repo-name>.json` without re-calling Gemini; pass `--refresh` to regenerate or `DRY_RUN=true` to preview without writing.)
 
-- Outputs two JPEGs per repository under `cards/<repo-name>/` (each guaranteed `< 1 MB`, never PNG, because Instagram requires JPEG):
-  - `portrait.jpg` (`1080x1350`, 4:5 for Instagram)
-  - `landscape.jpg` (`1200x630`, for LinkedIn / Facebook / X)
-- Automatically checks the repo for a project logo (`logo.svg`/`logo.png`, `icon.*`, `favicon.*`) and falls back to a generated 2-letter monogram.
-- Public URLs (once committed to `main`):
-  - `https://raw.githubusercontent.com/WebDesigner786/social-autopilot/main/cards/<repo-name>/portrait.jpg`
-  - `https://raw.githubusercontent.com/WebDesigner786/social-autopilot/main/cards/<repo-name>/landscape.jpg`
-- Generate cards locally for any repository:
+### 2c. Render Branded Social Cards & Contact Sheet (JPEG Only)
+
+Cards are rendered deterministically with `satori` + `@resvg/resvg-js` + `sharp` using the bundled Geist font (`@fontsource/geist`), paired with headless Chromium (`playwright`) for live homepage screenshots — zero paid APIs.
+
+- **Real Visuals (Playwright Chromium):**
+  - Captures live homepage screenshots at **desktop `1440×900`** and **mobile `390×844`** with timeouts and graceful fallback if a site fails, times out, or has no live URL.
+  - Strictly limited to repositories owned by `GITHUB_USERNAME` (`WebDesigner786`), and checks `robots.txt` before navigating.
+  - Screenshots are framed inside clean browser-frame or phone-frame mockups (with stylized fallback UI previews when no screenshot is available).
+  - Local setup for Playwright Chromium (run once after `npm install`; `.github/workflows/announce.yml` runs this automatically in CI):
+    ```bash
+    npx playwright install chromium
+    ```
+- **4 Distinct Layouts (Deterministic per Repo):**
+  - `hero-screenshot`: Large browser-frame showcase + title, tagline, stack pills.
+  - `split-text/phone` (`split-text-phone`): Editorial split with highlights and a mobile phone-frame mockup.
+  - `stat-grid`: Bento metrics grid built from factual repo/brief numbers, stack, and live preview.
+  - `minimal-typography`: Swiss editorial typography poster with architectural accent rail and monogram watermark.
+  - Layout is chosen deterministically by hashing the repo name (override anytime with `--layout`).
+  - Palettes are derived from the project's logo or live screenshot via `sharp` dominant-color extraction and **WCAG 2.1 contrast-checked** (`>= 4.5:1` AA normal text, `>= 7:1` headings).
+  - Every card includes a consistent personal brand strip (`Muhammad Abdullah`, `m-abdullah.me`, and avatar from `BRAND_AVATAR_PATH`, `brand/avatar.*`, GitHub avatar, or `MA` initials fallback).
+- **Output Set per Repository (`cards/<repo-name>/`, all JPEG, each strictly `< 1 MB`):**
+  - `portrait.jpg` (`1080×1350`, 4:5 Instagram feed)
+  - `landscape.jpg` (`1200×630`, LinkedIn / Facebook / X)
+  - `story.jpg` (`1080×1920`, 9:16 Instagram Story / Reels cover with safe zones)
+  - 5-slide carousel (`1080×1350` each): `carousel-1-problem.jpg`, `carousel-2-solution.jpg`, `carousel-3-features.jpg`, `carousel-4-stack.jpg`, `carousel-5-cta.jpg`
+- **Generate cards locally (with optional layout override):**
   ```bash
   npm run card -- <repo-name>
+  npm run card -- <repo-name> --layout hero-screenshot
+  npm run card -- <repo-name> --layout split-text/phone --no-ai
   ```
-  (Pass `DRY_RUN=true` to render in memory and print sizes/URLs without writing files, or `--no-ai` to skip Gemini and use the deterministic fallback copy.)
+  (Pass `DRY_RUN=true` to render in memory without writing files, `--no-ai` to skip Gemini, or `--no-screenshot` to skip Playwright.)
+- **Generate a 3-repo × 4-layout comparison contact sheet:**
+  ```bash
+  npm run contact-sheet
+  npm run contact-sheet -- wasooli ab-hogi-parhai signalmend
+  npm run contact-sheet -- --demo --variant portrait
+  ```
+  Outputs a single labeled grid image at `cards/contact-sheet.jpg` highlighting each repo's deterministic default layout and derived palette swatches.
 
 ### 2d. LinkedIn Developer Portal & OAuth Setup (Personal Profile)
 
@@ -252,8 +287,10 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm test` | Run unit tests with Vitest |
 | `npm run baseline` | Record all existing repos into `state/posted.json` (respects `DRY_RUN=true`) |
 | `npm run detect` | Detect new eligible candidates and print them as JSON |
-| `npm run copy -- <repo-name>` | Generate and print structured social copy JSON for a repository |
-| `npm run card -- <repo-name>` | Render `1080x1350` and `1200x630` JPEG cards under `cards/<repo-name>/` |
+| `npm run brief -- <repo-name>` | Generate or load cached structured project brief under `briefs/<repo-name>.json` |
+| `npm run copy -- <repo-name>` | Generate and print structured social copy JSON (incl. Roman-Urdu variants) for a repository |
+| `npm run card -- <repo-name> [--layout <name>]` | Render full JPEG card set (`portrait`, `landscape`, `story`, 5-slide carousel) under `cards/<repo-name>/` |
+| `npm run contact-sheet` | Render all 4 layouts across 3 repos into a single comparison image (`cards/contact-sheet.jpg`) |
 | `npm run run:prepare` | Run Job 1 (`prepare`) locally and write `drafts.json` (supports `--repo`, `--drafts`, `DRY_RUN=true`) |
 | `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` (supports `--drafts`, `DRY_RUN=true`) |
 | `npm run auth:linkedin` | Interactive local OAuth 2.0 helper to obtain LinkedIn access token, expiry, and `urn:li:person:<id>` |

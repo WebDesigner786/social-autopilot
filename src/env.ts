@@ -7,6 +7,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_CARDS_REPO = 'WebDesigner786/social-autopilot';
 export const DEFAULT_CARDS_BRANCH = 'main';
 export const DEFAULT_CARDS_DIR = 'cards';
+export const DEFAULT_BRIEFS_DIR = 'briefs';
 
 /**
  * Loads key=value pairs from a local .env file without overriding existing
@@ -91,6 +92,15 @@ export function getCardsBranch(env: NodeJS.ProcessEnv = process.env): string {
 
 export function getCardsDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.resolve(env.CARDS_DIR?.trim() || DEFAULT_CARDS_DIR);
+}
+
+export function getBriefsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(env.BRIEFS_DIR?.trim() || DEFAULT_BRIEFS_DIR);
+}
+
+export function getBrandAvatarPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.BRAND_AVATAR_PATH?.trim();
+  return raw ? path.resolve(raw) : undefined;
 }
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {

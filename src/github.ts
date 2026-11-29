@@ -66,6 +66,8 @@ export interface GitHubRepo {
   topics?: string[];
   language: string | null;
   default_branch?: string;
+  stargazers_count?: number;
+  forks_count?: number;
   created_at: string;
   pushed_at: string | null;
 }
@@ -488,12 +490,12 @@ export function findRepoLogoPath(paths: readonly string[]): string | null {
   return bestPath;
 }
 
-export async function fetchRepoLogo(
+export async function fetchRepoTreePaths(
   owner: string,
   repoName: string,
   defaultBranch = 'main',
   options: GitHubRequestOptions = {},
-): Promise<{ path: string; bytes: Buffer } | null> {
+): Promise<string[]> {
   const fetchFn = options.fetchFn ?? fetch;
   const treeUrl =
     `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}` +
@@ -505,21 +507,117 @@ export async function fetchRepoLogo(
       headers: buildGitHubHeaders('application/vnd.github+json', options.token),
     });
   } catch {
-    return null;
+    return [];
   }
 
   if (!treeResponse.ok) {
-    return null;
+    return [];
   }
 
   const treeData = (await treeResponse.json()) as {
     tree?: Array<{ path?: string; type?: string }>;
   };
 
-  const blobPaths = (treeData.tree ?? [])
+  return (treeData.tree ?? [])
     .filter((entry) => entry.type === 'blob' && typeof entry.path === 'string')
     .map((entry) => entry.path as string);
+}
 
+export async function fetchRepoFileText(
+  owner: string,
+  repoName: string,
+  filePath: string,
+  options: GitHubRequestOptions = {},
+): Promise<string | null> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/contents/${encodedPath}`;
+
+  try {
+    const response = await fetchFn(url, {
+      headers: buildGitHubHeaders('application/vnd.github.raw+json', options.token),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    return await response.text();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRepoLanguages(
+  owner: string,
+  repoName: string,
+  options: GitHubRequestOptions = {},
+): Promise<Record<string, number>> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/languages`;
+
+  try {
+    const response = await fetchFn(url, {
+      headers: buildGitHubHeaders('application/vnd.github+json', options.token),
+    });
+    if (!response.ok) {
+      return {};
+    }
+    const raw = (await response.json()) as Record<string, unknown>;
+    const languages: Record<string, number> = {};
+    for (const [lang, bytes] of Object.entries(raw)) {
+      if (typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0) {
+        languages[lang] = bytes;
+      }
+    }
+    return languages;
+  } catch {
+    return {};
+  }
+}
+
+export async function fetchRepoRecentCommitTitles(
+  owner: string,
+  repoName: string,
+  limit = 15,
+  options: GitHubRequestOptions = {},
+): Promise<string[]> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits?per_page=${limit}`;
+
+  try {
+    const response = await fetchFn(url, {
+      headers: buildGitHubHeaders('application/vnd.github+json', options.token),
+    });
+    if (!response.ok) {
+      return [];
+    }
+    const raw = (await response.json()) as unknown;
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    const titles: string[] = [];
+    for (const entry of raw) {
+      const msg = (entry as { commit?: { message?: unknown } })?.commit?.message;
+      if (typeof msg === 'string') {
+        const firstLine = msg.split(/\r?\n/)[0]?.trim();
+        if (firstLine) {
+          titles.push(firstLine.slice(0, 140));
+        }
+      }
+    }
+    return titles;
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchRepoLogo(
+  owner: string,
+  repoName: string,
+  defaultBranch = 'main',
+  options: GitHubRequestOptions = {},
+): Promise<{ path: string; bytes: Buffer } | null> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const blobPaths = await fetchRepoTreePaths(owner, repoName, defaultBranch, options);
   const logoPath = findRepoLogoPath(blobPaths);
   if (!logoPath) {
     return null;

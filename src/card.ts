@@ -4,7 +4,70 @@ import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import satori, { type Font } from 'satori';
 import sharp from 'sharp';
+import type { ProjectBrief } from './brief.js';
+import {
+  buildPaletteFromAccent,
+  contrastRatio,
+  deriveProjectPalette,
+  ensureWcagContrast,
+  ensureWcagContrastAgainstAll,
+  extractDominantColors,
+  hashStringFnv1a,
+  relativeLuminance,
+  type CardPalette,
+} from './card-palette.js';
+import {
+  buildCardTemplateElement,
+  buildCarouselSlideElement,
+  CARD_LAYOUTS,
+  CAROUSEL_SLIDE_KEYS,
+  clampText,
+  computeTitleFontSize,
+  h,
+  type BrandStripConfig,
+  type CardFormatVariant,
+  type CardLayout,
+  type CarouselSlideKey,
+  type TemplateRenderContext,
+} from './card-templates.js';
 import { DEFAULT_CARDS_BRANCH, DEFAULT_CARDS_DIR, DEFAULT_CARDS_REPO } from './env.js';
+import {
+  captureHomepageScreenshots,
+  checkRobotsTxtAllowed,
+  DESKTOP_VIEWPORT,
+  isAllowedByRobotsTxt,
+  loadBrandAvatar,
+  MOBILE_VIEWPORT,
+  validateOwnedScreenshotTarget,
+  type CaptureScreenshotsOptions,
+  type HomepageScreenshots,
+} from './screenshot.js';
+
+export {
+  buildPaletteFromAccent,
+  CARD_LAYOUTS,
+  CAROUSEL_SLIDE_KEYS,
+  captureHomepageScreenshots,
+  checkRobotsTxtAllowed,
+  computeTitleFontSize,
+  contrastRatio,
+  deriveProjectPalette,
+  DESKTOP_VIEWPORT,
+  ensureWcagContrast,
+  ensureWcagContrastAgainstAll,
+  extractDominantColors,
+  isAllowedByRobotsTxt,
+  loadBrandAvatar,
+  MOBILE_VIEWPORT,
+  relativeLuminance,
+  validateOwnedScreenshotTarget,
+  type CardFormatVariant,
+  type CardLayout,
+  type CardPalette,
+  type CarouselSlideKey,
+  type CaptureScreenshotsOptions,
+  type HomepageScreenshots,
+};
 
 export const PORTRAIT_SPEC = {
   variant: 'portrait',
@@ -20,44 +83,53 @@ export const LANDSCAPE_SPEC = {
   height: 630,
 } as const;
 
-export const MAX_CARD_BYTES = 1_000_000; // Strictly under 1 MB
-const JPEG_QUALITY_STEPS = [88, 82, 76, 70, 62, 54] as const;
+export const STORY_SPEC = {
+  variant: 'story',
+  fileName: 'story.jpg',
+  width: 1080,
+  height: 1920,
+} as const;
 
-const AUTHOR_NAME = 'Muhammad Abdullah';
-const PORTFOLIO_DOMAIN = 'm-abdullah.me';
+export interface CarouselSlideSpec {
+  readonly variant: `carousel-${CarouselSlideKey}`;
+  readonly slideKey: CarouselSlideKey;
+  readonly slideIndex: number;
+  readonly fileName: string;
+  readonly width: number;
+  readonly height: number;
+}
 
-const LANGUAGE_COLORS: Record<string, string> = {
-  typescript: '#3178c6',
-  javascript: '#facc15',
-  python: '#3b82f6',
-  html: '#f97316',
-  css: '#a855f7',
-  rust: '#fb923c',
-  go: '#22d3ee',
-  java: '#ef4444',
-  'c++': '#ec4899',
-  c: '#94a3b8',
-  'c#': '#22c55e',
-  php: '#818cf8',
-  ruby: '#f43f5e',
-  swift: '#fb7185',
-  kotlin: '#c084fc',
-  dart: '#38bdf8',
-  shell: '#4ade80',
-};
-
-const ACCENT_PALETTES = [
-  { primary: '#38bdf8', glow: 'rgba(56, 189, 248, 0.16)', secondaryGlow: 'rgba(99, 102, 241, 0.12)' },
-  { primary: '#818cf8', glow: 'rgba(129, 140, 248, 0.17)', secondaryGlow: 'rgba(14, 165, 233, 0.11)' },
-  { primary: '#34d399', glow: 'rgba(52, 211, 153, 0.15)', secondaryGlow: 'rgba(56, 189, 248, 0.11)' },
-  { primary: '#a78bfa', glow: 'rgba(167, 139, 250, 0.16)', secondaryGlow: 'rgba(236, 72, 153, 0.10)' },
-  { primary: '#22d3ee', glow: 'rgba(34, 211, 238, 0.15)', secondaryGlow: 'rgba(99, 102, 241, 0.12)' },
+export const CAROUSEL_SLIDE_SPECS: readonly CarouselSlideSpec[] = [
+  { variant: 'carousel-problem', slideKey: 'problem', slideIndex: 0, fileName: 'carousel-1-problem.jpg', width: 1080, height: 1350 },
+  { variant: 'carousel-solution', slideKey: 'solution', slideIndex: 1, fileName: 'carousel-2-solution.jpg', width: 1080, height: 1350 },
+  { variant: 'carousel-features', slideKey: 'features', slideIndex: 2, fileName: 'carousel-3-features.jpg', width: 1080, height: 1350 },
+  { variant: 'carousel-stack', slideKey: 'stack', slideIndex: 3, fileName: 'carousel-4-stack.jpg', width: 1080, height: 1350 },
+  { variant: 'carousel-cta', slideKey: 'cta', slideIndex: 4, fileName: 'carousel-5-cta.jpg', width: 1080, height: 1350 },
 ] as const;
 
-export type CardVariant = 'portrait' | 'landscape';
+export const MAX_CARD_BYTES = 1_000_000; // Strictly under 1 MB (Instagram rejects PNG)
+const JPEG_QUALITY_STEPS = [86, 80, 74, 68, 60, 52, 44, 36] as const;
+
+export const DEFAULT_AUTHOR_NAME = 'Muhammad Abdullah';
+export const DEFAULT_PORTFOLIO_DOMAIN = 'm-abdullah.me';
+export const DEFAULT_AUTHOR_SUBTITLE = 'Full-Stack Developer';
+
+const LAYOUT_ALIASES: Record<string, CardLayout> = {
+  'hero-screenshot': 'hero-screenshot',
+  'split-text-phone': 'split-text-phone',
+  'split-text/phone': 'split-text-phone',
+  'stat-grid': 'stat-grid',
+  'minimal-typography': 'minimal-typography',
+};
+
+export function getLayoutDisplayLabel(layout: CardLayout): string {
+  return layout === 'split-text-phone' ? 'split-text/phone' : layout;
+}
+
+export type CardVariant = CardFormatVariant | `carousel-${CarouselSlideKey}`;
 
 export interface CardSpec {
-  readonly variant: CardVariant;
+  readonly variant: CardFormatVariant;
   readonly fileName: string;
   readonly width: number;
   readonly height: number;
@@ -65,11 +137,23 @@ export interface CardSpec {
 
 export interface CardInput {
   repoName: string;
+  repoOwner?: string;
   cardTitle: string;
   cardTagline: string;
   techStack: string[];
   language: string | null;
+  homepageUrl?: string | null;
+  repoUrl?: string | null;
   logoBytes?: Buffer | null;
+  avatarBytes?: Buffer | null;
+  screenshots?: {
+    desktop?: Buffer | null;
+    mobile?: Buffer | null;
+  };
+  brief?: ProjectBrief;
+  layout?: string;
+  authorName?: string;
+  portfolioDomain?: string;
 }
 
 export interface RenderedCardAsset {
@@ -89,46 +173,44 @@ export interface GenerateCardsOptions {
   cardsRepo?: string;
   cardsBranch?: string;
   dryRun?: boolean;
+  /** Override layout instead of deterministic repo-name selection */
+  layout?: string;
+  /** Whether to capture live screenshots via Playwright when homepageUrl is set and screenshots aren't pre-supplied (default: true) */
+  captureScreenshots?: boolean;
+  /** Owned GitHub username allowed for screenshotting */
+  allowedOwner?: string;
+  /** Injectable screenshot capturer for testing or custom timeouts */
+  screenshotCapturer?: (
+    homepageUrl: string | null | undefined,
+    options?: CaptureScreenshotsOptions,
+  ) => Promise<HomepageScreenshots>;
+  /** Optional local avatar file path */
+  avatarPath?: string;
+  /** Whether to try loading GitHub avatar over network if no local avatar exists (default: false) */
+  fetchAvatarFromGitHub?: boolean;
+  /** Skip generating 5-slide carousel (default: false — generates full set) */
+  skipCarousel?: boolean;
+  /** Skip generating 1080x1920 story/cover (default: false — generates full set) */
+  skipStory?: boolean;
 }
 
 export interface GenerateCardsResult {
   repoName: string;
+  layout: CardLayout;
+  palette: CardPalette;
   usedLogo: boolean;
+  usedAvatar: boolean;
+  screenshots: {
+    desktop: boolean;
+    mobile: boolean;
+    fallbackReason?: string;
+  };
   monogram: string;
   written: boolean;
   portrait: RenderedCardAsset;
   landscape: RenderedCardAsset;
-}
-
-interface SatoriElement {
-  type: string;
-  props: {
-    style?: Record<string, string | number>;
-    src?: string;
-    width?: number;
-    height?: number;
-    children?: SatoriNode | SatoriNode[];
-  };
-}
-
-type SatoriNode = SatoriElement | string | number | null | undefined | false;
-
-function h(
-  type: string,
-  props: Omit<SatoriElement['props'], 'children'>,
-  ...children: SatoriNode[]
-): SatoriElement {
-  const flatChildren = children.filter(
-    (child): child is SatoriElement | string | number =>
-      child !== null && child !== undefined && child !== false,
-  );
-  return {
-    type,
-    props: {
-      ...props,
-      children: flatChildren.length === 1 ? flatChildren[0] : flatChildren,
-    },
-  };
+  story: RenderedCardAsset;
+  carousel: RenderedCardAsset[];
 }
 
 let cachedGeistFontsPromise: Promise<Font[]> | null = null;
@@ -161,6 +243,31 @@ export async function loadGeistFonts(): Promise<Font[]> {
   return cachedGeistFontsPromise;
 }
 
+export function parseLayoutName(raw: string): CardLayout {
+  const normalized = raw.trim().toLowerCase();
+  const mapped = LAYOUT_ALIASES[normalized];
+  if (!mapped) {
+    throw new Error(
+      `Unknown card layout "${raw}". Valid layouts: ${CARD_LAYOUTS.map(getLayoutDisplayLabel).join(', ')} (or split-text-phone).`,
+    );
+  }
+  return mapped;
+}
+
+/**
+ * Deterministically picks one of the 4 card layouts from the repository name
+ * so posts stay varied across projects while remaining reproducible.
+ * An explicit `layoutOverride` takes precedence after validation.
+ */
+export function selectCardLayout(repoName: string, layoutOverride?: string): CardLayout {
+  if (layoutOverride && layoutOverride.trim()) {
+    return parseLayoutName(layoutOverride);
+  }
+  const normalized = repoName.trim().toLowerCase();
+  const index = hashStringFnv1a(normalized) % CARD_LAYOUTS.length;
+  return CARD_LAYOUTS[index] ?? CARD_LAYOUTS[0];
+}
+
 export function sanitizeRepoSlug(repoName: string): string {
   const trimmed = repoName.trim();
   if (!trimmed || trimmed === '.' || trimmed === '..' || /[\\/]/.test(trimmed)) {
@@ -189,7 +296,6 @@ export function generateMonogram(projectName: string): string {
     return 'PR';
   }
 
-  // Split on separators and camelCase boundaries
   const tokens = cleaned
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[^A-Za-z0-9]+/g, ' ')
@@ -213,27 +319,11 @@ export function generateMonogram(projectName: string): string {
   return single || 'PR';
 }
 
-function hashString(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
-
-function pickAccentPalette(seed: string) {
-  const index = hashString(seed) % ACCENT_PALETTES.length;
-  return ACCENT_PALETTES[index] ?? ACCENT_PALETTES[0];
-}
-
-function getLanguageDotColor(language: string | null): string {
-  if (!language) {
-    return '#38bdf8';
-  }
-  return LANGUAGE_COLORS[language.trim().toLowerCase()] ?? '#38bdf8';
-}
-
-export function normalizeBadges(techStack: readonly string[], language: string | null, maxBadges = 6): string[] {
+export function normalizeBadges(
+  techStack: readonly string[],
+  language: string | null,
+  maxBadges = 6,
+): string[] {
   const badges: string[] = [];
   const seen = new Set<string>();
 
@@ -260,45 +350,9 @@ export function normalizeBadges(techStack: readonly string[], language: string |
   return badges;
 }
 
-function clampText(text: string, maxChars: number): string {
-  const normalized = text.replace(/\s+/g, ' ').trim();
-  if (normalized.length <= maxChars) {
-    return normalized;
-  }
-  const sliced = normalized.slice(0, Math.max(1, maxChars - 1));
-  const lastSpace = sliced.lastIndexOf(' ');
-  const cut = lastSpace > Math.floor(maxChars * 0.55) ? sliced.slice(0, lastSpace) : sliced;
-  return `${cut.replace(/[.,;:\s]+$/, '')}…`;
-}
-
-export function computeTitleFontSize(title: string, variant: CardVariant): number {
-  const len = title.length;
-  const longestWord = title
-    .split(/\s+/)
-    .reduce((max, word) => Math.max(max, word.length), 0);
-
-  if (variant === 'portrait') {
-    let size = 86;
-    if (len > 54) size = 50;
-    else if (len > 36) size = 60;
-    else if (len > 22) size = 72;
-
-    if (longestWord > 18) size = Math.min(size, 52);
-    else if (longestWord > 14) size = Math.min(size, 64);
-    return size;
-  }
-
-  let size = 66;
-  if (len > 54) size = 38;
-  else if (len > 38) size = 44;
-  else if (len > 24) size = 54;
-
-  if (longestWord > 18) size = Math.min(size, 42);
-  else if (longestWord > 14) size = Math.min(size, 52);
-  return size;
-}
-
-export async function prepareLogoDataUri(logoBytes: Buffer | null | undefined): Promise<string | null> {
+export async function prepareLogoDataUri(
+  logoBytes: Buffer | null | undefined,
+): Promise<string | null> {
   if (!logoBytes || logoBytes.byteLength === 0) {
     return null;
   }
@@ -318,325 +372,46 @@ export async function prepareLogoDataUri(logoBytes: Buffer | null | undefined): 
   }
 }
 
-function buildCardElement(
-  input: CardInput,
-  spec: CardSpec,
-  logoDataUri: string | null,
-  monogram: string,
-): SatoriElement {
-  const isPortrait = spec.variant === 'portrait';
-  const accent = pickAccentPalette(input.repoName || input.cardTitle);
+export async function prepareAvatarDataUri(
+  avatarBytes: Buffer | null | undefined,
+): Promise<string | null> {
+  if (!avatarBytes || avatarBytes.byteLength === 0) {
+    return null;
+  }
 
-  const displayTitle = clampText(
-    input.cardTitle.trim() || input.repoName,
-    isPortrait ? 84 : 76,
-  );
-  const titleFontSize = computeTitleFontSize(displayTitle, spec.variant);
+  try {
+    const jpegBuffer = await sharp(avatarBytes)
+      .resize(112, 112, { fit: 'cover', position: 'centre' })
+      .jpeg({ quality: 86, mozjpeg: true })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpegBuffer.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
 
-  const fallbackTagline = input.language
-    ? `Built with ${input.language} and published on GitHub.`
-    : 'Open-source software project published on GitHub.';
-  const displayTagline = clampText(
-    input.cardTagline.trim() || fallbackTagline,
-    isPortrait ? 165 : 135,
-  );
+export async function prepareScreenshotDataUri(
+  screenshotBytes: Buffer | null | undefined,
+  width: number,
+  height: number,
+): Promise<string | null> {
+  if (!screenshotBytes || screenshotBytes.byteLength === 0) {
+    return null;
+  }
 
-  const badges = normalizeBadges(input.techStack, input.language, isPortrait ? 6 : 5);
-  const langLabel = input.language?.trim() || 'Open Source';
-  const langDotColor = getLanguageDotColor(input.language);
-
-  const outerPadding = isPortrait ? 56 : 38;
-  const innerWidth = spec.width - outerPadding * 2;
-  const innerHeight = spec.height - outerPadding * 2;
-  const innerPaddingX = isPortrait ? 60 : 48;
-  const innerPaddingY = isPortrait ? 56 : 38;
-  const contentWidth = innerWidth - innerPaddingX * 2;
-  const contentHeight = innerHeight - innerPaddingY * 2;
-  const logoTileSize = isPortrait ? 104 : 74;
-  const logoImageSize = isPortrait ? 72 : 50;
-
-  const logoElement = logoDataUri
-    ? h('img', {
-        src: logoDataUri,
-        width: logoImageSize,
-        height: logoImageSize,
-        style: {
-          objectFit: 'contain',
-        },
+  try {
+    const jpegBuffer = await sharp(screenshotBytes)
+      .resize(width, height, {
+        fit: 'cover',
+        position: 'top',
       })
-    : h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: isPortrait ? 40 : 30,
-            fontWeight: 700,
-            letterSpacing: '-0.03em',
-            color: '#fafafa',
-          },
-        },
-        monogram,
-      );
+      .jpeg({ quality: 84, mozjpeg: true })
+      .toBuffer();
 
-  const headerRow = h(
-    'div',
-    {
-      style: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        width: '100%',
-      },
-    },
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: logoTileSize,
-          height: logoTileSize,
-          borderRadius: isPortrait ? 24 : 18,
-          background: logoDataUri
-            ? 'rgba(255, 255, 255, 0.05)'
-            : `linear-gradient(135deg, ${accent.glow} 0%, rgba(255, 255, 255, 0.05) 100%)`,
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-        },
-      },
-      logoElement,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'center',
-          padding: isPortrait ? '12px 22px' : '9px 18px',
-          borderRadius: 999,
-          background: 'rgba(255, 255, 255, 0.04)',
-          border: '1px solid rgba(255, 255, 255, 0.11)',
-        },
-      },
-      h('div', {
-        style: {
-          display: 'flex',
-          width: isPortrait ? 12 : 10,
-          height: isPortrait ? 12 : 10,
-          borderRadius: 999,
-          backgroundColor: langDotColor,
-          marginRight: isPortrait ? 12 : 10,
-        },
-      }),
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            fontSize: isPortrait ? 22 : 18,
-            fontWeight: 500,
-            color: '#d4d4d8',
-            letterSpacing: '0.01em',
-          },
-        },
-        langLabel,
-      ),
-    ),
-  );
-
-  const badgeElements = badges.map((badge) =>
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          padding: isPortrait ? '11px 22px' : '8px 18px',
-          borderRadius: 999,
-          background: 'rgba(255, 255, 255, 0.055)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          color: '#e4e4e7',
-          fontSize: isPortrait ? 22 : 17,
-          fontWeight: 500,
-          marginRight: isPortrait ? 14 : 10,
-          marginBottom: isPortrait ? 14 : 10,
-        },
-      },
-      badge,
-    ),
-  );
-
-  const centerSection = h(
-    'div',
-    {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        width: '100%',
-        flexGrow: 1,
-        paddingTop: isPortrait ? 32 : 16,
-        paddingBottom: isPortrait ? 32 : 14,
-      },
-    },
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          fontSize: titleFontSize,
-          fontWeight: 700,
-          lineHeight: 1.08,
-          letterSpacing: '-0.035em',
-          color: '#fafafa',
-          marginBottom: isPortrait ? 28 : 16,
-          wordBreak: 'break-word',
-        },
-      },
-      displayTitle,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          fontSize: isPortrait ? 31 : 23,
-          fontWeight: 400,
-          lineHeight: 1.45,
-          color: '#a1a1aa',
-          marginBottom: isPortrait ? 44 : 24,
-          maxWidth: isPortrait ? '96%' : '92%',
-        },
-      },
-      displayTagline,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          width: '100%',
-        },
-      },
-      ...badgeElements,
-    ),
-  );
-
-  const footerRow = h(
-    'div',
-    {
-      style: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        width: '100%',
-        paddingTop: isPortrait ? 28 : 20,
-        borderTop: '1px solid rgba(255, 255, 255, 0.09)',
-      },
-    },
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'center',
-        },
-      },
-      h('div', {
-        style: {
-          display: 'flex',
-          width: isPortrait ? 10 : 8,
-          height: isPortrait ? 10 : 8,
-          borderRadius: 999,
-          backgroundColor: accent.primary,
-          marginRight: 12,
-        },
-      }),
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            fontSize: isPortrait ? 23 : 18,
-            fontWeight: 600,
-            color: '#e4e4e7',
-            letterSpacing: '-0.01em',
-          },
-        },
-        AUTHOR_NAME,
-      ),
-    ),
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          fontSize: isPortrait ? 22 : 18,
-          fontWeight: 400,
-          color: '#71717a',
-          letterSpacing: '0.01em',
-        },
-      },
-      PORTFOLIO_DOMAIN,
-    ),
-  );
-
-  return h(
-    'div',
-    {
-      style: {
-        display: 'flex',
-        position: 'relative',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: spec.width,
-        height: spec.height,
-        backgroundColor: '#09090b',
-        backgroundImage: `radial-gradient(circle at 86% 12%, ${accent.glow} 0%, rgba(9, 9, 11, 0) 46%), radial-gradient(circle at 12% 88%, ${accent.secondaryGlow} 0%, rgba(9, 9, 11, 0) 48%), linear-gradient(155deg, #09090b 0%, #0f1117 52%, #09090c 100%)`,
-        fontFamily: 'Geist',
-        color: '#fafafa',
-      },
-    },
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: innerWidth,
-          height: innerHeight,
-          borderRadius: isPortrait ? 32 : 26,
-          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.012) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.09)',
-        },
-      },
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            width: contentWidth,
-            height: contentHeight,
-          },
-        },
-        headerRow,
-        centerSection,
-        footerRow,
-      ),
-    ),
-  );
+    return `data:image/jpeg;base64,${jpegBuffer.toString('base64')}`;
+  } catch {
+    return null;
+  }
 }
 
 async function encodeJpegUnderLimit(
@@ -644,14 +419,14 @@ async function encodeJpegUnderLimit(
   maxBytes = MAX_CARD_BYTES,
 ): Promise<{ buffer: Buffer; quality: number }> {
   let lastBuffer: Buffer | null = null;
-  let lastQuality = 54;
+  let lastQuality = JPEG_QUALITY_STEPS[JPEG_QUALITY_STEPS.length - 1] ?? 36;
 
   for (const quality of JPEG_QUALITY_STEPS) {
     const jpegBuffer = await sharp(pngBuffer)
       .jpeg({
         quality,
-        mozjpeg: true,
         progressive: true,
+        mozjpeg: quality <= 68,
       })
       .toBuffer();
 
@@ -668,42 +443,251 @@ async function encodeJpegUnderLimit(
   );
 }
 
+async function renderSatoriElementToPng(
+  element: ReturnType<typeof h>,
+  width: number,
+  height: number,
+  fonts: Font[],
+  renderWidth = width,
+): Promise<Buffer> {
+  const svg = await satori(element as unknown as Parameters<typeof satori>[0], {
+    width,
+    height,
+    fonts,
+  });
+
+  // Satori outlines all text as SVG paths, so disabling system font scanning avoids costly OS font enumeration.
+  const resvg = new Resvg(svg, {
+    fitTo: {
+      mode: 'width',
+      value: renderWidth,
+    },
+    font: {
+      loadSystemFonts: false,
+    },
+  });
+  return Buffer.from(resvg.render().asPng());
+}
+
+async function renderSatoriElementToJpeg(
+  element: ReturnType<typeof h>,
+  width: number,
+  height: number,
+  fonts: Font[],
+  maxBytes = MAX_CARD_BYTES,
+): Promise<{ buffer: Buffer; quality: number }> {
+  const pngBuffer = await renderSatoriElementToPng(element, width, height, fonts, width);
+  return encodeJpegUnderLimit(pngBuffer, maxBytes);
+}
+
+export interface PrecomputedRenderAssets {
+  fonts?: Font[];
+  layout?: CardLayout;
+  palette?: CardPalette;
+  logoDataUri?: string | null;
+  avatarDataUri?: string | null;
+  desktopScreenshotDataUri?: string | null;
+  mobileScreenshotDataUri?: string | null;
+  monogram?: string;
+}
+
+function buildRenderContext(
+  input: CardInput,
+  spec: { width: number; height: number; variant: CardFormatVariant },
+  assets: {
+    palette: CardPalette;
+    logoDataUri: string | null;
+    avatarDataUri: string | null;
+    desktopScreenshotDataUri: string | null;
+    mobileScreenshotDataUri: string | null;
+    monogram: string;
+  },
+): TemplateRenderContext {
+  const authorName = input.authorName?.trim() || DEFAULT_AUTHOR_NAME;
+  const portfolioDomain = input.portfolioDomain?.trim() || DEFAULT_PORTFOLIO_DOMAIN;
+
+  const fallbackTagline = input.language
+    ? `Built with ${input.language} and published on GitHub.`
+    : 'Open-source software project published on GitHub.';
+
+  const displayTitle = clampText(
+    input.cardTitle.trim() || input.repoName,
+    spec.variant === 'landscape' ? 76 : 86,
+  );
+  const displayTagline = clampText(
+    input.cardTagline.trim() || input.brief?.oneLiner || fallbackTagline,
+    spec.variant === 'landscape' ? 140 : 175,
+  );
+  const badges = normalizeBadges(
+    input.techStack.length > 0 ? input.techStack : (input.brief?.techStack ?? []),
+    input.language,
+    8,
+  );
+
+  const brand: BrandStripConfig = {
+    authorName,
+    portfolioDomain,
+    avatarDataUri: assets.avatarDataUri,
+    authorInitials: generateMonogram(authorName),
+    subtitle: spec.variant === 'landscape' ? undefined : DEFAULT_AUTHOR_SUBTITLE,
+  };
+
+  return {
+    repoName: input.repoName,
+    displayTitle,
+    displayTagline,
+    language: input.language,
+    badges,
+    homepageUrl: input.homepageUrl?.trim() || null,
+    repoUrl: input.repoUrl?.trim() || null,
+    monogram: assets.monogram,
+    logoDataUri: assets.logoDataUri,
+    desktopScreenshotDataUri: assets.desktopScreenshotDataUri,
+    mobileScreenshotDataUri: assets.mobileScreenshotDataUri,
+    palette: assets.palette,
+    brand,
+    brief: input.brief,
+    width: spec.width,
+    height: spec.height,
+    variant: spec.variant,
+  };
+}
+
 export async function renderCardVariant(
   input: CardInput,
   spec: CardSpec,
-  precomputed?: { fonts?: Font[]; logoDataUri?: string | null; monogram?: string },
-): Promise<{ buffer: Buffer; quality: number; usedLogo: boolean; monogram: string }> {
+  precomputed?: PrecomputedRenderAssets,
+): Promise<{
+  buffer: Buffer;
+  quality: number;
+  usedLogo: boolean;
+  monogram: string;
+  layout: CardLayout;
+  palette: CardPalette;
+}> {
   const fonts = precomputed?.fonts ?? (await loadGeistFonts());
+  const layout = precomputed?.layout ?? selectCardLayout(input.repoName, input.layout);
+  const monogram = precomputed?.monogram ?? generateMonogram(input.repoName || input.cardTitle);
+
   const logoDataUri =
     precomputed && 'logoDataUri' in precomputed
       ? (precomputed.logoDataUri ?? null)
       : await prepareLogoDataUri(input.logoBytes);
-  const monogram = precomputed?.monogram ?? generateMonogram(input.repoName || input.cardTitle);
 
-  const element = buildCardElement(input, spec, logoDataUri, monogram);
-  const svg = await satori(element as unknown as Parameters<typeof satori>[0], {
-    width: spec.width,
-    height: spec.height,
+  const avatarDataUri =
+    precomputed && 'avatarDataUri' in precomputed
+      ? (precomputed.avatarDataUri ?? null)
+      : await prepareAvatarDataUri(input.avatarBytes);
+
+  const desktopScreenshotDataUri =
+    precomputed && 'desktopScreenshotDataUri' in precomputed
+      ? (precomputed.desktopScreenshotDataUri ?? null)
+      : await prepareScreenshotDataUri(input.screenshots?.desktop, 960, 600);
+
+  const mobileScreenshotDataUri =
+    precomputed && 'mobileScreenshotDataUri' in precomputed
+      ? (precomputed.mobileScreenshotDataUri ?? null)
+      : await prepareScreenshotDataUri(input.screenshots?.mobile, 420, 880);
+
+  const palette =
+    precomputed?.palette ??
+    (await deriveProjectPalette({
+      repoName: input.repoName,
+      language: input.language,
+      logoBytes: input.logoBytes,
+      screenshotBytes: input.screenshots?.desktop ?? input.screenshots?.mobile ?? null,
+    }));
+
+  const ctx = buildRenderContext(input, spec, {
+    palette,
+    logoDataUri,
+    avatarDataUri,
+    desktopScreenshotDataUri,
+    mobileScreenshotDataUri,
+    monogram,
+  });
+
+  const element = buildCardTemplateElement(layout, ctx);
+  const { buffer, quality } = await renderSatoriElementToJpeg(
+    element,
+    spec.width,
+    spec.height,
     fonts,
-  });
-
-  const resvg = new Resvg(svg, {
-    fitTo: {
-      mode: 'width',
-      value: spec.width,
-    },
-  });
-  const pngBuffer = resvg.render().asPng();
-  const { buffer, quality } = await encodeJpegUnderLimit(pngBuffer);
+  );
 
   return {
     buffer,
     quality,
     usedLogo: logoDataUri !== null,
     monogram,
+    layout,
+    palette,
   };
 }
 
+export async function renderCarouselSlide(
+  input: CardInput,
+  slideSpec: CarouselSlideSpec,
+  precomputed?: PrecomputedRenderAssets,
+): Promise<{ buffer: Buffer; quality: number }> {
+  const fonts = precomputed?.fonts ?? (await loadGeistFonts());
+  const monogram = precomputed?.monogram ?? generateMonogram(input.repoName || input.cardTitle);
+  const logoDataUri =
+    precomputed && 'logoDataUri' in precomputed
+      ? (precomputed.logoDataUri ?? null)
+      : await prepareLogoDataUri(input.logoBytes);
+  const avatarDataUri =
+    precomputed && 'avatarDataUri' in precomputed
+      ? (precomputed.avatarDataUri ?? null)
+      : await prepareAvatarDataUri(input.avatarBytes);
+  const desktopScreenshotDataUri =
+    precomputed && 'desktopScreenshotDataUri' in precomputed
+      ? (precomputed.desktopScreenshotDataUri ?? null)
+      : await prepareScreenshotDataUri(input.screenshots?.desktop, 960, 600);
+  const mobileScreenshotDataUri =
+    precomputed && 'mobileScreenshotDataUri' in precomputed
+      ? (precomputed.mobileScreenshotDataUri ?? null)
+      : await prepareScreenshotDataUri(input.screenshots?.mobile, 420, 880);
+  const palette =
+    precomputed?.palette ??
+    (await deriveProjectPalette({
+      repoName: input.repoName,
+      language: input.language,
+      logoBytes: input.logoBytes,
+      screenshotBytes: input.screenshots?.desktop ?? input.screenshots?.mobile ?? null,
+    }));
+
+  const baseCtx = buildRenderContext(
+    input,
+    { width: slideSpec.width, height: slideSpec.height, variant: 'portrait' },
+    {
+      palette,
+      logoDataUri,
+      avatarDataUri,
+      desktopScreenshotDataUri,
+      mobileScreenshotDataUri,
+      monogram,
+    },
+  );
+
+  const element = buildCarouselSlideElement({
+    ...baseCtx,
+    slideKey: slideSpec.slideKey,
+    slideIndex: slideSpec.slideIndex,
+    slideTotal: CAROUSEL_SLIDE_SPECS.length,
+  });
+
+  return renderSatoriElementToJpeg(element, slideSpec.width, slideSpec.height, fonts);
+}
+
+/**
+ * Generates the complete JPEG card suite for a repository:
+ * - portrait.jpg (1080x1350)
+ * - landscape.jpg (1200x630)
+ * - story.jpg (1080x1920)
+ * - 5-slide carousel (1080x1350 each): problem -> solution -> features -> stack -> cta
+ * Every asset is strictly JPEG and strictly under 1 MB.
+ */
 export async function generateProjectCards(
   input: CardInput,
   options: GenerateCardsOptions = {},
@@ -712,53 +696,548 @@ export async function generateProjectCards(
   const outputRootDir = path.resolve(options.outputRootDir || DEFAULT_CARDS_DIR);
   const repoDir = path.join(outputRootDir, repoSlug);
   const dryRun = options.dryRun === true;
+  const layout = selectCardLayout(repoSlug, options.layout ?? input.layout);
 
-  const fonts = await loadGeistFonts();
-  const logoDataUri = await prepareLogoDataUri(input.logoBytes);
+  // Resolve screenshots: use pre-supplied buffers if provided, else capture via Playwright when enabled
+  let desktopBytes: Buffer | null = input.screenshots?.desktop ?? null;
+  let mobileBytes: Buffer | null = input.screenshots?.mobile ?? null;
+  let screenshotFallbackReason: string | undefined;
+
+  const hasPreSuppliedScreenshots = input.screenshots !== undefined;
+  const shouldCapture =
+    !hasPreSuppliedScreenshots &&
+    options.captureScreenshots !== false &&
+    Boolean(input.homepageUrl?.trim());
+
+  if (shouldCapture) {
+    const capturer = options.screenshotCapturer ?? captureHomepageScreenshots;
+    const captured = await capturer(input.homepageUrl, {
+      repoOwner: input.repoOwner,
+      allowedOwner: options.allowedOwner,
+    });
+    desktopBytes = captured.desktop;
+    mobileBytes = captured.mobile;
+    screenshotFallbackReason = captured.skippedReason;
+  } else if (!desktopBytes && !mobileBytes && !input.homepageUrl?.trim()) {
+    screenshotFallbackReason = 'no homepage URL configured';
+  }
+
+  // Resolve avatar: explicit input -> local brand/avatar.* -> optional GitHub profile photo
+  const rawAvatarBytes =
+    input.avatarBytes !== undefined
+      ? input.avatarBytes
+      : await loadBrandAvatar({
+          avatarPath: options.avatarPath,
+          githubUsername: options.allowedOwner ?? input.repoOwner,
+          allowNetwork: options.fetchAvatarFromGitHub === true,
+        });
+
+  const [fonts, logoDataUri, avatarDataUri, desktopScreenshotDataUri, mobileScreenshotDataUri, palette] =
+    await Promise.all([
+      loadGeistFonts(),
+      prepareLogoDataUri(input.logoBytes),
+      prepareAvatarDataUri(rawAvatarBytes),
+      prepareScreenshotDataUri(desktopBytes, 960, 600),
+      prepareScreenshotDataUri(mobileBytes, 420, 880),
+      deriveProjectPalette({
+        repoName: repoSlug,
+        language: input.language,
+        logoBytes: input.logoBytes,
+        screenshotBytes: desktopBytes ?? mobileBytes,
+      }),
+    ]);
+
   const monogram = generateMonogram(repoSlug || input.cardTitle);
 
-  const [portraitRendered, landscapeRendered] = await Promise.all([
-    renderCardVariant(input, PORTRAIT_SPEC, { fonts, logoDataUri, monogram }),
-    renderCardVariant(input, LANDSCAPE_SPEC, { fonts, logoDataUri, monogram }),
+  const precomputed: PrecomputedRenderAssets = {
+    fonts,
+    layout,
+    palette,
+    logoDataUri,
+    avatarDataUri,
+    desktopScreenshotDataUri,
+    mobileScreenshotDataUri,
+    monogram,
+  };
+
+  const [portraitRendered, landscapeRendered, storyRendered, carouselRendered] = await Promise.all([
+    renderCardVariant(input, PORTRAIT_SPEC, precomputed),
+    renderCardVariant(input, LANDSCAPE_SPEC, precomputed),
+    renderCardVariant(input, STORY_SPEC, precomputed),
+    Promise.all(CAROUSEL_SLIDE_SPECS.map((slideSpec) => renderCarouselSlide(input, slideSpec, precomputed))),
   ]);
 
-  const portraitPath = path.join(repoDir, PORTRAIT_SPEC.fileName);
-  const landscapePath = path.join(repoDir, LANDSCAPE_SPEC.fileName);
+  const toAsset = (
+    spec: { variant: CardVariant; fileName: string; width: number; height: number },
+    rendered: { buffer: Buffer; quality: number },
+  ): RenderedCardAsset => ({
+    variant: spec.variant,
+    fileName: spec.fileName,
+    width: spec.width,
+    height: spec.height,
+    bytes: rendered.buffer.byteLength,
+    quality: rendered.quality,
+    filePath: path.join(repoDir, spec.fileName),
+    publicUrl: buildCardPublicUrl(repoSlug, spec.fileName, options),
+    buffer: rendered.buffer,
+  });
+
+  const portrait = toAsset(PORTRAIT_SPEC, portraitRendered);
+  const landscape = toAsset(LANDSCAPE_SPEC, landscapeRendered);
+  const story = toAsset(STORY_SPEC, storyRendered);
+  const carousel = CAROUSEL_SLIDE_SPECS.map((slideSpec, idx) =>
+    toAsset(slideSpec, carouselRendered[idx]!),
+  );
 
   if (!dryRun) {
     await mkdir(repoDir, { recursive: true });
-    await Promise.all([
-      writeFile(portraitPath, portraitRendered.buffer),
-      writeFile(landscapePath, landscapeRendered.buffer),
-    ]);
+    const filesToWrite = [
+      writeFile(portrait.filePath, portrait.buffer),
+      writeFile(landscape.filePath, landscape.buffer),
+      ...(options.skipStory ? [] : [writeFile(story.filePath, story.buffer)]),
+      ...(options.skipCarousel ? [] : carousel.map((slide) => writeFile(slide.filePath, slide.buffer))),
+    ];
+    await Promise.all(filesToWrite);
   }
 
   return {
     repoName: repoSlug,
+    layout,
+    palette,
     usedLogo: logoDataUri !== null,
+    usedAvatar: avatarDataUri !== null,
+    screenshots: {
+      desktop: desktopScreenshotDataUri !== null,
+      mobile: mobileScreenshotDataUri !== null,
+      fallbackReason: screenshotFallbackReason,
+    },
     monogram,
     written: !dryRun,
-    portrait: {
-      variant: PORTRAIT_SPEC.variant,
-      fileName: PORTRAIT_SPEC.fileName,
-      width: PORTRAIT_SPEC.width,
-      height: PORTRAIT_SPEC.height,
-      bytes: portraitRendered.buffer.byteLength,
-      quality: portraitRendered.quality,
-      filePath: portraitPath,
-      publicUrl: buildCardPublicUrl(repoSlug, PORTRAIT_SPEC.fileName, options),
-      buffer: portraitRendered.buffer,
+    portrait,
+    landscape,
+    story,
+    carousel,
+  };
+}
+
+export interface ContactSheetOptions {
+  variant?: CardFormatVariant;
+  outputPath?: string;
+  dryRun?: boolean;
+}
+
+export interface ContactSheetResult {
+  filePath: string;
+  width: number;
+  height: number;
+  bytes: number;
+  written: boolean;
+  repoCount: number;
+  layoutCount: number;
+  buffer: Buffer;
+}
+
+/**
+ * Renders all 4 layouts across the provided repositories (typically 3 repos)
+ * and composites them into a single labeled comparison contact-sheet JPEG.
+ */
+export async function renderContactSheet(
+  inputs: readonly CardInput[],
+  options: ContactSheetOptions = {},
+): Promise<ContactSheetResult> {
+  if (inputs.length === 0) {
+    throw new Error('renderContactSheet requires at least one repository input.');
+  }
+
+  const variant = options.variant ?? 'portrait';
+  const spec: CardSpec =
+    variant === 'landscape'
+      ? LANDSCAPE_SPEC
+      : variant === 'story'
+        ? STORY_SPEC
+        : PORTRAIT_SPEC;
+
+  const fonts = await loadGeistFonts();
+  const layouts = [...CARD_LAYOUTS];
+
+  // Thumbnail dimensions keeping the final grid sharp and fast to inspect
+  const thumbW = variant === 'landscape' ? 420 : variant === 'story' ? 270 : 340;
+  const thumbH = Math.round((thumbW * spec.height) / spec.width);
+
+  const outerPad = 40;
+  const headerH = 112;
+  const headerGap = 14;
+  const colHeaderH = 44;
+  const rowLabelW = 240;
+  const gapX = 24;
+  const gapY = 28;
+
+  const innerSheetW = rowLabelW + gapX + layouts.length * thumbW + (layouts.length - 1) * gapX;
+  const innerSheetH =
+    headerH + headerGap + colHeaderH + inputs.length * thumbH + (inputs.length - 1) * gapY;
+  const sheetW = outerPad * 2 + innerSheetW;
+  const sheetH = outerPad * 2 + innerSheetH;
+
+  // Render every (repo x layout) card and resize to thumbnail
+  const renderedRows: Array<{
+    input: CardInput;
+    defaultLayout: CardLayout;
+    palette: CardPalette;
+    thumbs: Array<{ layout: CardLayout; buffer: Buffer; inset: number }>;
+  }> = [];
+
+  for (const input of inputs) {
+    const defaultLayout = selectCardLayout(input.repoName);
+    const [logoDataUri, avatarDataUri, desktopUri, mobileUri, palette] = await Promise.all([
+      prepareLogoDataUri(input.logoBytes),
+      prepareAvatarDataUri(input.avatarBytes),
+      prepareScreenshotDataUri(input.screenshots?.desktop, 960, 600),
+      prepareScreenshotDataUri(input.screenshots?.mobile, 420, 880),
+      deriveProjectPalette({
+        repoName: input.repoName,
+        language: input.language,
+        logoBytes: input.logoBytes,
+        screenshotBytes: input.screenshots?.desktop ?? input.screenshots?.mobile ?? null,
+      }),
+    ]);
+
+    const monogram = generateMonogram(input.repoName || input.cardTitle);
+
+    const thumbs = await Promise.all(
+      layouts.map(async (layout) => {
+        const isDefault = layout === defaultLayout;
+        const inset = isDefault ? 4 : 1;
+        const innerW = Math.max(10, thumbW - inset * 2);
+        const innerH = Math.max(10, thumbH - inset * 2);
+        const ctx = buildRenderContext(input, spec, {
+          palette,
+          logoDataUri,
+          avatarDataUri,
+          desktopScreenshotDataUri: desktopUri,
+          mobileScreenshotDataUri: mobileUri,
+          monogram,
+        });
+        const element = buildCardTemplateElement(layout, ctx);
+        const png = await renderSatoriElementToPng(element, spec.width, spec.height, fonts, innerW);
+        const fitted = await sharp(png)
+          .resize(innerW, innerH, { fit: 'cover' })
+          .png()
+          .toBuffer();
+        return { layout, buffer: fitted, inset };
+      }),
+    );
+
+    renderedRows.push({ input, defaultLayout, palette, thumbs });
+  }
+
+  // Render crisp vector header, column headers, and row labels via satori
+  const backdropElement = h(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        width: sheetW,
+        height: sheetH,
+        backgroundColor: '#09090b',
+        fontFamily: 'Geist',
+        color: '#f8fafc',
+      },
     },
-    landscape: {
-      variant: LANDSCAPE_SPEC.variant,
-      fileName: LANDSCAPE_SPEC.fileName,
-      width: LANDSCAPE_SPEC.width,
-      height: LANDSCAPE_SPEC.height,
-      bytes: landscapeRendered.buffer.byteLength,
-      quality: landscapeRendered.quality,
-      filePath: landscapePath,
-      publicUrl: buildCardPublicUrl(repoSlug, LANDSCAPE_SPEC.fileName, options),
-      buffer: landscapeRendered.buffer,
-    },
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          width: innerSheetW,
+          height: innerSheetH,
+          marginTop: outerPad,
+          marginLeft: outerPad,
+        },
+      },
+      // Title banner
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: '100%',
+            height: headerH,
+            boxSizing: 'border-box',
+            borderBottom: '1px solid #27272a',
+            paddingBottom: 20,
+            marginBottom: headerGap,
+          },
+        },
+        h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column' } },
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                fontSize: 34,
+                fontWeight: 700,
+                letterSpacing: '-0.03em',
+                color: '#fafafa',
+              },
+            },
+            'Social Autopilot — Card Template Contact Sheet',
+          ),
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                fontSize: 17,
+                color: '#a1a1aa',
+                marginTop: 6,
+              },
+            },
+            `${inputs.length} repositories × ${layouts.length} layouts (${spec.variant} ${spec.width}×${spec.height}) · Highlighted border = deterministic default layout`,
+          ),
+        ),
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              fontSize: 18,
+              fontWeight: 600,
+              color: '#38bdf8',
+            },
+          },
+          DEFAULT_PORTFOLIO_DOMAIN,
+        ),
+      ),
+      // Column headers
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: colHeaderH,
+            width: '100%',
+          },
+        },
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              width: rowLabelW,
+              marginRight: gapX,
+              fontSize: 14,
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              color: '#a1a1aa',
+            },
+          },
+          'REPOSITORY & PALETTE',
+        ),
+        ...layouts.map((layout, idx) =>
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                width: thumbW,
+                marginRight: idx < layouts.length - 1 ? gapX : 0,
+                fontSize: 15,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                color: '#e4e4e7',
+              },
+            },
+            getLayoutDisplayLabel(layout).toUpperCase(),
+          ),
+        ),
+      ),
+      // Rows with metadata on left and placeholder borders on right
+      ...renderedRows.map((row, rowIdx) =>
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              width: '100%',
+              height: thumbH,
+              marginBottom: rowIdx < renderedRows.length - 1 ? gapY : 0,
+            },
+          },
+          // Repo metadata sidebar cell
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                width: rowLabelW,
+                height: thumbH,
+                boxSizing: 'border-box',
+                marginRight: gapX,
+                padding: 18,
+                borderRadius: 16,
+                backgroundColor: '#111115',
+                border: '1px solid #27272a',
+              },
+            },
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column' } },
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    fontSize: 20,
+                    fontWeight: 700,
+                    color: '#fafafa',
+                    wordBreak: 'break-word',
+                  },
+                },
+                clampText(row.input.repoName, 26),
+              ),
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    fontSize: 14,
+                    color: '#a1a1aa',
+                    marginTop: 6,
+                  },
+                },
+                clampText(row.input.cardTitle, 32),
+              ),
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    fontSize: 13,
+                    color: row.palette.accentText,
+                    fontWeight: 600,
+                    marginTop: 14,
+                  },
+                },
+                `Default: ${getLayoutDisplayLabel(row.defaultLayout)}`,
+              ),
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    fontSize: 12,
+                    color: '#a1a1aa',
+                    marginTop: 6,
+                  },
+                },
+                `Palette source: ${row.palette.source}`,
+              ),
+            ),
+            // Palette swatches
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column' } },
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: '0.1em',
+                    color: '#71717a',
+                    marginBottom: 8,
+                  },
+                },
+                'DERIVED SWATCHES',
+              ),
+              h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'row' } },
+                ...[row.palette.bg, row.palette.surfaceElevated, row.palette.accent, row.palette.accentSecondary].map(
+                  (swatch) =>
+                    h('div', {
+                      style: {
+                        display: 'flex',
+                        width: 34,
+                        height: 24,
+                        borderRadius: 6,
+                        backgroundColor: swatch,
+                        border: '1px solid #3f3f46',
+                        marginRight: 8,
+                      },
+                    }),
+                ),
+              ),
+            ),
+          ),
+          // Highlight frames behind each card thumbnail
+          ...layouts.map((layout, colIdx) => {
+            const isDefault = layout === row.defaultLayout;
+            return h('div', {
+              style: {
+                display: 'flex',
+                width: thumbW,
+                height: thumbH,
+                boxSizing: 'border-box',
+                marginRight: colIdx < layouts.length - 1 ? gapX : 0,
+                borderRadius: 10,
+                border: isDefault ? `4px solid ${row.palette.accent}` : '1px solid #27272a',
+              },
+            });
+          }),
+        ),
+      ),
+    ),
+  );
+
+  const backdropPng = await renderSatoriElementToPng(backdropElement, sheetW, sheetH, fonts, sheetW);
+
+  // Composite thumbnails cleanly inside each grid cell (inset slightly so default layout accent border stays visible)
+  const startY = outerPad + headerH + headerGap + colHeaderH;
+  const startX = outerPad + rowLabelW + gapX;
+
+  const finalComposites = renderedRows.flatMap((row, rowIdx) =>
+    row.thumbs.map((thumb, colIdx) => ({
+      input: thumb.buffer,
+      left: startX + colIdx * (thumbW + gapX) + thumb.inset,
+      top: startY + rowIdx * (thumbH + gapY) + thumb.inset,
+    })),
+  );
+
+  const jpegBuffer = await sharp(backdropPng)
+    .composite(finalComposites)
+    .jpeg({ quality: 86, progressive: true })
+    .toBuffer();
+
+  const filePath = path.resolve(options.outputPath || path.join(DEFAULT_CARDS_DIR, 'contact-sheet.jpg'));
+  const dryRun = options.dryRun === true;
+
+  if (!dryRun) {
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, jpegBuffer);
+  }
+
+  return {
+    filePath,
+    width: sheetW,
+    height: sheetH,
+    bytes: jpegBuffer.byteLength,
+    written: !dryRun,
+    repoCount: inputs.length,
+    layoutCount: layouts.length,
+    buffer: jpegBuffer,
   };
 }

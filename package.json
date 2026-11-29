@@ -13,8 +13,10 @@
     "test:watch": "vitest",
     "baseline": "tsx src/cli/baseline.ts",
     "detect": "tsx src/cli/detect.ts",
+    "brief": "tsx src/cli/brief.ts",
     "copy": "tsx src/cli/copy.ts",
     "card": "tsx src/cli/card.ts",
+    "contact-sheet": "tsx src/cli/contact-sheet.ts",
     "run:prepare": "tsx src/run.ts prepare",
     "run:publish": "tsx src/run.ts publish",
     "auth:linkedin": "tsx scripts/linkedin-auth.ts",
@@ -32,6 +34,7 @@
   "dependencies": {
     "@fontsource/geist": "^5.3.0",
     "@resvg/resvg-js": "^2.6.2",
+    "playwright": "^1.65.1",
     "satori": "^0.63.2",
     "sharp": "^0.35.5",
     "zod": "^4.6.7"

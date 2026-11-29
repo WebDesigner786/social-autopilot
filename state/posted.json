@@ -69,7 +69,12 @@
   },
   "1437464975": {
     "name": "signalmend",
-    "announcedAt": "2026-11-28T16:34:37.428Z"
+    "announcedAt": "2026-11-28T16:34:37.428Z",
+    "platforms": {
+      "linkedin": "ok",
+      "facebook": "ok",
+      "instagram": "ok"
+    }
   },
   "1466364392": {
     "name": "NUST_SEECS_HMS",

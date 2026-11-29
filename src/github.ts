@@ -1,4 +1,5 @@
 import { DEFAULT_GITHUB_USERNAME } from './env.js';
+import { redactText } from './redact.js';
 import type { PostedState } from './state.js';
 
 export const GITHUB_API_BASE = 'https://api.github.com';
@@ -320,12 +321,16 @@ function buildGitHubHeaders(accept: string, token?: string): Record<string, stri
   return headers;
 }
 
-async function formatGitHubHttpError(context: string, response: Response): Promise<Error> {
+async function formatGitHubHttpError(
+  context: string,
+  response: Response,
+  token?: string,
+): Promise<Error> {
   let details = '';
   try {
     const body = (await response.json()) as { message?: unknown };
     if (typeof body.message === 'string' && body.message.trim()) {
-      details = `: ${body.message.trim()}`;
+      details = `: ${redactText(body.message.trim(), process.env, [token])}`;
     }
   } catch {
     // Ignore non-JSON error bodies
@@ -358,7 +363,11 @@ export async function fetchUserRepos(options: FetchReposOptions = {}): Promise<G
     });
 
     if (!response.ok) {
-      throw await formatGitHubHttpError(`Fetching repos for "${username}" (page ${page})`, response);
+      throw await formatGitHubHttpError(
+        `Fetching repos for "${username}" (page ${page})`,
+        response,
+        options.token,
+      );
     }
 
     const batch = (await response.json()) as unknown;
@@ -400,7 +409,7 @@ export async function fetchRepoByName(
   });
 
   if (!response.ok) {
-    throw await formatGitHubHttpError(`Fetching repo "${owner}/${repoName}"`, response);
+    throw await formatGitHubHttpError(`Fetching repo "${owner}/${repoName}"`, response, options.token);
   }
 
   return (await response.json()) as GitHubRepo;
@@ -423,7 +432,7 @@ export async function fetchRepoReadme(
   }
 
   if (!response.ok) {
-    throw await formatGitHubHttpError(`Fetching README for "${owner}/${repoName}"`, response);
+    throw await formatGitHubHttpError(`Fetching README for "${owner}/${repoName}"`, response, options.token);
   }
 
   return await response.text();

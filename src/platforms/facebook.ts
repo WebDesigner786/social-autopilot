@@ -1,4 +1,5 @@
 import type { FetchLike } from '../github.js';
+import { redactErrorMessage } from '../redact.js';
 import {
   buildMetaGraphUrl,
   formatMetaGraphError,
@@ -89,14 +90,21 @@ export async function publishToFacebook(
     published: 'true',
   });
 
-  const response = await fetchFn(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${pageToken}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: body.toString(),
-  });
+  let response: Response;
+  try {
+    response = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pageToken}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    });
+  } catch (error) {
+    throw new Error(
+      `Meta Facebook photo post network error: ${redactErrorMessage(error, env, [pageToken])}`,
+    );
+  }
 
   if (!response.ok) {
     throw await formatMetaGraphError('Facebook photo post', response, [pageToken]);
@@ -104,6 +112,7 @@ export async function publishToFacebook(
 
   const data = (await response.json()) as FacebookPhotoPostResponse;
   const postId = data.post_id?.trim() || data.id?.trim();
+  const postUrl = postId ? `https://www.facebook.com/${encodeURIComponent(postId)}` : undefined;
 
   log(
     `[facebook] Published photo post for "${payload.fullName}" (id=${postId ?? 'created'}, Meta Graph ${version}).`,
@@ -113,6 +122,7 @@ export async function publishToFacebook(
     status: 'ok',
     dryRun: false,
     detail: postId ? `published (${postId})` : 'published',
+    postUrl,
   };
 }
 

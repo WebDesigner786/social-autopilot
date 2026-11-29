@@ -1,3 +1,5 @@
+import { redactText } from '../redact.js';
+
 export const META_GRAPH_BASE = 'https://graph.facebook.com';
 export const DEFAULT_META_GRAPH_VERSION = 'v27.0';
 
@@ -50,15 +52,12 @@ export function maskSecret(value: string): string {
   return `${trimmed.slice(0, 4)}...${trimmed.slice(-4)}`;
 }
 
-export function redactSecrets(text: string, secrets: readonly (string | undefined)[]): string {
-  let sanitized = text;
-  for (const secret of secrets) {
-    const trimmed = secret?.trim();
-    if (trimmed && trimmed.length >= 4) {
-      sanitized = sanitized.split(trimmed).join('[REDACTED]');
-    }
-  }
-  return sanitized;
+export function redactSecrets(
+  text: string,
+  secrets: readonly (string | undefined)[],
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return redactText(text, env, secrets);
 }
 
 export function extractMetaErrorDetails(

@@ -39,6 +39,13 @@ import {
   type PlatformPublisher,
 } from './platforms/index.js';
 import {
+  buildGitHubActionsRunUrl,
+  notifyDraftsReady,
+  notifyFailed,
+  notifyPublished,
+} from './notify.js';
+import { redactErrorMessage, redactText } from './redact.js';
+import {
   getRetryableRepoEntries,
   isPlatformSucceeded,
   loadState,
@@ -125,6 +132,7 @@ export interface PrepareOptions {
   env?: NodeJS.ProcessEnv;
   platforms?: readonly PlatformPublisher[];
   fetchFn?: FetchLike;
+  notifyFetchFn?: FetchLike;
   stepSummaryPath?: string;
   githubOutputPath?: string;
   logger?: (message: string) => void;
@@ -141,6 +149,7 @@ export interface PlatformExecutionRecord {
   action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
   stateStatus?: string;
   detail: string;
+  postUrl?: string;
 }
 
 export interface RepoPublishReport {
@@ -157,6 +166,7 @@ export interface PublishOptions {
   dryRun: boolean;
   env?: NodeJS.ProcessEnv;
   platforms?: readonly PlatformPublisher[];
+  notifyFetchFn?: FetchLike;
   stepSummaryPath?: string;
   logger?: (message: string) => void;
 }
@@ -294,8 +304,9 @@ export function formatPublishStepSummary(reports: readonly RepoPublishReport[], 
     );
 
     for (const row of report.results) {
+      const linkPart = row.postUrl ? ` ([post](${row.postUrl}))` : '';
       lines.push(
-        `| ${row.platform} | \`${row.action}\` | ${row.stateStatus ? `\`${row.stateStatus}\`` : '—'} | ${row.detail} |`,
+        `| ${row.platform} | \`${row.action}\` | ${row.stateStatus ? `\`${row.stateStatus}\`` : '—'} | ${row.detail}${linkPart} |`,
       );
     }
   }
@@ -451,7 +462,9 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       },
       copySource: copyResult.source,
       copyModel: copyResult.model,
-      copyFallbackReason: copyResult.fallbackReason,
+      copyFallbackReason: copyResult.fallbackReason
+        ? redactText(copyResult.fallbackReason, env, [options.geminiApiKey])
+        : undefined,
       copy: copyResult.copy,
       xResolvedText: resolveXText(copyResult.copy.x, primaryLink),
       cards: {
@@ -501,6 +514,23 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     options.githubOutputPath,
   );
 
+  const firstItem = items[0];
+  if (firstItem) {
+    await notifyDraftsReady(
+      {
+        repoFullName: firstItem.repo.fullName,
+        cardTitle: firstItem.copy.cardTitle,
+        cardTagline: firstItem.copy.cardTagline,
+        previewText: firstItem.xResolvedText,
+        portraitUrl: firstItem.cards.portrait.publicUrl,
+        landscapeUrl: firstItem.cards.landscape.publicUrl,
+        runUrl: buildGitHubActionsRunUrl(env),
+        dryRun: options.dryRun,
+      },
+      { env, fetchFn: options.notifyFetchFn, logger: log },
+    );
+  }
+
   log(
     items.length > 0
       ? `Prepared draft for "${items[0]!.repo.fullName}" (dryRun=${options.dryRun}, written to ${options.draftsPath}).`
@@ -541,8 +571,8 @@ function buildPayloadForPlatform(item: DraftItem, platform: PlatformName): Platf
   };
 }
 
-function formatPlatformFailureReason(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
+function formatPlatformFailureReason(error: unknown, env: NodeJS.ProcessEnv): string {
+  const raw = redactErrorMessage(error, env);
   const cleaned = raw.replace(/\s+/g, ' ').trim() || 'unknown error';
   return `failed: ${cleaned.slice(0, 240)}`;
 }
@@ -637,10 +667,11 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
             action: 'posted',
             stateStatus: 'ok',
             detail: outcome.detail,
+            postUrl: outcome.postUrl,
           });
         }
       } catch (error) {
-        const failureStatus = formatPlatformFailureReason(error);
+        const failureStatus = formatPlatformFailureReason(error, env);
         hasFailures = true;
         if (!options.dryRun) {
           attemptedStatuses[publisher.name] = failureStatus;
@@ -671,6 +702,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         item.repo.name,
         attemptedStatuses,
         new Date().toISOString(),
+        env,
       );
       await saveState(options.statePath, postedState);
       itemStateUpdated = true;
@@ -690,13 +722,43 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       }
     }
 
-    reports.push({
+    const report: RepoPublishReport = {
       repoId: item.repo.id,
       repoName: item.repo.name,
       fullName: item.repo.fullName,
       results,
       stateUpdated: itemStateUpdated,
-    });
+    };
+    reports.push(report);
+
+    const runUrl = buildGitHubActionsRunUrl(env);
+    await notifyPublished(
+      {
+        repoFullName: report.fullName,
+        dryRun: options.dryRun,
+        results: report.results.map((row) => ({
+          platform: row.platform,
+          action: row.action,
+          detail: row.detail,
+          postUrl: row.postUrl,
+        })),
+        runUrl,
+      },
+      { env, fetchFn: options.notifyFetchFn, logger: log },
+    );
+
+    const failedRows = report.results.filter((row) => row.action === 'failed');
+    if (failedRows.length > 0) {
+      await notifyFailed(
+        {
+          workflow: env.GITHUB_WORKFLOW?.trim() || 'Announce New Repos',
+          job: env.GITHUB_JOB?.trim() || 'publish',
+          reason: failedRows.map((row) => `${row.platform}: ${row.detail}`).join('; '),
+          runUrl,
+        },
+        { env, fetchFn: options.notifyFetchFn, logger: log },
+      );
+    }
   }
 
   const summaryMarkdown = formatPublishStepSummary(reports, options.dryRun);
@@ -793,7 +855,7 @@ function isDirectCliRun(): boolean {
 
 if (isDirectCliRun()) {
   main().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactErrorMessage(error);
     console.error(`Pipeline failed: ${message}`);
     process.exitCode = 1;
   });

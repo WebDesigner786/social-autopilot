@@ -119,6 +119,7 @@ describe('Facebook platform module', () => {
       status: 'ok',
       dryRun: false,
       detail: 'published (123456789_9911)',
+      postUrl: 'https://www.facebook.com/123456789_9911',
     });
 
     const [url, init] = fetchFn.mock.calls[0]!;
@@ -197,7 +198,13 @@ describe('Instagram platform module', () => {
         }),
       )
       // 4. POST /{ig-user-id}/media_publish
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'ig_media_555' }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'ig_media_555' }), { status: 200 }))
+      // 5. Best-effort permalink lookup
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/SignalMend1/' }), {
+          status: 200,
+        }),
+      );
 
     const result = await publishToInstagram(
       makePayload({
@@ -223,9 +230,10 @@ describe('Instagram platform module', () => {
       status: 'ok',
       dryRun: false,
       detail: 'published (ig_media_555)',
+      postUrl: 'https://www.instagram.com/p/SignalMend1/',
     });
 
-    expect(fetchFn).toHaveBeenCalledTimes(4);
+    expect(fetchFn).toHaveBeenCalledTimes(5);
     expect(sleepFn).toHaveBeenCalledTimes(1);
 
     const [createUrl, createInit] = fetchFn.mock.calls[0]!;

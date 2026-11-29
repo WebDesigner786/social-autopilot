@@ -11,6 +11,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: social-autopilot-meta-token-check
+  cancel-in-progress: false
+
 permissions:
   contents: read
   issues: write
@@ -18,20 +22,42 @@ permissions:
 jobs:
   check-meta-token:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - name: Check AUTOPILOT_ENABLED kill switch
+        id: kill_switch
+        env:
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+        run: |
+          if [ "${AUTOPILOT_ENABLED}" != "true" ]; then
+            msg="Autopilot is paused: repository variable AUTOPILOT_ENABLED is '${AUTOPILOT_ENABLED:-<unset>}' (must be 'true' to run). Exiting cleanly."
+            echo "::notice::$msg"
+            {
+              echo "### Autopilot Paused"
+              echo "$msg"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
+        if: ${{ steps.kill_switch.outputs.enabled == 'true' }}
         uses: actions/checkout@v4
 
       - name: Setup Node.js 20
+        if: ${{ steps.kill_switch.outputs.enabled == 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install dependencies
+        if: ${{ steps.kill_switch.outputs.enabled == 'true' }}
         run: npm ci
 
       - name: Inspect Meta Page token via /debug_token
+        if: ${{ steps.kill_switch.outputs.enabled == 'true' }}
         run: npm run check:meta-token
         env:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
@@ -41,3 +67,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry_run) || 'false' }}
+
+      - name: Report workflow failure
+        if: ${{ failure() && steps.kill_switch.outputs.enabled == 'true' }}
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: check-meta-token
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

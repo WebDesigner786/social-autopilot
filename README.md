@@ -41,6 +41,7 @@ Environment variables (see `.env.example`):
 | `GITHUB_USERNAME` | `WebDesigner786` | GitHub account to monitor |
 | `GITHUB_TOKEN` | _(unset)_ | Optional PAT / Actions token to raise GitHub API rate limits (60/hr unauthenticated → 5,000/hr authenticated) |
 | `DRY_RUN` | `false` | When `true`, prints planned actions without posting or modifying state |
+| `AUTOPILOT_ENABLED` | _(unset)_ | Global kill switch (GitHub repo variable); must be `"true"` or every workflow exits cleanly with a notice |
 | `STATE_FILE` | `state/posted.json` | Path to the Git-backed state file |
 | `GEMINI_API_KEY` | _(unset)_ | Gemini API key from Google AI Studio for generating social copy (falls back to a deterministic template if unset or unavailable) |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID called via `v1beta generateContent` |
@@ -65,6 +66,8 @@ Environment variables (see `.env.example`):
 | `META_PAGE_TOKEN` | _(unset)_ | Long-lived Facebook Page access token used by Facebook and Instagram (GitHub secret) |
 | `META_IG_USER_ID` | _(unset)_ | Linked Instagram Business/Creator Account ID (GitHub secret) |
 | `META_GRAPH_VERSION` | `v27.0` | Meta Graph API version (overridable via repo variable or env) |
+| `TELEGRAM_BOT_TOKEN` | _(unset)_ | Optional Telegram Bot API token for non-blocking draft/publish/failure notifications (GitHub secret) |
+| `TELEGRAM_CHAT_ID` | _(unset)_ | Optional Telegram chat ID receiving autopilot notifications (GitHub secret) |
 
 > Never commit `.env` or any secrets to Git.
 
@@ -170,6 +173,21 @@ Facebook Page (`POST /{page-id}/photos` with the `1200x630` landscape JPEG) and 
    - `.github/workflows/meta-token-check.yml` runs every Monday at 09:00 UTC (`0 9 * * 1`) + `workflow_dispatch`.
    - Calls `GET /{version}/debug_token` and opens a GitHub Issue if the token is invalid or expires (token or data access) within **14 days**, skipping duplicates if an alert issue is already open.
 
+### 2f. Telegram Notifications Setup (Optional, Non-Blocking)
+
+`src/notify.ts` sends Telegram Bot API messages via `fetch` for **drafts ready** (repo, preview, card links, run link), **published** (per-platform status + post links), and **failed** (redacted error + run link). Failures to reach Telegram are logged as redacted warnings and never block or fail the pipeline.
+
+1. Message `@BotFather` on Telegram, run `/newbot`, and copy the bot token.
+2. Start a chat with your new bot and send any message, then fetch your chat ID by visiting `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` (read `result[0].message.chat.id`).
+3. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` under **Settings → Secrets and variables → Actions → Secrets**.
+
+### 2g. Safety Guardrails & Monthly Keep-Alive
+
+- **Global Kill Switch (`AUTOPILOT_ENABLED`):** Every workflow checks repository variable `AUTOPILOT_ENABLED`. Unless it is set to `"true"`, the workflow exits cleanly (exit 0, no failure alert) and logs why in both job logs and `$GITHUB_STEP_SUMMARY`.
+- **Concurrency & Timeouts:** Every workflow has a dedicated `concurrency` group (`cancel-in-progress: false`) so runs never overlap, and every operational job has a `timeout-minutes: 20` cap.
+- **Single Failure Issue:** On any workflow failure, `npm run report:failure` opens (or updates in place) **one** GitHub Issue titled `"Autopilot failed"` containing the run link and a rolling history of recent failed runs (all secrets/tokens redacted).
+- **Monthly Keep-Alive (`.github/workflows/keepalive.yml`):** GitHub automatically disables `on: schedule` workflows on public repositories after 60 days without repository commits (and this repository must remain public so Instagram can fetch `raw.githubusercontent.com/.../portrait.jpg`). On the 1st of every month, `keepalive.yml` checks `git log -1 --format=%ct`: if any real commit occurred within the last 45 days, it does nothing; only if `>= 45` days have elapsed with zero commits does it push a single empty commit `chore: keepalive [skip ci]` (no files touched, no CI re-triggered).
+
 ### 3. First-Run Baseline (Required Before Normal Runs)
 
 `npm run detect` intentionally refuses to run until `state/posted.json` exists so old repositories are never announced by mistake.
@@ -242,3 +260,41 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run check:linkedin-token` | Check `LINKEDIN_TOKEN_EXPIRES` and open a GitHub Issue if <= 7 days remain |
 | `npm run auth:meta` | Interactive Meta token exchange helper (writes masked output + `0600` `.secrets.local`) |
 | `npm run check:meta-token` | Call Meta `/debug_token` and open a GitHub Issue if invalid or expiring within 14 days |
+| `npm run report:failure` | Open or update the single `"Autopilot failed"` GitHub Issue and send a redacted Telegram alert |
+
+## Operations Runbook
+
+### 1. Pause or Resume Autopilot
+- **Pause immediately:** Go to **Settings → Secrets and variables → Actions → Variables** and set `AUTOPILOT_ENABLED` to `false` (or delete it). Every scheduled and manual workflow will exit cleanly on its kill-switch step and explain why.
+- **Resume:** Set `AUTOPILOT_ENABLED` back to `true`.
+
+### 2. Re-Run One Platform (Without Duplicating Others)
+`state/posted.json` stores per-platform outcomes (`{ "linkedin": "ok", "facebook": "failed: ..." }`).
+- **If a platform failed:** Fix the credential/issue, then either wait for the next 6-hour run (auto-detects repos with failed enabled platforms) or trigger **Actions → Announce New Repos → Run workflow** with `repo: <repo-name>` and `dry_run: false`. Platforms already marked `"ok"` are skipped automatically for idempotency.
+- **To force re-post a single platform that already succeeded:** Remove ONLY that platform's key from that repo's `platforms` object in `state/posted.json`, commit with `chore: update state [skip ci]`, and run **Announce New Repos** with `repo: <repo-name>` and `dry_run: false`.
+
+### 3. Rotate Each Token / Credential
+- **LinkedIn (`LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_URN`, `LINKEDIN_TOKEN_EXPIRES`):**
+  1. Ensure `LINKEDIN_CLIENT_ID` and `LINKEDIN_CLIENT_SECRET` are in your local `.env`.
+  2. Run `npm run auth:linkedin` and approve in the browser.
+  3. Update `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_URN`, and `LINKEDIN_TOKEN_EXPIRES` in **Repository secrets**, then close any open expiry reminder issue.
+- **Meta (`META_PAGE_TOKEN`, `META_PAGE_ID`, `META_IG_USER_ID`):**
+  1. Ensure `META_APP_ID` and `META_APP_SECRET` are in your local `.env`.
+  2. Run `npm run auth:meta`, paste a fresh short-lived User Token from Graph API Explorer, and copy the new values from gitignored `.secrets.local` into **Repository secrets**.
+  3. Delete `.secrets.local` if no longer needed locally and close any open Meta token alert issue.
+- **Gemini (`GEMINI_API_KEY`):**
+  1. Create a new key in [Google AI Studio](https://aistudio.google.com/apikey) and revoke the old one.
+  2. Update `GEMINI_API_KEY` in **Repository secrets**.
+- **Telegram (`TELEGRAM_BOT_TOKEN`):**
+  1. Message `@BotFather` → `/revoke` → select your bot to issue a new token.
+  2. Update `TELEGRAM_BOT_TOKEN` in **Repository secrets**.
+- **GitHub (`GITHUB_TOKEN`):** Built-in per-run Actions token rotates automatically (no manual rotation needed unless you added a custom PAT locally in `.env`).
+
+### 4. Add a New Platform
+1. Add the platform identifier to `PLATFORM_NAMES` in `src/platforms/types.ts`.
+2. Create an isolated module `src/platforms/<platform>.ts` implementing `PlatformPublisher` (`ENABLE_<PLATFORM>` env flag, `dryRun` mode, clear actionable errors, and `redactText` / `redactErrorMessage` on all error paths).
+3. Export and register the module in `src/platforms/index.ts` (`ALL_PLATFORMS` and `PLATFORM_MAP`).
+4. If the platform needs dedicated copy formatting, add the field and Zod rules in `src/copy.ts` and map its payload text in `src/run.ts` (`buildPayloadForPlatform`).
+5. Wire `ENABLE_<PLATFORM>` (repo variable) and any new credential secrets into `.github/workflows/announce.yml` (never log them!).
+6. Document every new env var in `.env.example` and manual setup steps in `README.md`.
+7. Add mocked-`fetch` unit tests in `tests/<platform>.test.ts` and verify `npm run typecheck && npm test`.

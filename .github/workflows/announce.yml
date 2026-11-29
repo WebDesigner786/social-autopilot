@@ -21,8 +21,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  prepare:
+  gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.kill_switch.outputs.enabled }}
+    steps:
+      - name: Check AUTOPILOT_ENABLED kill switch
+        id: kill_switch
+        env:
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+        run: |
+          if [ "${AUTOPILOT_ENABLED}" != "true" ]; then
+            msg="Autopilot is paused: repository variable AUTOPILOT_ENABLED is '${AUTOPILOT_ENABLED:-<unset>}' (must be 'true' to run). Exiting cleanly."
+            echo "::notice::$msg"
+            {
+              echo "### Autopilot Paused"
+              echo "$msg"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: gate
+    if: ${{ needs.gate.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     outputs:
@@ -69,6 +95,8 @@ jobs:
           ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
       - name: Commit generated cards
         if: ${{ steps.mode.outputs.dry_run != 'true' && steps.prepare.outputs.has_draft == 'true' }}
@@ -91,9 +119,10 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: prepare
-    if: ${{ needs.prepare.outputs.has_draft == 'true' }}
+    needs: [gate, prepare]
+    if: ${{ needs.gate.outputs.enabled == 'true' && needs.prepare.outputs.has_draft == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
     permissions:
       contents: write
@@ -133,6 +162,8 @@ jobs:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
           META_GRAPH_VERSION: ${{ vars.META_GRAPH_VERSION || 'v27.0' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
       - name: Commit state updates
         if: ${{ !cancelled() && needs.prepare.outputs.dry_run != 'true' }}
@@ -145,3 +176,33 @@ jobs:
             git pull --rebase origin "${{ github.ref_name }}"
             git push
           fi
+
+  notify-failure:
+    needs: [gate, prepare, publish]
+    if: ${{ !cancelled() && (needs.prepare.result == 'failure' || needs.publish.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Open or update "Autopilot failed" issue and notify Telegram
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: ${{ needs.prepare.result == 'failure' && 'prepare' || 'publish' }}
+          FAILURE_SUMMARY: "Workflow job failed (prepare=${{ needs.prepare.result }}, publish=${{ needs.publish.result }})."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

@@ -129,6 +129,7 @@ describe('LinkedIn platform module', () => {
       status: 'ok',
       dryRun: false,
       detail: 'published (urn:li:share:999888777)',
+      postUrl: 'https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A999888777/',
     });
 
     expect(fetchFn).toHaveBeenCalledTimes(3);

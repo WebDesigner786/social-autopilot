@@ -1,4 +1,5 @@
 import type { FetchLike } from '../github.js';
+import { redactErrorMessage } from '../redact.js';
 import {
   buildMetaGraphUrl,
   formatMetaGraphError,
@@ -108,14 +109,21 @@ export async function publishToInstagram(
     caption,
   });
 
-  const createResponse = await fetchFn(createUrl, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${pageToken}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: createBody.toString(),
-  });
+  let createResponse: Response;
+  try {
+    createResponse = await fetchFn(createUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pageToken}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: createBody.toString(),
+    });
+  } catch (error) {
+    throw new Error(
+      `Meta Instagram media container creation network error: ${redactErrorMessage(error, env, [pageToken])}`,
+    );
+  }
 
   if (!createResponse.ok) {
     throw await formatMetaGraphError('Instagram media container creation', createResponse, [
@@ -140,12 +148,19 @@ export async function publishToInstagram(
       fields: 'status_code,status',
     });
 
-    const statusResponse = await fetchFn(statusUrl, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${pageToken}`,
-      },
-    });
+    let statusResponse: Response;
+    try {
+      statusResponse = await fetchFn(statusUrl, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${pageToken}`,
+        },
+      });
+    } catch (error) {
+      throw new Error(
+        `Meta Instagram container status poll network error: ${redactErrorMessage(error, env, [pageToken])}`,
+      );
+    }
 
     if (!statusResponse.ok) {
       throw await formatMetaGraphError('Instagram container status poll', statusResponse, [
@@ -194,14 +209,21 @@ export async function publishToInstagram(
     creation_id: containerId,
   });
 
-  const publishResponse = await fetchFn(publishUrl, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${pageToken}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: publishBody.toString(),
-  });
+  let publishResponse: Response;
+  try {
+    publishResponse = await fetchFn(publishUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pageToken}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: publishBody.toString(),
+    });
+  } catch (error) {
+    throw new Error(
+      `Meta Instagram media_publish network error: ${redactErrorMessage(error, env, [pageToken])}`,
+    );
+  }
 
   if (!publishResponse.ok) {
     throw await formatMetaGraphError('Instagram media_publish', publishResponse, [pageToken]);
@@ -209,6 +231,28 @@ export async function publishToInstagram(
 
   const publishData = (await publishResponse.json()) as MediaPublishResponse;
   const mediaId = publishData.id?.trim();
+
+  // Best-effort permalink lookup for notifications (never fails an already-published post).
+  let postUrl: string | undefined;
+  if (mediaId) {
+    try {
+      const permalinkUrl = buildMetaGraphUrl(version, encodeURIComponent(mediaId), {
+        fields: 'permalink',
+      });
+      const permalinkRes = await fetchFn(permalinkUrl, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${pageToken}` },
+      });
+      if (permalinkRes.ok) {
+        const permalinkBody = (await permalinkRes.json()) as { permalink?: string };
+        if (permalinkBody.permalink && /^https?:\/\//i.test(permalinkBody.permalink)) {
+          postUrl = permalinkBody.permalink;
+        }
+      }
+    } catch {
+      // Ignore permalink lookup failure
+    }
+  }
 
   log(
     `[instagram] Published media for "${payload.fullName}" (id=${mediaId ?? 'created'}, container=${containerId}, Meta Graph ${version}).`,
@@ -218,6 +262,7 @@ export async function publishToInstagram(
     status: 'ok',
     dryRun: false,
     detail: mediaId ? `published (${mediaId})` : 'published',
+    postUrl,
   };
 }
 

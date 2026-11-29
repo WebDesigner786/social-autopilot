@@ -25,7 +25,7 @@ export interface PlatformPublishOptions {
 }
 
 export type PlatformPublishOutcome =
-  | { status: 'ok'; dryRun: boolean; detail: string }
+  | { status: 'ok'; dryRun: boolean; detail: string; postUrl?: string }
   | { status: 'skipped'; reason: string };
 
 export interface PlatformPublisher {

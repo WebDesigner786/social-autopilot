@@ -20,7 +20,8 @@
     "auth:linkedin": "tsx scripts/linkedin-auth.ts",
     "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts",
     "auth:meta": "tsx scripts/meta-token.ts",
-    "check:meta-token": "tsx src/cli/check-meta-token.ts"
+    "check:meta-token": "tsx src/cli/check-meta-token.ts",
+    "report:failure": "tsx src/cli/report-failure.ts"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

@@ -2,8 +2,8 @@ import type { FetchLike } from './github.js';
 import {
   buildMetaGraphUrl,
   formatMetaGraphError,
-  redactSecrets,
 } from './platforms/meta-shared.js';
+import { redactErrorMessage, redactText } from './redact.js';
 
 export const DEFAULT_META_WARN_DAYS = 14;
 export const META_TOKEN_ISSUE_PREFIX = '[social-autopilot] Meta token';
@@ -47,12 +47,23 @@ export async function debugMetaToken(params: {
     input_token: params.pageToken,
   });
 
-  const response = await fetchFn(url, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${appAccessToken}`,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${appAccessToken}`,
+      },
+    });
+  } catch (error) {
+    throw new Error(
+      `Meta token debug (/debug_token) network error: ${redactErrorMessage(error, process.env, [
+        params.pageToken,
+        params.appSecret,
+        appAccessToken,
+      ])}`,
+    );
+  }
 
   if (!response.ok) {
     throw await formatMetaGraphError('token debug (/debug_token)', response, [
@@ -114,7 +125,9 @@ export function evaluateMetaDebugToken(
     const errCode = data.error?.code !== undefined ? `code=${data.error.code}` : '';
     const errSub = data.error?.subcode !== undefined ? `subcode=${data.error.subcode}` : '';
     const errMeta = [errCode, errSub].filter(Boolean).join(', ');
-    const errMsg = data.error?.message ? redactSecrets(data.error.message, []) : 'token is invalid or revoked';
+    const errMsg = data.error?.message
+      ? redactText(data.error.message)
+      : 'token is invalid or revoked';
     const reason = errMeta ? `${errMsg} (${errMeta})` : errMsg;
 
     return {

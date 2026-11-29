@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PLATFORM_NAMES, type PlatformName } from './platforms/types.js';
+import { redactText } from './redact.js';
 
 export type PlatformStatuses = Partial<Record<PlatformName, string>>;
 
@@ -232,6 +233,7 @@ export function mergePublishResultsIntoState(
   repoName: string,
   attemptedResults: PlatformStatuses,
   timestamp: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): PostedState {
   const key = String(repoId);
   const existing = state[key];
@@ -244,7 +246,7 @@ export function mergePublishResultsIntoState(
     if (mergedPlatforms[platform] === 'ok') {
       continue;
     }
-    mergedPlatforms[platform] = status;
+    mergedPlatforms[platform] = redactText(status, env);
   }
 
   const nextState: PostedState = {

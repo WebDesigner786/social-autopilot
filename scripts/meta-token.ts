@@ -11,6 +11,7 @@ import {
   getMetaGraphVersion,
   maskSecret,
 } from '../src/platforms/meta-shared.js';
+import { redactErrorMessage } from '../src/redact.js';
 
 export const META_REQUIRED_PERMISSIONS = [
   'pages_show_list',
@@ -45,14 +46,31 @@ export async function exchangeForLongLivedUserToken(params: {
   fetchFn?: FetchLike;
 }): Promise<LongLivedTokenResult> {
   const fetchFn = params.fetchFn ?? fetch;
-  const url = buildMetaGraphUrl(params.version, 'oauth/access_token', {
+  const url = buildMetaGraphUrl(params.version, 'oauth/access_token');
+  const body = new URLSearchParams({
     grant_type: 'fb_exchange_token',
     client_id: params.appId,
     client_secret: params.appSecret,
     fb_exchange_token: params.shortLivedToken,
   });
 
-  const response = await fetchFn(url, { method: 'GET' });
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    });
+  } catch (error) {
+    throw new Error(
+      `Meta long-lived token exchange network error: ${redactErrorMessage(error, process.env, [
+        params.shortLivedToken,
+        params.appSecret,
+      ])}`,
+    );
+  }
   if (!response.ok) {
     throw await formatMetaGraphError('long-lived token exchange', response, [
       params.shortLivedToken,

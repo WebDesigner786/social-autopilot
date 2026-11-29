@@ -55,6 +55,10 @@ export function isDryRun(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.DRY_RUN?.trim().toLowerCase() === 'true';
 }
 
+export function isAutopilotEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.AUTOPILOT_ENABLED?.trim().toLowerCase() === 'true';
+}
+
 export function getGitHubUsername(env: NodeJS.ProcessEnv = process.env): string {
   return env.GITHUB_USERNAME?.trim() || DEFAULT_GITHUB_USERNAME;
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DEFAULT_GEMINI_MODEL } from './env.js';
 import type { FetchLike } from './github.js';
+import { redactErrorMessage, redactText } from './redact.js';
 
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 export const MAX_README_CHARS = 5000;
@@ -347,31 +348,36 @@ async function callGeminiApi(
 ): Promise<string> {
   const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
 
-  const response = await fetchFn(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: buildSystemPrompt() }],
+  let response: Response;
+  try {
+    response = await fetchFn(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-      contents,
-      generationConfig: {
-        temperature: 0.4,
-        responseMimeType: 'application/json',
-        responseSchema: GEMINI_COPY_RESPONSE_SCHEMA,
-      },
-    }),
-  });
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: buildSystemPrompt() }],
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.4,
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_COPY_RESPONSE_SCHEMA,
+        },
+      }),
+    });
+  } catch (error) {
+    throw new Error(`Gemini API network error: ${redactErrorMessage(error, process.env, [apiKey])}`);
+  }
 
   if (!response.ok) {
     let details = '';
     try {
       const errBody = (await response.json()) as GeminiGenerateContentResponse;
       if (errBody.error?.message) {
-        details = `: ${errBody.error.message}`;
+        details = `: ${redactText(errBody.error.message, process.env, [apiKey])}`;
       }
     } catch {
       // Ignore non-JSON error payloads

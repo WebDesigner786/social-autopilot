@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { FetchLike } from '../github.js';
+import { redactErrorMessage, redactText } from '../redact.js';
 import {
   isPlatformFlagEnabled,
   type PlatformPostPayload,
@@ -92,7 +93,12 @@ export function buildLinkedInPostBody(
   };
 }
 
-async function formatLinkedInError(step: string, response: Response): Promise<Error> {
+async function formatLinkedInError(
+  step: string,
+  response: Response,
+  env: NodeJS.ProcessEnv,
+  secrets: readonly (string | undefined)[],
+): Promise<Error> {
   if (response.status === 401) {
     return new Error(
       `LinkedIn ${step} failed (HTTP 401): token expired, re-run npm run auth:linkedin`,
@@ -106,12 +112,12 @@ async function formatLinkedInError(step: string, response: Response): Promise<Er
       try {
         const parsed = JSON.parse(raw) as { message?: unknown; errorDetails?: unknown };
         if (typeof parsed.message === 'string' && parsed.message.trim()) {
-          apiMessage = `: ${parsed.message.trim()}`;
+          apiMessage = `: ${redactText(parsed.message.trim(), env, secrets)}`;
         } else {
-          apiMessage = `: ${raw.trim().slice(0, 200)}`;
+          apiMessage = `: ${redactText(raw.trim().slice(0, 200), env, secrets)}`;
         }
       } catch {
-        apiMessage = `: ${raw.trim().slice(0, 200)}`;
+        apiMessage = `: ${redactText(raw.trim().slice(0, 200), env, secrets)}`;
       }
     }
   } catch {
@@ -204,18 +210,25 @@ export async function publishToLinkedIn(
   const jpegBytes = await loadLandscapeJpegBytes(payload, fetchFn, readImageFile);
 
   // 2. Initialize image upload via Images API
-  const initResponse = await fetchFn(`${LINKEDIN_API_BASE}/images?action=initializeUpload`, {
-    method: 'POST',
-    headers: buildLinkedInRestHeaders(accessToken, version, 'application/json'),
-    body: JSON.stringify({
-      initializeUploadRequest: {
-        owner: authorUrn,
-      },
-    }),
-  });
+  let initResponse: Response;
+  try {
+    initResponse = await fetchFn(`${LINKEDIN_API_BASE}/images?action=initializeUpload`, {
+      method: 'POST',
+      headers: buildLinkedInRestHeaders(accessToken, version, 'application/json'),
+      body: JSON.stringify({
+        initializeUploadRequest: {
+          owner: authorUrn,
+        },
+      }),
+    });
+  } catch (error) {
+    throw new Error(
+      `LinkedIn image initializeUpload network error: ${redactErrorMessage(error, env, [accessToken])}`,
+    );
+  }
 
   if (!initResponse.ok) {
-    throw await formatLinkedInError('image initializeUpload', initResponse);
+    throw await formatLinkedInError('image initializeUpload', initResponse, env, [accessToken]);
   }
 
   const initPayload = (await initResponse.json()) as InitializeUploadResponse;
@@ -228,17 +241,24 @@ export async function publishToLinkedIn(
   }
 
   // 3. Upload raw JPEG bytes to LinkedIn's uploadUrl
-  const uploadResponse = await fetchFn(uploadUrl, {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'image/jpeg',
-    },
-    body: new Uint8Array(jpegBytes),
-  });
+  let uploadResponse: Response;
+  try {
+    uploadResponse = await fetchFn(uploadUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'image/jpeg',
+      },
+      body: new Uint8Array(jpegBytes),
+    });
+  } catch (error) {
+    throw new Error(
+      `LinkedIn image binary upload network error: ${redactErrorMessage(error, env, [accessToken])}`,
+    );
+  }
 
   if (!uploadResponse.ok) {
-    throw await formatLinkedInError('image binary upload', uploadResponse);
+    throw await formatLinkedInError('image binary upload', uploadResponse, env, [accessToken]);
   }
 
   // 4. Create the post via Posts API
@@ -250,17 +270,27 @@ export async function publishToLinkedIn(
     payload.cardTagline,
   );
 
-  const postResponse = await fetchFn(`${LINKEDIN_API_BASE}/posts`, {
-    method: 'POST',
-    headers: buildLinkedInRestHeaders(accessToken, version, 'application/json'),
-    body: JSON.stringify(postBody),
-  });
+  let postResponse: Response;
+  try {
+    postResponse = await fetchFn(`${LINKEDIN_API_BASE}/posts`, {
+      method: 'POST',
+      headers: buildLinkedInRestHeaders(accessToken, version, 'application/json'),
+      body: JSON.stringify(postBody),
+    });
+  } catch (error) {
+    throw new Error(
+      `LinkedIn post creation network error: ${redactErrorMessage(error, env, [accessToken])}`,
+    );
+  }
 
   if (!postResponse.ok) {
-    throw await formatLinkedInError('post creation', postResponse);
+    throw await formatLinkedInError('post creation', postResponse, env, [accessToken]);
   }
 
   const postId = postResponse.headers.get('x-restli-id')?.trim();
+  const postUrl = postId
+    ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/`
+    : undefined;
   log(
     `[linkedin] Published post for "${payload.fullName}" (postId=${postId ?? 'created'}, image=${imageUrn}, LinkedIn-Version=${version}).`,
   );
@@ -269,6 +299,7 @@ export async function publishToLinkedIn(
     status: 'ok',
     dryRun: false,
     detail: postId ? `published (${postId})` : 'published',
+    postUrl,
   };
 }
 

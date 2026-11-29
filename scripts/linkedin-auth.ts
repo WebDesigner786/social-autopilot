@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadDotEnv } from '../src/env.js';
 import type { FetchLike } from '../src/github.js';
+import { redactText } from '../src/redact.js';
 
 export const LINKEDIN_AUTH_ENDPOINT = 'https://www.linkedin.com/oauth/v2/authorization';
 export const LINKEDIN_TOKEN_ENDPOINT = 'https://www.linkedin.com/oauth/v2/accessToken';
@@ -77,8 +78,9 @@ export async function exchangeCodeForToken(params: {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
+    const safeErr = redactText(errText.slice(0, 200), process.env, [params.clientSecret, params.code]);
     throw new Error(
-      `LinkedIn token exchange failed with HTTP ${response.status}${errText ? `: ${errText.slice(0, 200)}` : ''}`,
+      `LinkedIn token exchange failed with HTTP ${response.status}${safeErr ? `: ${safeErr}` : ''}`,
     );
   }
 
@@ -106,8 +108,9 @@ export async function fetchLinkedInUserInfo(
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
+    const safeErr = redactText(errText.slice(0, 200), process.env, [accessToken]);
     throw new Error(
-      `LinkedIn /v2/userinfo lookup failed with HTTP ${response.status}${errText ? `: ${errText.slice(0, 200)}` : ''}`,
+      `LinkedIn /v2/userinfo lookup failed with HTTP ${response.status}${safeErr ? `: ${safeErr}` : ''}`,
     );
   }
 
@@ -247,6 +250,9 @@ function waitForOAuthCallback(redirectUri: string, expectedState: string): Promi
 }
 
 async function main(): Promise<void> {
+  if (process.env.CI?.trim().toLowerCase() === 'true') {
+    throw new Error('scripts/linkedin-auth.ts is a local interactive helper and must never run in CI.');
+  }
   loadDotEnv();
 
   const clientId = process.env.LINKEDIN_CLIENT_ID?.trim();

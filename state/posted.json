@@ -80,8 +80,8 @@
     "announcedAt": "2026-11-28T16:34:37.428Z",
     "platforms": {
       "linkedin": "ok",
-      "facebook": "failed: META_PAGE_ID is not set. Run \"npm run auth:meta\" and configure the META_PAGE_ID GitHub secret.",
-      "instagram": "failed: META_IG_USER_ID is not set. Run \"npm run auth:meta\" and configure the META_IG_USER_ID GitHub secret."
+      "facebook": "ok",
+      "instagram": "ok"
     }
   },
   "1475619631": {

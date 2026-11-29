@@ -50,6 +50,15 @@ export interface FailedNotice {
   runUrl?: string;
 }
 
+export interface FormatFallbackNotice {
+  repoFullName: string;
+  platform: PlatformName;
+  fromFormat: string;
+  toFormat: string;
+  reason: string;
+  runUrl?: string;
+}
+
 export function buildGitHubActionsRunUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const server = (env.GITHUB_SERVER_URL?.trim() || 'https://github.com').replace(/\/+$/, '');
   const repo = env.GITHUB_REPOSITORY?.trim();
@@ -123,6 +132,22 @@ export function formatFailedMessage(
     '[social-autopilot] Failure alert',
     notice.workflow ? `Workflow: ${notice.workflow}` : null,
     notice.job ? `Job: ${notice.job}` : null,
+    `Reason: ${safeReason}`,
+    notice.runUrl ? `Run: ${notice.runUrl}` : null,
+  ].filter((line): line is string => Boolean(line));
+
+  return clampTelegramText(lines.join('\n'));
+}
+
+export function formatFallbackMessage(
+  notice: FormatFallbackNotice,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const safeReason = redactText(notice.reason, env);
+  const lines = [
+    `[social-autopilot] Format fallback on ${notice.platform}`,
+    `Repo: ${notice.repoFullName}`,
+    `Fallback: ${notice.fromFormat} failed -> published ${notice.toFormat} instead`,
     `Reason: ${safeReason}`,
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((line): line is string => Boolean(line));
@@ -213,4 +238,12 @@ export async function notifyFailed(
 ): Promise<NotifyResult> {
   const env = options.env ?? process.env;
   return sendTelegramMessage(formatFailedMessage(notice, env), options);
+}
+
+export async function notifyFormatFallback(
+  notice: FormatFallbackNotice,
+  options: NotifyOptions = {},
+): Promise<NotifyResult> {
+  const env = options.env ?? process.env;
+  return sendTelegramMessage(formatFallbackMessage(notice, env), options);
 }

@@ -118,6 +118,7 @@ describe('Facebook platform module', () => {
     expect(result).toEqual({
       status: 'ok',
       dryRun: false,
+      format: 'image',
       detail: 'published (123456789_9911)',
       postUrl: 'https://www.facebook.com/123456789_9911',
     });
@@ -229,6 +230,7 @@ describe('Instagram platform module', () => {
     expect(result).toEqual({
       status: 'ok',
       dryRun: false,
+      format: 'image',
       detail: 'published (ig_media_555)',
       postUrl: 'https://www.instagram.com/p/SignalMend1/',
     });

@@ -50,11 +50,30 @@ Environment variables (see `.env.example`):
 | `CARDS_DIR` | `cards` | Directory where rendered JPEG cards are saved (`cards/<repo-name>/`) |
 | `BRAND_AVATAR_PATH` | _(unset)_ | Optional local avatar image path for the personal brand strip (falls back to `brand/avatar.*`, GitHub profile avatar, or `MA` monogram) |
 | `BRIEFS_DIR` | `briefs` | Cache directory for structured project briefs (`briefs/<repo-name>.json`) |
+| `MEDIA_DIR` | `media` | Output directory for narration voiceovers, metadata, and SRT captions (`media/<repo-name>/`) |
+| `VOICE_LANG` | `en` | Narration language: `en` (English), `ur` (Urdu script), or `roman-ur` (Roman-Urdu) |
+| `VOICE_PROVIDER` | `auto` | TTS provider mode: `auto` (Edge TTS primary, Piper fallback), `edge-tts`, or `piper` |
+| `VOICE_NAME` | _(auto)_ | Optional Edge TTS voice override (defaults to `en-US-AndrewNeural` for `en`, `ur-PK-AsadNeural` for `ur` / `roman-ur`) |
+| `FFMPEG_PATH` | `ffmpeg` | Optional explicit path to `ffmpeg` for `-16 LUFS` loudness normalization |
+| `PIPER_BIN` | `piper` | Optional path to local `piper` binary for offline TTS fallback |
+| `PIPER_MODEL_PATH` | _(unset)_ | Optional default Piper `.onnx` voice model path (or language-specific `PIPER_MODEL_EN` / `PIPER_MODEL_UR`) |
+| `VIDEO_MUSIC_TRACK` | _(auto)_ | Optional CC0 background music filename/path in `assets/music/` (or `"none"` to mute music) |
+| `VIDEO_AVATAR_CLIP` | _(unset)_ | Optional local talking-head clip path for circular PiP overlay (see [docs/avatar-lane.md](docs/avatar-lane.md)) |
+| `MEDIA_HOST` | `gh-pages` | Set to `gh-pages` to serve cards/carousels/videos from GitHub Pages (`https://<owner>.github.io/<repo>`) |
+| `MEDIA_PUBLIC_BASE_URL` | _(auto)_ | Optional public HTTPS base URL override for hosted media |
+| `MEDIA_GH_PAGES_BRANCH` | `gh-pages` | Branch receiving hosted binary cards & videos (keeps `main` free of binary bloat) |
+| `MEDIA_RETENTION_DAYS` | `30` | Days to keep hosted media for already-announced repos before auto-pruning on `gh-pages` |
 | `FORCE_REPO` | _(unset)_ | Optional repo name to force-announce in `prepare` (bypasses eligibility checks; still idempotent per platform) |
 | `ENABLE_LINKEDIN` | `false` | Enable LinkedIn publisher module (`true` / `false`) |
 | `ENABLE_FACEBOOK` | `false` | Enable Facebook Page publisher module (`true` / `false`) |
 | `ENABLE_INSTAGRAM` | `false` | Enable Instagram publisher module (`true` / `false`) |
 | `ENABLE_X` | `false` | Enable X publisher module (`true` / `false`) |
+| `ENABLE_YOUTUBE` | `false` | Optional YouTube Shorts module (`false` by default — unaudited API projects lock uploads to `private`) |
+| `YOUTUBE_CLIENT_ID` | _(unset)_ | Optional Google OAuth Client ID for YouTube Data API v3 (`ENABLE_YOUTUBE=true` only) |
+| `YOUTUBE_CLIENT_SECRET` | _(unset)_ | Optional Google OAuth Client Secret for YouTube Data API v3 |
+| `YOUTUBE_REFRESH_TOKEN` | _(unset)_ | Optional OAuth refresh token with `youtube.upload` scope |
+| `YOUTUBE_API_AUDITED` | `false` | Set `"true"` ONLY after passing a YouTube API Services Compliance Audit (otherwise uploads stay `private`) |
+| `YOUTUBE_PRIVACY_STATUS` | `private` | Desired YouTube Short visibility (`private`, `unlisted`, or `public` once audited) |
 | `LINKEDIN_CLIENT_ID` | _(unset)_ | LinkedIn app Client ID (local only, used by `npm run auth:linkedin`) |
 | `LINKEDIN_CLIENT_SECRET` | _(unset)_ | LinkedIn app Client Secret (local only, used by `npm run auth:linkedin`) |
 | `LINKEDIN_REDIRECT_URI` | `http://localhost:3000/callback` | Local OAuth callback URL registered in LinkedIn Developer Portal |
@@ -133,6 +152,76 @@ Cards are rendered deterministically with `satori` + `@resvg/resvg-js` + `sharp`
   npm run contact-sheet -- --demo --variant portrait
   ```
   Outputs a single labeled grid image at `cards/contact-sheet.jpg` highlighting each repo's deterministic default layout and derived palette swatches.
+
+### 2c-ii. Video Narration Script & Voiceover (`src/script.ts` & `src/voice.ts`)
+
+Generates a grounded 30–45 second spoken video narration script + shot list (`[{ text, startHint, screenAction }]`) from a project's cached brief and synthesizes a loudness-normalized (**-16 LUFS** via two-pass `ffmpeg loudnorm`) voiceover to `media/<repo-name>/voice.mp3`, along with word-level caption timings (`media/<repo-name>/voice.json` and `media/<repo-name>/captions.srt`).
+
+- **Script Structure & Guardrails (`src/script.ts`):**
+  - Strictly follows 5 beats: opening **hook** (first 3 seconds, 3–12 words), **problem**, **what it does**, **one concrete proof detail** from the brief data, and a **call to action** pointing to `m-abdullah.me`.
+  - Validated with **Zod** to block hype buzzwords, raw URLs/markdown, missing `m-abdullah.me` CTA, non-monotonic shot hints, and numeric claims absent from the brief.
+  - Supports English (`VOICE_LANG=en`, default), Urdu script (`VOICE_LANG=ur`), and Roman-Urdu (`VOICE_LANG=roman-ur`).
+- **TTS Providers & Licensing (`src/voice.ts`):**
+  - **Primary (`edge-tts` via `node-edge-tts`, MIT license):** Free Microsoft Edge neural voices (`en-US-AndrewNeural` for English, `ur-PK-AsadNeural` / `ur-PK-UzmaNeural` for Urdu & Roman-Urdu) with native `WordBoundary` word-level timestamps. *Risk:* relies on Microsoft Edge's unofficial Read Aloud WebSocket endpoint (subject to Microsoft ToS / anti-abuse protocol changes such as `Sec-MS-GEC` updates).
+  - **Fallback (`piper`, offline CLI):** Open-source local neural TTS (`OHF-Voice/piper1-gpl`, GPLv3; archived `rhasspy/piper` MIT; voice models from `rhasspy/piper-voices` such as `en_US-lessac-medium.onnx` and `ur_PK-fasih-medium.onnx`). Piper does not emit word-level timestamps, so `src/voice.ts` automatically estimates word timings from audio duration and marks `timingSource: "estimated"`.
+- **Runner Requirements:**
+  - **`ffmpeg`** with `loudnorm` and `libmp3lame` support (pre-installed on GitHub Actions `ubuntu-latest`, or install locally via `winget install Gyan.FFmpeg` / `brew install ffmpeg` / `sudo apt-get install -y ffmpeg`). Set `FFMPEG_PATH` if not on `PATH`.
+  - **Optional offline fallback:** Install `piper-tts` (`pip install piper-tts`) and download a `.onnx` + `.onnx.json` model pair, then set `PIPER_MODEL_EN` / `PIPER_MODEL_UR` (or `PIPER_MODEL_PATH`).
+- **Generate script & voiceover locally:**
+  ```bash
+  # English (default) — prints script + shot list and saves media/wasooli/voice.mp3
+  npm run voice -- wasooli
+
+  # Roman-Urdu or Urdu variant
+  VOICE_LANG=roman-ur npm run voice -- wasooli
+  npm run voice -- wasooli --lang ur
+
+  # Preview script and estimated shot timings without calling TTS or ffmpeg
+  DRY_RUN=true npm run voice -- wasooli
+  ```
+
+### 2c-iii. Automated Short Video Rendering (`src/video.ts` & `.github/workflows/video.yml`)
+
+Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (**Playwright Chromium** + **Satori/Sharp** + **ffmpeg**) — zero paid video APIs:
+
+- **Outputs (`media/<repo-name>/`):**
+  - `vertical.mp4` (`1080×1920`, 30–45s, 9:16 Reels / Shorts / TikTok with safe margins for Reels UI)
+  - `landscape.mp4` (`1920×1080`, 30–45s, 16:9 LinkedIn / Facebook)
+  - `teaser-15s.mp4` (`1080×1920`, 15s punchy hook + highlight + `m-abdullah.me` outro)
+  - `captions-vertical.ass`, `captions-landscape.ass`, and `video.json` manifest
+- **Safe Live Capture + Automatic Fallback:**
+  - Captures owned deployments only (`GITHUB_USERNAME` + `robots.txt` check) across both desktop (`1440×900`) and mobile (`390×844`) Playwright runs with read-only HTTP blocking (`POST`/`PUT`/`PATCH`/`DELETE` aborted), form-submission locks, cookie-banner dismissal, zero text entry, and hard timeouts.
+  - Automatically falls back to a **carousel-slide Ken Burns animation** (`zoompan` + crossfade) if capture fails, times out, or no live site exists.
+- **Composition & CC0 Music:**
+  - Studio animated intro (project title + one-liner), live screen recordings inside rounded browser/phone frames with gentle smooth zoom, large high-contrast word-by-word ASS captions, `-16 LUFS` voiceover, sidechain-ducked **CC0 1.0** background music ([assets/LICENSES.md](assets/LICENSES.md)), and branded outro with `m-abdullah.me` and your avatar.
+- **Render locally or via GitHub Actions:**
+  ```bash
+  # Render all 3 cuts locally (reuses cached brief + voiceover if present)
+  npm run video -- wasooli
+
+  # Force carousel Ken Burns fallback or preview ffmpeg plan without encoding
+  npm run video -- wasooli --no-capture
+  DRY_RUN=true npm run video -- wasooli --no-ai
+  ```
+  - On GitHub Actions, trigger **Actions → Render Project Video → Run workflow** (`.github/workflows/video.yml`), which installs `ffmpeg`, `fonts-dejavu-core`, and Playwright Chromium, renders all 3 cuts in ~2–4 minutes (`timeout-minutes: 20` safety cap), and uploads them as downloadable workflow artifacts (7-day retention).
+- **Honest Limit — Talking-Head AI Avatars:**
+  - Free CPU-only GitHub Actions runners cannot generate photorealistic AI talking-head avatars. See [docs/avatar-lane.md](docs/avatar-lane.md) for the full explanation and how to drop a manually-recorded clip (`media/<repo>/avatar.mp4` or `--avatar-clip`) into the built-in PiP hook later.
+
+### 2c-iv. Public Media Hosting (`gh-pages`), Video & Carousel Publishers, and YouTube Shorts
+
+- **Free Media Hosting on `gh-pages` (`src/media-host.ts`):**
+  - Rendered JPEG cards, 5-slide carousels, and MP4 videos are published to a dedicated **`gh-pages`** branch via `npm run media:publish -- <repo-name>` (and automatically in `.github/workflows/announce.yml`) so binary assets stay **off `main`**.
+  - **GitHub Pages Verified Limits:** **1 GB** published site size (hard limit), **100 MB** max file size (hard limit — enforced pre-push), **100 GB/month** bandwidth (soft limit), **10 builds/hour** (soft limit).
+  - **Auto-Prune:** Every publish automatically deletes `cards/<repo>/` and `media/<repo>/` directories on `gh-pages` for repos already recorded in `state/posted.json` older than `MEDIA_RETENTION_DAYS` (default `30` days) with no pending failed platforms.
+  - **One-time Manual Setup:** In GitHub **Settings → Pages → Build and deployment**, set **Source** to **Deploy from a branch**, select branch **`gh-pages`** / folder **`/ (root)`**, and click **Save** (after the first `npm run media:publish` creates the branch). Your assets will be publicly reachable for Meta/LinkedIn at `https://webdesigner786.github.io/social-autopilot/cards/<repo>/...` and `.../media/<repo>/...`.
+- **Multi-Format Publishing & Per-Platform Fallbacks (with Telegram Alerts + Per-Format State):**
+  - **Instagram (`src/platforms/instagram.ts`):** Prefers **Reels** (`media_type=REELS`, `video_url`, polled until `FINISHED`, validated against **3–90s** Reels-tab duration and **<= 300 MB** size) → falls back to **Carousel** (`is_carousel_item=true` child containers → `media_type=CAROUSEL` parent → publish, 2–10 JPEGs) → falls back to single **Portrait JPEG**.
+  - **Facebook Page (`src/platforms/facebook.ts`):** Prefers **Video Post** (`POST https://graph-video.facebook.com/{version}/{page-id}/videos` with `file_url`) → falls back to **Landscape Photo Post** (`/{page-id}/photos`).
+  - **LinkedIn (`src/platforms/linkedin.ts`):** Prefers **Native Video** (`/rest/videos?action=initializeUpload` → chunked `PUT` capturing `ETag` per part → `finalizeUpload` → poll until `AVAILABLE` → `/rest/posts`) → falls back to **Multi-Image** (`content.multiImage.images`, 2–20 slides) → falls back to single **Landscape JPEG**.
+  - Whenever any platform falls back from video to carousel/card, `src/run.ts` sends a non-blocking **Telegram fallback notice** and records both per-platform (`platforms.<p> = "ok"`) and per-format (`formats.<p>.video = "failed: ..."`, `formats.<p>.carousel = "ok"`) statuses in `state/posted.json` so repos are never double-posted.
+- **Optional YouTube Shorts (`src/platforms/youtube.ts`, `ENABLE_YOUTUBE=false` by default):**
+  - **Important Google API Rule:** Under YouTube Data API v3, all videos uploaded via `videos.insert` from **unaudited / unverified** Google Cloud projects (created after July 28, 2020) are **automatically locked to `private` viewing mode** even if `"public"` is requested. Lifting this lock requires passing Google's **YouTube API Services Compliance Audit** (verified domain, privacy policy, OAuth consent branding, and app demo video).
+  - Left **disabled by default** (`ENABLE_YOUTUBE=false`) and guarded to default to `privacyStatus="private"` unless `YOUTUBE_API_AUDITED=true` is explicitly set after audit approval.
 
 ### 2d. LinkedIn Developer Portal & OAuth Setup (Personal Profile)
 
@@ -291,6 +380,9 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run copy -- <repo-name>` | Generate and print structured social copy JSON (incl. Roman-Urdu variants) for a repository |
 | `npm run card -- <repo-name> [--layout <name>]` | Render full JPEG card set (`portrait`, `landscape`, `story`, 5-slide carousel) under `cards/<repo-name>/` |
 | `npm run contact-sheet` | Render all 4 layouts across 3 repos into a single comparison image (`cards/contact-sheet.jpg`) |
+| `npm run voice -- <repo-name>` | Generate 30–45s video script, shot list, captions, and `-16 LUFS` voiceover at `media/<repo-name>/voice.mp3` |
+| `npm run video -- <repo-name>` | Capture live site (or Ken Burns fallback) and render `vertical.mp4`, `landscape.mp4`, and `teaser-15s.mp4` under `media/<repo-name>/` |
+| `npm run media:publish -- <repo-name>` | Publish rendered cards/carousels/videos to `gh-pages` and auto-prune media older than `MEDIA_RETENTION_DAYS` |
 | `npm run run:prepare` | Run Job 1 (`prepare`) locally and write `drafts.json` (supports `--repo`, `--drafts`, `DRY_RUN=true`) |
 | `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` (supports `--drafts`, `DRY_RUN=true`) |
 | `npm run auth:linkedin` | Interactive local OAuth 2.0 helper to obtain LinkedIn access token, expiry, and `urn:li:person:<id>` |

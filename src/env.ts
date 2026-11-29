@@ -8,6 +8,7 @@ export const DEFAULT_CARDS_REPO = 'WebDesigner786/social-autopilot';
 export const DEFAULT_CARDS_BRANCH = 'main';
 export const DEFAULT_CARDS_DIR = 'cards';
 export const DEFAULT_BRIEFS_DIR = 'briefs';
+export const DEFAULT_MEDIA_DIR = 'media';
 
 /**
  * Loads key=value pairs from a local .env file without overriding existing
@@ -101,6 +102,74 @@ export function getBriefsDir(env: NodeJS.ProcessEnv = process.env): string {
 export function getBrandAvatarPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const raw = env.BRAND_AVATAR_PATH?.trim();
   return raw ? path.resolve(raw) : undefined;
+}
+
+export function getMediaDir(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(env.MEDIA_DIR?.trim() || DEFAULT_MEDIA_DIR);
+}
+
+export function getVoiceLangEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_LANG?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVoiceProviderEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_PROVIDER?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVoiceName(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_NAME?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getFfmpegPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.FFMPEG_PATH?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPiperBin(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PIPER_BIN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPiperModelPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PIPER_MODEL_PATH?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPiperModelPathEn(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PIPER_MODEL_EN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPiperModelPathUr(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PIPER_MODEL_UR?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVideoMusicTrack(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VIDEO_MUSIC_TRACK?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVideoAvatarClip(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VIDEO_AVATAR_CLIP?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getMediaPublicBaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.MEDIA_PUBLIC_BASE_URL?.trim();
+  return raw ? raw.replace(/\/+$/, '') : undefined;
+}
+
+export function getMediaRetentionDays(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.MEDIA_RETENTION_DAYS);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 30;
+}
+
+export function getMediaGhPagesBranch(env: NodeJS.ProcessEnv = process.env): string {
+  return env.MEDIA_GH_PAGES_BRANCH?.trim() || 'gh-pages';
 }
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {

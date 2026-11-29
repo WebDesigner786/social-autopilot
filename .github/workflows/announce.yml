@@ -94,21 +94,34 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           CARDS_REPO: ${{ github.repository }}
           CARDS_BRANCH: ${{ github.ref_name }}
+          MEDIA_HOST: gh-pages
+          MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL || '' }}
           ENABLE_LINKEDIN: ${{ vars.ENABLE_LINKEDIN || 'false' }}
           ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+          ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
-      - name: Commit generated cards and cached briefs
+      - name: Publish rendered media to gh-pages branch (and auto-prune stale media)
+        if: ${{ steps.mode.outputs.dry_run != 'true' && steps.prepare.outputs.has_draft == 'true' }}
+        run: npm run media:publish -- "${{ steps.prepare.outputs.repo_name }}"
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          CARDS_REPO: ${{ github.repository }}
+          MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL || '' }}
+          MEDIA_RETENTION_DAYS: ${{ vars.MEDIA_RETENTION_DAYS || '30' }}
+          MEDIA_GH_PAGES_BRANCH: ${{ vars.MEDIA_GH_PAGES_BRANCH || 'gh-pages' }}
+
+      - name: Commit cached project brief on main (binary media stays on gh-pages)
         if: ${{ steps.mode.outputs.dry_run != 'true' && steps.prepare.outputs.has_draft == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --ignore-errors cards briefs
+          git add --ignore-errors briefs
           if ! git diff --cached --quiet; then
-            git commit -m "chore: add cards and brief for ${{ steps.prepare.outputs.repo_name }} [skip ci]"
+            git commit -m "chore: update brief for ${{ steps.prepare.outputs.repo_name }} [skip ci]"
             git pull --rebase origin "${{ github.ref_name }}"
             git push
           fi
@@ -158,6 +171,7 @@ jobs:
           ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+          ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
           LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION || '202611' }}
@@ -165,6 +179,11 @@ jobs:
           META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
           META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
           META_GRAPH_VERSION: ${{ vars.META_GRAPH_VERSION || 'v27.0' }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_API_AUDITED: ${{ vars.YOUTUBE_API_AUDITED || 'false' }}
+          YOUTUBE_PRIVACY_STATUS: ${{ vars.YOUTUBE_PRIVACY_STATUS || 'private' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 

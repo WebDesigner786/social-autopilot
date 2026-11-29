@@ -178,6 +178,7 @@ describe('runPrepare & runPublish pipeline', () => {
       facebook: 0,
       instagram: 0,
       x: 0,
+      youtube: 0,
     };
 
     const customPlatforms: PlatformPublisher[] = ALL_PLATFORMS.map((base) => ({
@@ -216,7 +217,7 @@ describe('runPrepare & runPublish pipeline', () => {
 
     expect(firstRun.hasFailures).toBe(true);
     expect(firstRun.stateUpdated).toBe(true);
-    expect(callCounts).toEqual({ linkedin: 1, facebook: 1, instagram: 1, x: 0 });
+    expect(callCounts).toEqual({ linkedin: 1, facebook: 1, instagram: 1, x: 0, youtube: 0 });
 
     const stateAfterFirst = await loadState(statePath);
     expect(stateAfterFirst['777']?.platforms).toEqual({
@@ -257,7 +258,7 @@ describe('runPrepare & runPublish pipeline', () => {
     });
 
     expect(secondRun.hasFailures).toBe(false);
-    expect(callCounts).toEqual({ linkedin: 1, facebook: 2, instagram: 1, x: 0 });
+    expect(callCounts).toEqual({ linkedin: 1, facebook: 2, instagram: 1, x: 0, youtube: 0 });
 
     const stateAfterSecond = await loadState(statePath);
     expect(stateAfterSecond['777']?.platforms).toEqual({

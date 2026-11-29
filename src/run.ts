@@ -1,9 +1,9 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { collectProjectBriefInput, getOrGenerateBrief } from './brief.js';
-import { generateProjectCards, getLayoutDisplayLabel } from './card.js';
+import { generateProjectCards, getLayoutDisplayLabel, sanitizeRepoSlug } from './card.js';
 import {
   generateCopy,
   getPrimaryLink,
@@ -21,6 +21,8 @@ import {
   getGeminiModel,
   getGitHubToken,
   getGitHubUsername,
+  getMediaDir,
+  getMediaPublicBaseUrl,
   getStateFilePath,
   isDryRun,
   loadDotEnv,
@@ -33,17 +35,20 @@ import {
   resolveLiveUrl,
   type FetchLike,
 } from './github.js';
+import { buildHostedMediaUrl, resolveMediaPublicBaseUrl } from './media-host.js';
 import {
   ALL_PLATFORMS,
   PLATFORM_NAMES,
   type PlatformName,
   type PlatformPostPayload,
   type PlatformPublisher,
+  type PostMediaFormat,
 } from './platforms/index.js';
 import {
   buildGitHubActionsRunUrl,
   notifyDraftsReady,
   notifyFailed,
+  notifyFormatFallback,
   notifyPublished,
 } from './notify.js';
 import { redactErrorMessage, redactText } from './redact.js';
@@ -53,6 +58,7 @@ import {
   loadState,
   mergePublishResultsIntoState,
   saveState,
+  type PlatformFormatStatuses,
   type PlatformStatuses,
 } from './state.js';
 
@@ -68,6 +74,16 @@ const cardAssetMetaSchema = z.object({
   bytes: z.number().int().nonnegative(),
   filePath: z.string().min(1),
   publicUrl: z.string().url(),
+});
+
+const videoAssetMetaSchema = z.object({
+  fileName: z.string().min(1),
+  filePath: z.string().min(1),
+  publicUrl: z.string().url(),
+  bytes: z.number().int().nonnegative().optional(),
+  durationSec: z.number().positive().optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
 });
 
 const draftItemSchema = z.object({
@@ -110,6 +126,13 @@ const draftItemSchema = z.object({
     story: cardAssetMetaSchema.optional(),
     carousel: z.array(cardAssetMetaSchema).optional(),
   }),
+  videos: z
+    .object({
+      vertical: videoAssetMetaSchema.optional(),
+      landscape: videoAssetMetaSchema.optional(),
+      teaser: videoAssetMetaSchema.optional(),
+    })
+    .optional(),
   alreadySucceededPlatforms: z.array(z.enum(PLATFORM_NAMES)),
 });
 
@@ -133,6 +156,8 @@ export interface PrepareOptions {
   draftsPath: string;
   cardsDir: string;
   briefsDir?: string;
+  mediaDir?: string;
+  mediaPublicBaseUrl?: string;
   cardsRepo: string;
   cardsBranch: string;
   dryRun: boolean;
@@ -155,6 +180,8 @@ export interface PrepareResult {
 export interface PlatformExecutionRecord {
   platform: PlatformName;
   action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
+  format?: PostMediaFormat;
+  fallbackFrom?: { format: PostMediaFormat; reason: string };
   stateStatus?: string;
   detail: string;
   postUrl?: string;
@@ -514,6 +541,69 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       isPlatformSucceeded(existingRecord, platform),
     );
 
+    // Resolve GitHub Pages public base URL when MEDIA_PUBLIC_BASE_URL or gh-pages hosting is active
+    const useGhPagesUrls = Boolean(
+      options.mediaPublicBaseUrl?.trim() ||
+        getMediaPublicBaseUrl(env) ||
+        env.MEDIA_HOST?.trim().toLowerCase() === 'gh-pages',
+    );
+    const hostedBaseUrl = useGhPagesUrls
+      ? resolveMediaPublicBaseUrl({
+          publicBaseUrl: options.mediaPublicBaseUrl,
+          repoSlug: options.cardsRepo,
+          env,
+        })
+      : null;
+
+    const resolveCardUrl = (fileName: string, fallbackUrl: string) =>
+      hostedBaseUrl ? buildHostedMediaUrl(hostedBaseUrl, 'cards', repo.name, fileName) : fallbackUrl;
+
+    // Auto-discover rendered videos under media/<repo>/ (if generated via npm run video)
+    const slug = sanitizeRepoSlug(repo.name);
+    const mediaRoot = path.resolve(options.mediaDir ?? getMediaDir(env));
+    const repoMediaDir = path.join(mediaRoot, slug);
+    const videoBaseUrl =
+      hostedBaseUrl ??
+      resolveMediaPublicBaseUrl({ repoSlug: options.cardsRepo, env });
+
+    const discoverVideo = async (
+      fileName: 'vertical.mp4' | 'landscape.mp4' | 'teaser-15s.mp4',
+      defaultWidth: number,
+      defaultHeight: number,
+    ) => {
+      const fullPath = path.join(repoMediaDir, fileName);
+      try {
+        const info = await stat(fullPath);
+        if (info.isFile() && info.size > 0) {
+          return {
+            fileName,
+            filePath: fullPath,
+            publicUrl: buildHostedMediaUrl(videoBaseUrl, 'media', repo.name, fileName),
+            bytes: info.size,
+            width: defaultWidth,
+            height: defaultHeight,
+          };
+        }
+      } catch {
+        // Video not rendered yet
+      }
+      return undefined;
+    };
+
+    const [verticalVid, landscapeVid, teaserVid] = await Promise.all([
+      discoverVideo('vertical.mp4', 1080, 1920),
+      discoverVideo('landscape.mp4', 1920, 1080),
+      discoverVideo('teaser-15s.mp4', 1080, 1920),
+    ]);
+    const discoveredVideos =
+      verticalVid || landscapeVid || teaserVid
+        ? {
+            ...(verticalVid ? { vertical: verticalVid } : {}),
+            ...(landscapeVid ? { landscape: landscapeVid } : {}),
+            ...(teaserVid ? { teaser: teaserVid } : {}),
+          }
+        : undefined;
+
     items.push({
       selectionReason: target.selectionReason,
       repo: {
@@ -546,7 +636,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: cardsResult.portrait.height,
           bytes: cardsResult.portrait.bytes,
           filePath: cardsResult.portrait.filePath,
-          publicUrl: cardsResult.portrait.publicUrl,
+          publicUrl: resolveCardUrl(cardsResult.portrait.fileName, cardsResult.portrait.publicUrl),
         },
         landscape: {
           fileName: cardsResult.landscape.fileName,
@@ -554,7 +644,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: cardsResult.landscape.height,
           bytes: cardsResult.landscape.bytes,
           filePath: cardsResult.landscape.filePath,
-          publicUrl: cardsResult.landscape.publicUrl,
+          publicUrl: resolveCardUrl(cardsResult.landscape.fileName, cardsResult.landscape.publicUrl),
         },
         story: {
           fileName: cardsResult.story.fileName,
@@ -562,7 +652,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: cardsResult.story.height,
           bytes: cardsResult.story.bytes,
           filePath: cardsResult.story.filePath,
-          publicUrl: cardsResult.story.publicUrl,
+          publicUrl: resolveCardUrl(cardsResult.story.fileName, cardsResult.story.publicUrl),
         },
         carousel: cardsResult.carousel.map((slide) => ({
           fileName: slide.fileName,
@@ -570,9 +660,10 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: slide.height,
           bytes: slide.bytes,
           filePath: slide.filePath,
-          publicUrl: slide.publicUrl,
+          publicUrl: resolveCardUrl(slide.fileName, slide.publicUrl),
         })),
       },
+      ...(discoveredVideos ? { videos: discoveredVideos } : {}),
       alreadySucceededPlatforms,
     });
   }
@@ -628,13 +719,18 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   };
 }
 
-function buildPayloadForPlatform(item: DraftItem, platform: PlatformName): PlatformPostPayload {
+function buildPayloadForPlatform(
+  item: DraftItem,
+  platform: PlatformName,
+  onFallback?: PlatformPostPayload['onFallback'],
+): PlatformPostPayload {
   const { copy } = item;
   const textByPlatform: Record<PlatformName, string> = {
     linkedin: copy.linkedin,
     facebook: copy.facebook,
     instagram: copy.instagram,
     x: item.xResolvedText,
+    youtube: copy.facebook,
   };
 
   return {
@@ -652,6 +748,32 @@ function buildPayloadForPlatform(item: DraftItem, platform: PlatformName): Platf
     portraitImageUrl: item.cards.portrait.publicUrl,
     landscapeImagePath: item.cards.landscape.filePath,
     landscapeImageUrl: item.cards.landscape.publicUrl,
+    carouselSlides: item.cards.carousel?.map((slide, idx) => ({
+      filePath: slide.filePath,
+      publicUrl: slide.publicUrl,
+      altText: `${copy.cardTitle} — Slide ${idx + 1}`,
+    })),
+    verticalVideo: item.videos?.vertical
+      ? {
+          filePath: item.videos.vertical.filePath,
+          publicUrl: item.videos.vertical.publicUrl,
+          bytes: item.videos.vertical.bytes,
+          durationSec: item.videos.vertical.durationSec,
+          width: item.videos.vertical.width,
+          height: item.videos.vertical.height,
+        }
+      : undefined,
+    landscapeVideo: item.videos?.landscape
+      ? {
+          filePath: item.videos.landscape.filePath,
+          publicUrl: item.videos.landscape.publicUrl,
+          bytes: item.videos.landscape.bytes,
+          durationSec: item.videos.landscape.durationSec,
+          width: item.videos.landscape.width,
+          height: item.videos.landscape.height,
+        }
+      : undefined,
+    onFallback,
   };
 }
 
@@ -700,6 +822,8 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     const existingRecord = postedState[String(item.repo.id)];
     const results: PlatformExecutionRecord[] = [];
     const attemptedStatuses: PlatformStatuses = {};
+    const attemptedFormats: PlatformFormatStatuses = {};
+    const runUrl = buildGitHubActionsRunUrl(env);
 
     for (const publisher of platforms) {
       if (!publisher.isEnabled(env)) {
@@ -724,7 +848,21 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         continue;
       }
 
-      const payload = buildPayloadForPlatform(item, publisher.name);
+      const payload = buildPayloadForPlatform(item, publisher.name, async (fallbackEvent) => {
+        if (!options.dryRun) {
+          await notifyFormatFallback(
+            {
+              repoFullName: item.repo.fullName,
+              platform: fallbackEvent.platform,
+              fromFormat: fallbackEvent.fromFormat,
+              toFormat: fallbackEvent.toFormat,
+              reason: fallbackEvent.reason,
+              runUrl,
+            },
+            { env, fetchFn: options.notifyFetchFn, logger: log },
+          );
+        }
+      });
       try {
         const outcome = await publisher.publish(payload, {
           dryRun: options.dryRun,
@@ -742,15 +880,31 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
           results.push({
             platform: publisher.name,
             action: 'dry-run',
+            format: outcome.format,
             detail: outcome.detail,
           });
         } else {
           attemptedStatuses[publisher.name] = 'ok';
+          const publishedFormat: PostMediaFormat = outcome.format ?? 'image';
+          const formatRecord: Partial<Record<PostMediaFormat, string>> = {
+            [publishedFormat]: 'ok',
+          };
+          if (outcome.fallbackFrom) {
+            formatRecord[outcome.fallbackFrom.format] = `failed: ${redactText(
+              outcome.fallbackFrom.reason,
+              env,
+            ).slice(0, 200)}`;
+          }
+          attemptedFormats[publisher.name] = formatRecord;
           results.push({
             platform: publisher.name,
             action: 'posted',
+            format: publishedFormat,
+            fallbackFrom: outcome.fallbackFrom,
             stateStatus: 'ok',
-            detail: outcome.detail,
+            detail: outcome.fallbackFrom
+              ? `${outcome.detail} (fallback from ${outcome.fallbackFrom.format})`
+              : outcome.detail,
             postUrl: outcome.postUrl,
           });
         }
@@ -759,6 +913,13 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         hasFailures = true;
         if (!options.dryRun) {
           attemptedStatuses[publisher.name] = failureStatus;
+          const failedFormat: PostMediaFormat =
+            payload.verticalVideo || payload.landscapeVideo
+              ? 'video'
+              : payload.carouselSlides && payload.carouselSlides.length >= 2
+                ? 'carousel'
+                : 'image';
+          attemptedFormats[publisher.name] = { [failedFormat]: failureStatus };
         }
         log(`[ERROR][${publisher.name}] Failed for "${item.repo.fullName}": ${failureStatus}`);
         results.push({
@@ -787,6 +948,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         attemptedStatuses,
         new Date().toISOString(),
         env,
+        attemptedFormats,
       );
       await saveState(options.statePath, postedState);
       itemStateUpdated = true;
@@ -815,7 +977,6 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     };
     reports.push(report);
 
-    const runUrl = buildGitHubActionsRunUrl(env);
     await notifyPublished(
       {
         repoFullName: report.fullName,
@@ -907,6 +1068,8 @@ async function main(): Promise<void> {
       draftsPath: cli.draftsPath,
       cardsDir: getCardsDir(),
       briefsDir: getBriefsDir(),
+      mediaDir: getMediaDir(),
+      mediaPublicBaseUrl: getMediaPublicBaseUrl(),
       cardsRepo: getCardsRepo(),
       cardsBranch: getCardsBranch(),
       dryRun,

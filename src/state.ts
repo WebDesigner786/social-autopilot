@@ -1,19 +1,28 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { PLATFORM_NAMES, type PlatformName } from './platforms/types.js';
+import {
+  PLATFORM_NAMES,
+  POST_MEDIA_FORMATS,
+  type PlatformName,
+  type PostMediaFormat,
+} from './platforms/types.js';
 import { redactText } from './redact.js';
 
 export type PlatformStatuses = Partial<Record<PlatformName, string>>;
+export type FormatStatusMap = Partial<Record<PostMediaFormat, string>>;
+export type PlatformFormatStatuses = Partial<Record<PlatformName, FormatStatusMap>>;
 
 export interface PostedRepoRecord {
   name: string;
   announcedAt: string;
   platforms?: PlatformStatuses;
+  formats?: PlatformFormatStatuses;
 }
 
 export type PostedState = Record<string, PostedRepoRecord>;
 
 const VALID_PLATFORM_SET = new Set<string>(PLATFORM_NAMES);
+const VALID_FORMAT_SET = new Set<string>(POST_MEDIA_FORMATS);
 
 export class StateNotInitializedError extends Error {
   readonly statePath: string;
@@ -74,6 +83,43 @@ export function validatePostedState(data: unknown, sourceLabel: string): PostedS
         platforms[platformKey as PlatformName] = statusVal;
       }
       entry.platforms = platforms;
+    }
+
+    if (record.formats !== undefined) {
+      if (
+        typeof record.formats !== 'object' ||
+        record.formats === null ||
+        Array.isArray(record.formats)
+      ) {
+        throw new Error(
+          `Invalid "formats" field for repo ID "${repoId}" in "${sourceLabel}": expected an object mapping platforms to format status maps.`,
+        );
+      }
+
+      const formats: PlatformFormatStatuses = {};
+      for (const [platformKey, formatMapVal] of Object.entries(record.formats as Record<string, unknown>)) {
+        if (
+          !VALID_PLATFORM_SET.has(platformKey) ||
+          typeof formatMapVal !== 'object' ||
+          formatMapVal === null ||
+          Array.isArray(formatMapVal)
+        ) {
+          throw new Error(
+            `Invalid format map for platform "${platformKey}" on repo ID "${repoId}" in "${sourceLabel}".`,
+          );
+        }
+        const cleanedFormats: FormatStatusMap = {};
+        for (const [formatKey, statusVal] of Object.entries(formatMapVal as Record<string, unknown>)) {
+          if (!VALID_FORMAT_SET.has(formatKey) || typeof statusVal !== 'string') {
+            throw new Error(
+              `Invalid format status "${platformKey}.${formatKey}" for repo ID "${repoId}" in "${sourceLabel}".`,
+            );
+          }
+          cleanedFormats[formatKey as PostMediaFormat] = statusVal;
+        }
+        formats[platformKey as PlatformName] = cleanedFormats;
+      }
+      entry.formats = formats;
     }
 
     state[repoId] = entry;
@@ -177,11 +223,26 @@ export function buildBaselineState(
   };
 }
 
+export function isPlatformFormatSucceeded(
+  record: PostedRepoRecord | undefined,
+  platform: PlatformName,
+  format: PostMediaFormat,
+): boolean {
+  return record?.formats?.[platform]?.[format] === 'ok';
+}
+
 export function isPlatformSucceeded(
   record: PostedRepoRecord | undefined,
   platform: PlatformName,
 ): boolean {
-  return record?.platforms?.[platform] === 'ok';
+  if (record?.platforms?.[platform] === 'ok') {
+    return true;
+  }
+  const formatMap = record?.formats?.[platform];
+  if (!formatMap) {
+    return false;
+  }
+  return Object.values(formatMap).some((status) => status === 'ok');
 }
 
 export interface RetryableRepoEntry {
@@ -214,7 +275,7 @@ export function getRetryableRepoEntries(
     const failedPlatforms: PlatformName[] = [];
     for (const [platformKey, status] of Object.entries(record.platforms)) {
       const platform = platformKey as PlatformName;
-      if (enabledSet.has(platform) && status !== 'ok') {
+      if (enabledSet.has(platform) && status !== 'ok' && !isPlatformSucceeded(record, platform)) {
         failedPlatforms.push(platform);
       }
     }
@@ -234,6 +295,7 @@ export function mergePublishResultsIntoState(
   attemptedResults: PlatformStatuses,
   timestamp: string,
   env: NodeJS.ProcessEnv = process.env,
+  attemptedFormats?: PlatformFormatStatuses,
 ): PostedState {
   const key = String(repoId);
   const existing = state[key];
@@ -249,13 +311,41 @@ export function mergePublishResultsIntoState(
     mergedPlatforms[platform] = redactText(status, env);
   }
 
+  let mergedFormats: PlatformFormatStatuses | undefined;
+  if (existing?.formats || (attemptedFormats && Object.keys(attemptedFormats).length > 0)) {
+    mergedFormats = {};
+    for (const [pKey, fmtMap] of Object.entries(existing?.formats ?? {})) {
+      if (fmtMap) {
+        mergedFormats[pKey as PlatformName] = { ...fmtMap };
+      }
+    }
+    for (const [pKey, fmtMap] of Object.entries(attemptedFormats ?? {})) {
+      if (!fmtMap) continue;
+      const platform = pKey as PlatformName;
+      const current = { ...(mergedFormats[platform] ?? {}) };
+      for (const [fKey, fStatus] of Object.entries(fmtMap)) {
+        if (fStatus === undefined) continue;
+        const fmt = fKey as PostMediaFormat;
+        // Never overwrite an already-succeeded format status.
+        if (current[fmt] === 'ok') {
+          continue;
+        }
+        current[fmt] = redactText(fStatus, env);
+      }
+      mergedFormats[platform] = current;
+    }
+  }
+
+  const nextRecord: PostedRepoRecord = {
+    name: repoName,
+    announcedAt: existing?.announcedAt ?? timestamp,
+    platforms: mergedPlatforms,
+    ...(mergedFormats ? { formats: mergedFormats } : {}),
+  };
+
   const nextState: PostedState = {
     ...state,
-    [key]: {
-      name: repoName,
-      announcedAt: existing?.announcedAt ?? timestamp,
-      platforms: mergedPlatforms,
-    },
+    [key]: nextRecord,
   };
 
   return sortStateKeys(nextState);

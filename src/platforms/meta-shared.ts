@@ -1,6 +1,7 @@
 import { redactText } from '../redact.js';
 
 export const META_GRAPH_BASE = 'https://graph.facebook.com';
+export const META_GRAPH_VIDEO_BASE = 'https://graph-video.facebook.com';
 export const DEFAULT_META_GRAPH_VERSION = 'v27.0';
 
 export interface MetaGraphApiErrorBody {
@@ -36,6 +37,21 @@ export function buildMetaGraphUrl(
 ): string {
   const cleanPath = endpointPath.replace(/^\/+/, '');
   const url = new URL(`${META_GRAPH_BASE}/${version}/${cleanPath}`);
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, value);
+    }
+  }
+  return url.toString();
+}
+
+export function buildMetaGraphVideoUrl(
+  version: string,
+  endpointPath: string,
+  query?: Record<string, string>,
+): string {
+  const cleanPath = endpointPath.replace(/^\/+/, '');
+  const url = new URL(`${META_GRAPH_VIDEO_BASE}/${version}/${cleanPath}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       url.searchParams.set(key, value);

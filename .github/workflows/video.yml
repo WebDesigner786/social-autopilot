@@ -1,0 +1,178 @@
+name: Render Project Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'Repository name to render video for (e.g. wasooli)'
+        required: true
+        type: string
+      voice_lang:
+        description: 'Narration language (en, ur, or roman-ur)'
+        required: false
+        type: choice
+        default: en
+        options:
+          - en
+          - roman-ur
+          - ur
+      skip_capture:
+        description: 'Skip live Playwright site capture and use carousel Ken Burns fallback'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Preview planned pipeline without running TTS or ffmpeg'
+        required: false
+        type: boolean
+        default: false
+      publish_gh_pages:
+        description: 'Publish rendered video + cards to the gh-pages branch (and auto-prune stale media)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: social-autopilot-video-${{ inputs.repo }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.kill_switch.outputs.enabled }}
+    steps:
+      - name: Check AUTOPILOT_ENABLED kill switch
+        id: kill_switch
+        env:
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+        run: |
+          if [ "${AUTOPILOT_ENABLED}" != "true" ]; then
+            msg="Autopilot is paused: repository variable AUTOPILOT_ENABLED is '${AUTOPILOT_ENABLED:-<unset>}' (must be 'true' to run). Exiting cleanly."
+            echo "::notice::$msg"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+  render-video:
+    needs: gate
+    if: ${{ needs.gate.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Ensure ffmpeg and caption fonts are installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          fi
+          ffmpeg -version | head -n 2
+
+      - name: Install Playwright Chromium for live site video capture
+        if: ${{ inputs.dry_run != true && inputs.skip_capture != true }}
+        run: npx playwright install --with-deps chromium
+
+      - name: Render vertical, landscape, and 15s teaser videos
+        run: |
+          ARGS=("${{ inputs.repo }}" "--lang" "${{ inputs.voice_lang }}")
+          if [ "${{ inputs.skip_capture }}" = "true" ]; then
+            ARGS+=("--no-capture")
+          fi
+          npm run video -- "${ARGS[@]}"
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          GITHUB_USERNAME: WebDesigner786
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          VOICE_LANG: ${{ inputs.voice_lang }}
+          VOICE_PROVIDER: auto
+          MEDIA_DIR: media
+
+      - name: Summarize rendered video artifacts
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          {
+            echo "### Rendered Video Assets for \`${{ inputs.repo }}\`"
+            echo ""
+            ls -lh "media/${{ inputs.repo }}" || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish rendered video to gh-pages branch (optional)
+        if: ${{ inputs.dry_run != true && inputs.publish_gh_pages == true }}
+        run: npm run media:publish -- "${{ inputs.repo }}"
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          CARDS_REPO: ${{ github.repository }}
+          MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL || '' }}
+          MEDIA_RETENTION_DAYS: ${{ vars.MEDIA_RETENTION_DAYS || '30' }}
+          MEDIA_GH_PAGES_BRANCH: ${{ vars.MEDIA_GH_PAGES_BRANCH || 'gh-pages' }}
+
+      - name: Upload rendered videos and captions as workflow artifacts
+        if: ${{ inputs.dry_run != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ inputs.repo }}-${{ inputs.voice_lang }}
+          path: |
+            media/${{ inputs.repo }}/vertical.mp4
+            media/${{ inputs.repo }}/landscape.mp4
+            media/${{ inputs.repo }}/teaser-15s.mp4
+            media/${{ inputs.repo }}/voice.mp3
+            media/${{ inputs.repo }}/voice.json
+            media/${{ inputs.repo }}/captions.srt
+            media/${{ inputs.repo }}/captions-vertical.ass
+            media/${{ inputs.repo }}/captions-landscape.ass
+            media/${{ inputs.repo }}/video.json
+          retention-days: 7
+          if-no-files-found: error
+
+  notify-failure:
+    needs: [gate, render-video]
+    if: ${{ !cancelled() && needs.render-video.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Open or update "Autopilot failed" issue and notify Telegram
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: render-video
+          FAILURE_SUMMARY: "Video render workflow failed for repo '${{ inputs.repo }}'."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

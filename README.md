@@ -59,6 +59,12 @@ Environment variables (see `.env.example`):
 | `LINKEDIN_PERSON_URN` | _(unset)_ | Personal author URN in `urn:li:person:<id>` format (GitHub secret) |
 | `LINKEDIN_TOKEN_EXPIRES` | _(unset)_ | ISO expiry timestamp for the daily token reminder workflow (GitHub secret) |
 | `LINKEDIN_API_VERSION` | `202611` | `LinkedIn-Version` REST header (`YYYYMM`) |
+| `META_APP_ID` | _(unset)_ | Meta App ID (used by `npm run auth:meta` and the weekly `/debug_token` check) |
+| `META_APP_SECRET` | _(unset)_ | Meta App Secret (used by `npm run auth:meta` and the weekly `/debug_token` check) |
+| `META_PAGE_ID` | _(unset)_ | Facebook Page ID for `POST /{page-id}/photos` (GitHub secret) |
+| `META_PAGE_TOKEN` | _(unset)_ | Long-lived Facebook Page access token used by Facebook and Instagram (GitHub secret) |
+| `META_IG_USER_ID` | _(unset)_ | Linked Instagram Business/Creator Account ID (GitHub secret) |
+| `META_GRAPH_VERSION` | `v27.0` | Meta Graph API version (overridable via repo variable or env) |
 
 > Never commit `.env` or any secrets to Git.
 
@@ -131,6 +137,39 @@ LinkedIn publishing uses the official versioned **Images API** (`/rest/images?ac
    - `.github/workflows/linkedin-token-check.yml` runs daily at 08:00 UTC (`0 8 * * *`) and opens a GitHub Issue (which emails you via GitHub notifications) 7 days before `LINKEDIN_TOKEN_EXPIRES`. Duplicate open issues are skipped automatically.
    - If a token expires mid-run (HTTP `401`), publishing fails cleanly with `token expired, re-run npm run auth:linkedin` without blocking other platforms or losing state.
 
+### 2e. Meta (Facebook Page & Instagram Business) Setup
+
+Facebook Page (`POST /{page-id}/photos` with the `1200x630` landscape JPEG) and Instagram Content Publishing (`POST /{ig-user-id}/media` with the `1080x1350` portrait JPEG → poll container until `FINISHED` → `POST /{ig-user-id}/media_publish`) both use **Meta Graph API `v27.0`** (overridable via `META_GRAPH_VERSION`).
+
+1. **Prerequisites:**
+   - Ensure your Instagram account is switched to a **Professional (Business or Creator)** account and linked to your **Facebook Page** (**Page Settings → Linked Accounts → Instagram**).
+2. **Create a Meta App:**
+   - Open [Meta for Developers](https://developers.facebook.com/apps) and create a **Business** app.
+   - Add the **Facebook Login for Business** / **Instagram** products so Graph API Explorer can request Page + Instagram publishing permissions.
+   - Copy **App ID** and **App Secret** from **App Settings → Basic** into your local `.env` (never commit `.env`):
+     ```env
+     META_APP_ID=your_app_id
+     META_APP_SECRET=your_app_secret
+     ```
+3. **Run the Interactive Meta Token Helper:**
+   ```bash
+   npm run auth:meta
+   ```
+   - The helper walks you through opening [Graph API Explorer](https://developers.facebook.com/tools/explorer/), selecting your app, generating a short-lived User Token with `pages_show_list`, `pages_manage_posts`, `pages_read_engagement`, `instagram_basic`, and `instagram_content_publish`, and pasting it in.
+   - It exchanges the short-lived token for a long-lived User Token, fetches your long-lived **Page Access Token**, **Page ID**, and linked **Instagram Business Account ID**.
+   - Tokens are **masked in the terminal** (first/last 4 chars only) and written in full to a gitignored `.secrets.local` file with `0600` permissions.
+4. **Set GitHub Actions Secrets & Variables:**
+   - Under **Settings → Secrets and variables → Actions → Secrets**, add from `.secrets.local`:
+     - `META_PAGE_ID`
+     - `META_PAGE_TOKEN`
+     - `META_IG_USER_ID`
+     - `META_APP_ID` & `META_APP_SECRET` (required for the weekly `/debug_token` health check)
+   - Under **Variables**, set `ENABLE_FACEBOOK=true` and/or `ENABLE_INSTAGRAM=true` when ready (optional: `META_GRAPH_VERSION`, defaults to `v27.0`).
+   - Delete `.secrets.local` once copied if you no longer need it locally.
+5. **Weekly Token Health Check:**
+   - `.github/workflows/meta-token-check.yml` runs every Monday at 09:00 UTC (`0 9 * * 1`) + `workflow_dispatch`.
+   - Calls `GET /{version}/debug_token` and opens a GitHub Issue if the token is invalid or expires (token or data access) within **14 days**, skipping duplicates if an alert issue is already open.
+
 ### 3. First-Run Baseline (Required Before Normal Runs)
 
 `npm run detect` intentionally refuses to run until `state/posted.json` exists so old repositories are never announced by mistake.
@@ -201,3 +240,5 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` (supports `--drafts`, `DRY_RUN=true`) |
 | `npm run auth:linkedin` | Interactive local OAuth 2.0 helper to obtain LinkedIn access token, expiry, and `urn:li:person:<id>` |
 | `npm run check:linkedin-token` | Check `LINKEDIN_TOKEN_EXPIRES` and open a GitHub Issue if <= 7 days remain |
+| `npm run auth:meta` | Interactive Meta token exchange helper (writes masked output + `0600` `.secrets.local`) |
+| `npm run check:meta-token` | Call Meta `/debug_token` and open a GitHub Issue if invalid or expiring within 14 days |

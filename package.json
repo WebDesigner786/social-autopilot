@@ -18,7 +18,9 @@
     "run:prepare": "tsx src/run.ts prepare",
     "run:publish": "tsx src/run.ts publish",
     "auth:linkedin": "tsx scripts/linkedin-auth.ts",
-    "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts"
+    "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts",
+    "auth:meta": "tsx scripts/meta-token.ts",
+    "check:meta-token": "tsx src/cli/check-meta-token.ts"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

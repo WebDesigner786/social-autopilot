@@ -3,5 +3,6 @@ dist/
 coverage/
 .env
 .env.local
+.secrets.local
 drafts.json
 *.log

@@ -52,6 +52,13 @@ Environment variables (see `.env.example`):
 | `ENABLE_FACEBOOK` | `false` | Enable Facebook Page publisher module (`true` / `false`) |
 | `ENABLE_INSTAGRAM` | `false` | Enable Instagram publisher module (`true` / `false`) |
 | `ENABLE_X` | `false` | Enable X publisher module (`true` / `false`) |
+| `LINKEDIN_CLIENT_ID` | _(unset)_ | LinkedIn app Client ID (local only, used by `npm run auth:linkedin`) |
+| `LINKEDIN_CLIENT_SECRET` | _(unset)_ | LinkedIn app Client Secret (local only, used by `npm run auth:linkedin`) |
+| `LINKEDIN_REDIRECT_URI` | `http://localhost:3000/callback` | Local OAuth callback URL registered in LinkedIn Developer Portal |
+| `LINKEDIN_ACCESS_TOKEN` | _(unset)_ | LinkedIn OAuth 2.0 access token (~60-day lifetime; GitHub secret) |
+| `LINKEDIN_PERSON_URN` | _(unset)_ | Personal author URN in `urn:li:person:<id>` format (GitHub secret) |
+| `LINKEDIN_TOKEN_EXPIRES` | _(unset)_ | ISO expiry timestamp for the daily token reminder workflow (GitHub secret) |
+| `LINKEDIN_API_VERSION` | `202611` | `LinkedIn-Version` REST header (`YYYYMM`) |
 
 > Never commit `.env` or any secrets to Git.
 
@@ -82,6 +89,47 @@ Cards are rendered deterministically with `satori` + `@resvg/resvg-js` + `sharp`
   npm run card -- <repo-name>
   ```
   (Pass `DRY_RUN=true` to render in memory and print sizes/URLs without writing files, or `--no-ai` to skip Gemini and use the deterministic fallback copy.)
+
+### 2d. LinkedIn Developer Portal & OAuth Setup (Personal Profile)
+
+LinkedIn publishing uses the official versioned **Images API** (`/rest/images?action=initializeUpload`) and **Posts API** (`/rest/posts`) with `LinkedIn-Version: 202611` and `X-Restli-Protocol-Version: 2.0.0`, posting to your personal profile (`urn:li:person:<id>`).
+
+1. **Create a LinkedIn Developer App:**
+   - Open [LinkedIn Developers](https://www.linkedin.com/developers/apps) and click **Create app**.
+   - Enter an app name (e.g. `social-autopilot`), associate a LinkedIn Page (LinkedIn requires this even when posting to a personal profile), upload any square logo, accept the terms, and create the app.
+2. **Enable Required Products:**
+   - Open the **Products** tab in your app and request access to both:
+     - **Share on LinkedIn** (grants the `w_member_social` scope).
+     - **Sign In with LinkedIn using OpenID Connect** (grants `openid` and `profile` scopes to fetch your member `sub` ID from `/v2/userinfo`).
+   - Confirm both show under **Added products** (both are instant-approved).
+3. **Configure the Redirect URL:**
+   - Open the **Auth** tab → **OAuth 2.0 settings** → **Authorized redirect URLs for your app**.
+   - Add the exact URL:
+     ```text
+     http://localhost:3000/callback
+     ```
+   - Click **Update**.
+4. **Add Local App Credentials to `.env`:**
+   - Copy **Client ID** and **Primary Client Secret** from the **Auth** tab into your local `.env` (never commit `.env`):
+     ```env
+     LINKEDIN_CLIENT_ID=your_client_id
+     LINKEDIN_CLIENT_SECRET=your_client_secret
+     ```
+5. **Run the Local OAuth Helper:**
+   ```bash
+   npm run auth:linkedin
+   ```
+   - Your browser will open LinkedIn's consent screen for `openid profile w_member_social`.
+   - Approve access; the local server on `http://localhost:3000/callback` exchanges the code, queries `/v2/userinfo`, and prints your token, expiry date, and `urn:li:person:<id>`.
+6. **Set GitHub Actions Secrets & Variable:**
+   - In **Settings → Secrets and variables → Actions → Secrets**, add:
+     - `LINKEDIN_ACCESS_TOKEN`
+     - `LINKEDIN_PERSON_URN`
+     - `LINKEDIN_TOKEN_EXPIRES` (ISO date printed by the helper)
+   - In **Settings → Secrets and variables → Actions → Variables**, set `ENABLE_LINKEDIN` to `true` when you are ready to publish live.
+7. **Token Expiry Alerts (~60 Days):**
+   - `.github/workflows/linkedin-token-check.yml` runs daily at 08:00 UTC (`0 8 * * *`) and opens a GitHub Issue (which emails you via GitHub notifications) 7 days before `LINKEDIN_TOKEN_EXPIRES`. Duplicate open issues are skipped automatically.
+   - If a token expires mid-run (HTTP `401`), publishing fails cleanly with `token expired, re-run npm run auth:linkedin` without blocking other platforms or losing state.
 
 ### 3. First-Run Baseline (Required Before Normal Runs)
 
@@ -151,3 +199,5 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run card -- <repo-name>` | Render `1080x1350` and `1200x630` JPEG cards under `cards/<repo-name>/` |
 | `npm run run:prepare` | Run Job 1 (`prepare`) locally and write `drafts.json` (supports `--repo`, `--drafts`, `DRY_RUN=true`) |
 | `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` (supports `--drafts`, `DRY_RUN=true`) |
+| `npm run auth:linkedin` | Interactive local OAuth 2.0 helper to obtain LinkedIn access token, expiry, and `urn:li:person:<id>` |
+| `npm run check:linkedin-token` | Check `LINKEDIN_TOKEN_EXPIRES` and open a GitHub Issue if <= 7 days remain |

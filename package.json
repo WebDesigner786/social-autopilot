@@ -16,7 +16,9 @@
     "copy": "tsx src/cli/copy.ts",
     "card": "tsx src/cli/card.ts",
     "run:prepare": "tsx src/run.ts prepare",
-    "run:publish": "tsx src/run.ts publish"
+    "run:publish": "tsx src/run.ts publish",
+    "auth:linkedin": "tsx scripts/linkedin-auth.ts",
+    "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

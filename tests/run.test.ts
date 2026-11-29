@@ -182,12 +182,16 @@ describe('runPrepare & runPublish pipeline', () => {
       name: base.name,
       envFlag: base.envFlag,
       isEnabled: (env) => base.isEnabled(env),
-      async publish(payload, opts) {
+      async publish(_payload, opts) {
         callCounts[base.name] += 1;
         if (base.name === 'facebook' && facebookShouldFail) {
           throw new Error('Meta API token expired');
         }
-        return base.publish(payload, opts);
+        return {
+          status: 'ok',
+          dryRun: opts.dryRun,
+          detail: opts.dryRun ? 'dry-run' : 'mock published',
+        };
       },
     }));
 

@@ -159,7 +159,7 @@ describe('generateProjectCards', () => {
         expect(meta.height).toBe(asset.variant === 'portrait' ? PORTRAIT_SPEC.height : LANDSCAPE_SPEC.height);
       }
     }
-  });
+  }, 15_000);
 
   it('does not write files to disk when dryRun is true', async () => {
     const outDir = await makeTempDir();

@@ -77,7 +77,10 @@
   },
   "1475568599": {
     "name": "wasooli",
-    "announcedAt": "2026-11-28T16:34:37.428Z"
+    "announcedAt": "2026-11-28T16:34:37.428Z",
+    "platforms": {
+      "linkedin": "ok"
+    }
   },
   "1475619631": {
     "name": "social-autopilot",

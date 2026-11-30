@@ -276,6 +276,7 @@ async function publishIgContainer(
 async function publishInstagramReel(
   video: VideoAssetRef,
   caption: string,
+  coverImageUrl: string | undefined,
   ctx: {
     version: string;
     igUserId: string;
@@ -290,16 +291,21 @@ async function publishInstagramReel(
 ): Promise<{ containerId: string; mediaId?: string; postUrl?: string }> {
   validateInstagramReelAsset(video);
 
+  const containerParams: Record<string, string> = {
+    media_type: 'REELS',
+    video_url: video.publicUrl,
+    caption,
+    share_to_feed: 'true',
+  };
+  if (coverImageUrl && isValidPublicJpegUrl(coverImageUrl)) {
+    containerParams.cover_url = coverImageUrl;
+  }
+
   const containerId = await createIgContainer(
     ctx.version,
     ctx.igUserId,
     ctx.pageToken,
-    {
-      media_type: 'REELS',
-      video_url: video.publicUrl,
-      caption,
-      share_to_feed: 'true',
-    },
+    containerParams,
     'Instagram Reels container creation',
     ctx.fetchFn,
     ctx.env,
@@ -571,7 +577,12 @@ export async function publishToInstagram(
   for (const format of plan) {
     try {
       if (format === 'video' && payload.verticalVideo) {
-        const res = await publishInstagramReel(payload.verticalVideo, caption, ctx);
+        const res = await publishInstagramReel(
+          payload.verticalVideo,
+          caption,
+          payload.coverImageUrl,
+          ctx,
+        );
         log(
           `[instagram] Published Reel for "${payload.fullName}" (id=${res.mediaId ?? 'created'}, container=${res.containerId}, Meta Graph ${version}).`,
         );

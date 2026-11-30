@@ -5,22 +5,31 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectBrief } from '../src/brief.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
+  addSentencePausesForSpeech,
   alignShotTimings,
+  assertSpokenScriptSupported,
   buildLoudnormPass1Args,
   buildLoudnormPass2Args,
+  compareUrduVoices,
+  DEFAULT_URDU_VOICE_PITCH,
+  DEFAULT_URDU_VOICE_RATE,
   estimateCbrMp3DurationMs,
   estimateWordTimestamps,
   FALLBACK_VOICE_GUIDE,
   formatSrtFromWords,
+  GeminiTtsProvider,
   generateRepoVoiceover,
   loadVoiceGuide,
   normalizeAudioLoudness,
   normalizeProviderWordTimestamps,
+  normalizeVoicePitch,
   normalizeVoiceProviderMode,
+  normalizeVoiceRate,
   parseFfmpegDurationMs,
   parseLoudnormStats,
   parseWavDurationMs,
   PiperTtsProvider,
+  rateToPiperLengthScale,
   synthesizeVoiceover,
   TARGET_LOUDNESS_LUFS,
   tokenizeSpokenWords,
@@ -399,5 +408,305 @@ describe('provider failover, Piper fallback, and repo voiceover pipeline', () =>
     expect(savedMeta.timedShots.length).toBe(script.shots.length);
     const srtText = await readFile(liveRes.srtPath, 'utf8');
     expect(srtText).toContain('-->');
+  });
+});
+
+describe('Urdu voice tuning, pauses, script guard, Gemini TTS & compare runner', () => {
+  it('defaults rate/pitch to slightly slower for Urdu and untouched default for English', () => {
+    expect(normalizeVoiceRate(undefined, 'en')).toBe('default');
+    expect(normalizeVoicePitch(undefined, 'en')).toBe('default');
+    expect(normalizeVoiceRate(undefined, 'ur')).toBe(DEFAULT_URDU_VOICE_RATE);
+    expect(normalizeVoicePitch(undefined, 'ur')).toBe(DEFAULT_URDU_VOICE_PITCH);
+    expect(normalizeVoiceRate(undefined, 'roman-ur')).toBe(DEFAULT_URDU_VOICE_RATE);
+    expect(normalizeVoiceRate('-10%', 'ur')).toBe('-10%');
+    expect(normalizeVoicePitch('-2Hz', 'ur')).toBe('-2Hz');
+    expect(normalizeVoiceProviderMode('gemini-tts')).toBe('gemini-tts');
+
+    expect(() => normalizeVoiceRate('fast', 'ur')).toThrow(/Invalid VOICE_RATE/i);
+    expect(() => normalizeVoicePitch('high', 'ur')).toThrow(/Invalid VOICE_PITCH/i);
+
+    expect(rateToPiperLengthScale('default')).toBeNull();
+    expect(rateToPiperLengthScale('-8%')).toBeGreaterThan(1.05);
+    expect(rateToPiperLengthScale('+10%')).toBeLessThan(0.95);
+  });
+
+  it('adds Urdu sentence pauses without altering English narration', () => {
+    const english = 'Built Wasooli. Ready today?';
+    expect(addSentencePausesForSpeech(english, 'en')).toBe(english);
+
+    const urdu = 'میں نے وصولی بنایا. کیا یہ کام کرتا ہے? ایم عبداللہ ڈاٹ می پر دیکھیں.';
+    const pausedEdge = addSentencePausesForSpeech(urdu, 'ur');
+    expect(pausedEdge).toContain('۔\n');
+    expect(pausedEdge).toContain('؟\n');
+
+    const pausedGemini = addSentencePausesForSpeech(urdu, 'ur', { insertGeminiTags: true });
+    expect(pausedGemini).toContain('<short pause>');
+  });
+
+  it('blocks Roman Urdu from being sent to providers that do not explicitly support it', () => {
+    const romanUrdu = 'Maine Wasooli banaya Next.js aur Supabase ke sath, dekhein m-abdullah.me par.';
+    const urduScript = 'میں نے وصولی بنایا نیکسٹ جے ایس اور سوپا بیس کے ساتھ۔';
+
+    expect(() =>
+      assertSpokenScriptSupported(romanUrdu, 'ur', { name: 'edge-tts', supportsRomanUrdu: false }),
+    ).toThrow(/Refusing to send Roman Urdu/i);
+
+    expect(() =>
+      assertSpokenScriptSupported(romanUrdu, 'roman-ur', {
+        name: 'piper',
+        supportsRomanUrdu: false,
+      }),
+    ).toThrow(/Refusing to send Roman Urdu/i);
+
+    // Explicitly opted-in provider is allowed
+    expect(() =>
+      assertSpokenScriptSupported(romanUrdu, 'roman-ur', {
+        name: 'custom-roman',
+        supportsRomanUrdu: true,
+      }),
+    ).not.toThrow();
+
+    // Proper Urdu script passes cleanly
+    expect(() =>
+      assertSpokenScriptSupported(urduScript, 'ur', { name: 'edge-tts', supportsRomanUrdu: false }),
+    ).not.toThrow();
+
+    // English path is unaffected
+    expect(() =>
+      assertSpokenScriptSupported('Built Wasooli in TypeScript.', 'en', {
+        name: 'edge-tts',
+        supportsRomanUrdu: false,
+      }),
+    ).not.toThrow();
+  });
+
+  it('synthesizes Urdu audio with GeminiTtsProvider using mocked fetch and reports estimated timings', async () => {
+    const wavBytes = createMinimalWavBuffer(2.5, 24000);
+    const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toContain('/v1beta/interactions');
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      expect(body.model).toBe('gemini-3.8-flash-tts');
+      expect(body.generation_config.speech_config[0].voice).toBe('Charon');
+      expect(body.input[0].content[0].annotations[0].style).toMatch(/Urdu/i);
+      expect(body.input[0].content[0].text).toContain('<short pause>');
+
+      return new Response(
+        JSON.stringify({
+          steps: [
+            {
+              type: 'model',
+              content: [
+                {
+                  type: 'audio',
+                  mime_type: 'audio/wav',
+                  data: wavBytes.toString('base64'),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const provider = new GeminiTtsProvider({
+      apiKey: 'test-gemini-key',
+      fetchFn,
+    });
+    expect(await provider.isAvailable()).toBe(true);
+
+    const res = await provider.synthesize({
+      text: 'میں نے وصولی بنایا ہے۔ یہ فری لانسرز کے لیے ہے۔',
+      language: 'ur',
+      rate: '-8%',
+    });
+
+    expect(res.provider).toBe('gemini-tts');
+    expect(res.format).toBe('wav');
+    expect(res.durationMs).toBe(2500);
+    expect(res.timingSource).toBe('estimated');
+    expect(res.timingNote).toMatch(/Gemini TTS/i);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    // Rejects Roman Urdu even on Gemini TTS
+    await expect(
+      provider.synthesize({
+        text: 'Maine Wasooli banaya freelancers ke liye.',
+        language: 'ur',
+      }),
+    ).rejects.toThrow(/Refusing to send Roman Urdu/i);
+  });
+
+  it('feeds pronunciation-respelt Urdu script to TTS while keeping Roman Urdu in captions.srt', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-urdu-voice-'));
+    tempDirs.push(dir);
+
+    const script = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'ur',
+    });
+
+    let receivedTtsText = '';
+    let receivedRate = '';
+    let receivedPitch = '';
+
+    const mockUrduProvider: TtsProvider = {
+      name: 'edge-tts',
+      supportsWordTimestamps: true,
+      supportsRomanUrdu: false,
+      isAvailable: async () => true,
+      synthesize: async (req) => {
+        assertSpokenScriptSupported(req.text, req.language, {
+          name: 'edge-tts',
+          supportsRomanUrdu: false,
+        });
+        receivedTtsText = req.text;
+        receivedRate = req.rate ?? '';
+        receivedPitch = req.pitch ?? '';
+        const spokenWords = estimateWordTimestamps(req.text, 35_000);
+        return {
+          audio: Buffer.from('raw-urdu-mp3'),
+          format: 'mp3',
+          provider: 'edge-tts',
+          voice: 'ur-PK-AsadNeural',
+          language: req.language,
+          durationMs: 35_000,
+          words: spokenWords,
+          rawProviderWordCount: spokenWords.length,
+          timingSource: 'provider',
+        };
+      },
+    };
+
+    const mockFfmpeg: CommandRunner = vi.fn(async (_cmd, args) => {
+      if (args.includes('null')) {
+        return {
+          stdout: '',
+          stderr:
+            'Duration: 00:00:35.00\n{ "input_i": "-19.0", "input_tp": "-1.8", "input_lra": "5.5", "input_thresh": "-29.0", "target_offset": "0.2" }',
+        };
+      }
+      await writeFile(args[args.length - 1]!, Buffer.from('ID3-urdu-normalized'));
+      return { stdout: '', stderr: '' };
+    });
+
+    const result = await generateRepoVoiceover('wasooli', script, {
+      mediaDir: dir,
+      dryRun: false,
+      providers: [mockUrduProvider],
+      runCommand: mockFfmpeg,
+    });
+
+    // TTS received Urdu script with pronunciation.json respellings (never raw English domain or Roman Urdu)
+    expect(receivedTtsText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(receivedTtsText).toContain('وصولی');
+    expect(receivedTtsText).not.toContain('m-abdullah.me');
+    expect(receivedRate).toBe(DEFAULT_URDU_VOICE_RATE);
+    expect(receivedPitch).toBe(DEFAULT_URDU_VOICE_PITCH);
+
+    // Captions (SRT + metadata.words) stay in Roman Urdu with m-abdullah.me intact
+    const srtText = await readFile(result.srtPath, 'utf8');
+    expect(srtText.toLowerCase()).toContain('m-abdullah.me');
+    expect(srtText).not.toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(result.metadata.spokenWords?.length).toBeGreaterThan(0);
+    expect(result.metadata.ttsSpokenText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+  });
+
+  it('renders comparison samples into media/<repo>/compare/ with objective metrics', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-compare-'));
+    tempDirs.push(dir);
+
+    const sampleUrdu = 'السلام علیکم، میں نے Wasooli کو Next.js کے ساتھ بنایا ہے۔ m-abdullah.me وزٹ کریں۔';
+    const sampleCaption = 'Assalam-o-Alaikum, maine Wasooli Next.js ke sath banaya. Visit m-abdullah.me.';
+
+    const makeMockEdge = (voice: string, durationMs: number): TtsProvider => ({
+      name: 'edge-tts',
+      supportsWordTimestamps: true,
+      supportsRomanUrdu: false,
+      isAvailable: async () => true,
+      synthesize: async (req) => {
+        const words = estimateWordTimestamps(req.text, durationMs);
+        return {
+          audio: Buffer.from(`mp3-${voice}`),
+          format: 'mp3',
+          provider: 'edge-tts',
+          voice,
+          language: 'ur',
+          durationMs,
+          words,
+          rawProviderWordCount: words.length,
+          timingSource: 'provider',
+        };
+      },
+    });
+
+    const unavailablePiper: TtsProvider = {
+      name: 'piper',
+      supportsWordTimestamps: false,
+      supportsRomanUrdu: false,
+      isAvailable: async () => false,
+      synthesize: async () => {
+        throw new Error('should not run');
+      },
+    };
+
+    const failingGemini: TtsProvider = {
+      name: 'gemini-tts',
+      supportsWordTimestamps: false,
+      supportsRomanUrdu: false,
+      isAvailable: async () => true,
+      synthesize: async () => {
+        throw new Error('HTTP 429 quota exceeded');
+      },
+    };
+
+    const report = await compareUrduVoices('wasooli', sampleUrdu, sampleCaption, {
+      mediaDir: dir,
+      candidates: [
+        {
+          id: 'edge-ur-PK-AsadNeural',
+          fileName: 'edge-ur-PK-AsadNeural.mp3',
+          provider: makeMockEdge('ur-PK-AsadNeural', 6400),
+          voice: 'ur-PK-AsadNeural',
+        },
+        {
+          id: 'edge-ur-PK-UzmaNeural',
+          fileName: 'edge-ur-PK-UzmaNeural.mp3',
+          provider: makeMockEdge('ur-PK-UzmaNeural', 6100),
+          voice: 'ur-PK-UzmaNeural',
+        },
+        {
+          id: 'piper-ur',
+          fileName: 'piper-urdu.wav',
+          provider: unavailablePiper,
+          note: 'Piper not installed',
+        },
+        {
+          id: 'gemini-Charon',
+          fileName: 'gemini-Charon.wav',
+          provider: failingGemini,
+          voice: 'Charon',
+        },
+      ],
+    });
+
+    expect(report.compareDir).toBe(path.join(dir, 'wasooli', 'compare'));
+    expect(report.sampleSpokenText).toContain('وصولی');
+    expect(report.sampleSpokenText).toContain('نیکسٹ جے ایس');
+    expect(report.sampleSpokenText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(report.sampleCaptionText).toContain('m-abdullah.me');
+
+    expect(report.entries.map((e) => e.status)).toEqual(['ok', 'ok', 'skipped', 'failed']);
+    expect(report.entries[0]!.wordBoundaryCoveragePct).toBe(100);
+    expect(report.entries[0]!.durationMs).toBe(6400);
+    expect(report.entries[3]!.error).toContain('429');
+
+    // Verify files exist on disk
+    const asadFile = await readFile(path.join(report.compareDir, 'edge-ur-PK-AsadNeural.mp3'), 'utf8');
+    expect(asadFile).toBe('mp3-ur-PK-AsadNeural');
+    const savedReport = JSON.parse(await readFile(report.reportPath, 'utf8'));
+    expect(savedReport.entries).toHaveLength(4);
   });
 });

@@ -6,34 +6,51 @@ import {
 } from '../brief.js';
 import {
   getBriefsDir,
+  getCaptionAlignEnv,
+  getFasterWhisperModel,
   getFfmpegPath,
   getGeminiApiKey,
   getGeminiModel,
+  getGeminiTtsModel,
+  getGeminiTtsVoice,
   getGitHubToken,
   getGitHubUsername,
+  getMaxGeminiTtsCallsPerRun,
+  getMaxTtsCallsPerRun,
   getMediaDir,
   getPiperBin,
   getPiperModelPath,
   getPiperModelPathEn,
   getPiperModelPathUr,
+  getPronunciationPath,
+  getPythonBin,
   getVoiceLangEnv,
   getVoiceName,
+  getVoicePitch,
   getVoiceProviderEnv,
+  getVoiceRate,
+  getWhisperBin,
+  getWhisperModelPath,
   isDryRun,
   loadDotEnv,
 } from '../env.js';
+import { normalizeVariantLang } from '../lang-plan.js';
 import { redactErrorMessage } from '../redact.js';
 import {
   countSpokenWords,
   generateNarrationScript,
+  isUrduVoiceLanguage,
   normalizeVoiceLang,
   type NarrationScript,
   type VoiceLanguage,
 } from '../script.js';
 import {
   generateRepoVoiceover,
+  normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
+  TtsCallBudget,
   type TimedNarrationShot,
+  type TimingSource,
   type TtsAudioFormat,
   type VoiceProviderMode,
 } from '../voice.js';
@@ -44,6 +61,8 @@ interface ParsedVoiceCli {
   language?: VoiceLanguage;
   provider?: VoiceProviderMode;
   voice?: string;
+  rate?: string;
+  pitch?: string;
   format: TtsAudioFormat;
   noAi: boolean;
   refreshBrief: boolean;
@@ -55,6 +74,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   let language: VoiceLanguage | undefined;
   let provider: VoiceProviderMode | undefined;
   let voice: string | undefined;
+  let rate: string | undefined;
+  let pitch: string | undefined;
   let format: TtsAudioFormat = 'mp3';
   let noAi = false;
   let refreshBrief = false;
@@ -69,13 +90,23 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       i += 1;
     } else if (token === '--provider') {
       const val = argv[i + 1];
-      if (!val) throw new Error('--provider requires a value (auto | edge-tts | piper).');
+      if (!val) throw new Error('--provider requires a value (auto | edge-tts | piper | gemini-tts).');
       provider = normalizeVoiceProviderMode(val);
       i += 1;
     } else if (token === '--voice') {
       const val = argv[i + 1];
       if (!val) throw new Error('--voice requires a voice name or Piper .onnx path.');
       voice = val.trim();
+      i += 1;
+    } else if (token === '--rate') {
+      const val = argv[i + 1];
+      if (!val) throw new Error('--rate requires a value (e.g. -8%, +0%, default).');
+      rate = val.trim();
+      i += 1;
+    } else if (token === '--pitch') {
+      const val = argv[i + 1];
+      if (!val) throw new Error('--pitch requires a value (e.g. +0Hz, -2Hz, default).');
+      pitch = val.trim();
       i += 1;
     } else if (token === '--format') {
       const val = argv[i + 1]?.trim().toLowerCase();
@@ -98,7 +129,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper] [--voice <name>] [--format mp3|wav] [--no-ai] [--refresh-brief]',
+      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--no-ai] [--refresh-brief]',
     );
   }
 
@@ -115,6 +146,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       language,
       provider,
       voice,
+      rate,
+      pitch,
       format,
       noAi,
       refreshBrief,
@@ -128,6 +161,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
     language,
     provider,
     voice,
+    rate,
+    pitch,
     format,
     noAi,
     refreshBrief,
@@ -161,36 +196,55 @@ function printScriptAndShots(
     scriptSource: string;
     provider: string;
     voice: string;
+    rate: string;
+    pitch: string;
     durationMs: number;
-    timingSource: 'provider' | 'estimated';
+    timingSource: TimingSource;
     timingNote?: string;
+    cacheHit?: boolean;
+    fallbackFrom?: string[];
     loudnessLufs: number;
+    ttsSpokenText: string;
     audioPath: string;
     metadataPath: string;
     srtPath: string;
     dryRun: boolean;
   },
 ): void {
-  const words = countSpokenWords(script.fullScript);
+  const separateSpokenAndCaptions =
+    isUrduVoiceLanguage(script.language) && script.spokenScript !== script.captionScript;
+  const words = countSpokenWords(separateSpokenAndCaptions ? script.spokenScript : script.fullScript);
   console.log(`\n=== Video Narration Script: ${repoFullName} ===`);
   console.log(
     `Language: ${script.language} | Words: ${words} | Est: ${script.estimatedDurationSec}s | Actual: ${(meta.durationMs / 1000).toFixed(1)}s`,
   );
   console.log(
-    `Script Source: ${meta.scriptSource} | TTS: ${meta.provider} (${meta.voice}) | Timing: ${meta.timingSource} | Loudness: ${meta.loudnessLufs} LUFS`,
+    `Script Source: ${meta.scriptSource} | TTS: ${meta.provider} (${meta.voice}, rate=${meta.rate}, pitch=${meta.pitch})${meta.cacheHit ? ' [CACHED]' : ''}${meta.fallbackFrom?.length ? ` [fallback from ${meta.fallbackFrom.join(' -> ')}]` : ''} | Timing: ${meta.timingSource} | Loudness: ${meta.loudnessLufs} LUFS`,
   );
   if (meta.timingNote) {
     console.log(`Timing Note: ${meta.timingNote}`);
   }
-  console.log('\n--- Spoken Script ---');
-  console.log(script.fullScript);
+  if (separateSpokenAndCaptions) {
+    console.log('\n--- Spoken Script (Urdu Script -> TTS, after pronunciation.json) ---');
+    console.log(meta.ttsSpokenText);
+    console.log('\n--- Caption Script (Roman Urdu -> Captions only, never TTS) ---');
+    console.log(script.captionScript);
+  } else {
+    console.log('\n--- Spoken Script ---');
+    console.log(script.fullScript);
+  }
 
   console.log('\n--- Shot List ---');
   timedShots.forEach((shot, index) => {
     console.log(
       `${index + 1}. [${formatClock(shot.startSec)} -> ${formatClock(shot.endSec)}] (hint ${shot.startHint}s)`,
     );
-    console.log(`   Spoken: ${shot.text}`);
+    if (separateSpokenAndCaptions) {
+      console.log(`   Spoken (UR): ${shot.spokenText}`);
+      console.log(`   Caption:     ${shot.text}`);
+    } else {
+      console.log(`   Spoken: ${shot.text}`);
+    }
     console.log(`   Screen: ${shot.screenAction}`);
   });
 
@@ -221,6 +275,10 @@ async function main(): Promise<void> {
   const language = args.language ?? normalizeVoiceLang(getVoiceLangEnv());
   const providerMode = args.provider ?? normalizeVoiceProviderMode(getVoiceProviderEnv());
   const voiceOverride = args.voice ?? getVoiceName();
+  const voiceRate = args.rate ?? getVoiceRate();
+  const voicePitch = args.pitch ?? getVoicePitch();
+  const pronunciationPath = getPronunciationPath();
+  const captionAlign = normalizeCaptionAlignMode(getCaptionAlignEnv());
 
   let fullName = `${args.owner}/${args.repoName}`;
   let repoUrl = `https://github.com/${fullName}`;
@@ -271,20 +329,46 @@ async function main(): Promise<void> {
     console.error(`Script fallback: ${scriptResult.fallbackReason}`);
   }
 
+  const variantSubdir = normalizeVariantLang(language);
+  const ttsBudget = new TtsCallBudget({
+    maxTotalCalls: getMaxTtsCallsPerRun(),
+    maxGeminiCalls: getMaxGeminiTtsCallsPerRun(),
+  });
+
   const voiceResult = await generateRepoVoiceover(args.repoName, scriptResult.script, {
     mediaDir,
+    variantSubdir,
+    ttsBudget,
     dryRun,
     voice: voiceOverride,
+    rate: voiceRate,
+    pitch: voicePitch,
     format: args.format,
     providerMode,
-    edgeOptions: { voiceOverride },
+    pronunciationPath,
+    captionAlign,
+    whisperOptions: {
+      whisperBin: getWhisperBin(),
+      whisperModelPath: getWhisperModelPath(),
+      pythonBin: getPythonBin(),
+      fasterWhisperModel: getFasterWhisperModel(),
+    },
+    edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
     piperOptions: {
       piperBin: getPiperBin(),
       modelPath: getPiperModelPath(),
       modelPathEn: getPiperModelPathEn(),
       modelPathUr: getPiperModelPathUr(),
+      rate: voiceRate,
+    },
+    geminiOptions: {
+      apiKey: geminiApiKey,
+      model: getGeminiTtsModel(),
+      voice: getGeminiTtsVoice(),
+      rate: voiceRate,
     },
     ffmpegPath: getFfmpegPath(),
+    onInfo: (msg) => console.error(`Info: ${msg}`),
     onWarning: (msg) => console.error(`Warning: ${msg}`),
   });
 
@@ -292,10 +376,15 @@ async function main(): Promise<void> {
     scriptSource: scriptResult.source,
     provider: voiceResult.metadata.provider,
     voice: voiceResult.metadata.voice,
+    rate: voiceResult.metadata.rate,
+    pitch: voiceResult.metadata.pitch,
     durationMs: voiceResult.metadata.durationMs,
     timingSource: voiceResult.metadata.timingSource,
     timingNote: voiceResult.metadata.timingNote,
+    cacheHit: voiceResult.metadata.cacheHit,
+    fallbackFrom: voiceResult.metadata.fallbackFrom,
     loudnessLufs: voiceResult.metadata.loudnessLufs,
+    ttsSpokenText: voiceResult.metadata.ttsSpokenText,
     audioPath: voiceResult.audioPath,
     metadataPath: voiceResult.metadataPath,
     srtPath: voiceResult.srtPath,

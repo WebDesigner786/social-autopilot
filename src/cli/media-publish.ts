@@ -2,6 +2,8 @@ import {
   getCardsDir,
   getCardsRepo,
   getMediaDir,
+  getQueueFilePath,
+  getQueueRetentionSafetyDays,
   getStateFilePath,
   isDryRun,
   loadDotEnv,
@@ -12,6 +14,7 @@ import {
   publishMediaToGhPages,
   resolveMediaPublicBaseUrl,
 } from '../media-host.js';
+import { loadQueue } from '../queue.js';
 import { redactErrorMessage } from '../redact.js';
 import { loadStateIfExists } from '../state.js';
 
@@ -56,6 +59,7 @@ async function main(): Promise<void> {
   const branch = args.branch || process.env.MEDIA_GH_PAGES_BRANCH?.trim() || DEFAULT_GH_PAGES_BRANCH;
   const statePath = getStateFilePath();
   const postedState = (await loadStateIfExists(statePath)) ?? undefined;
+  const queue = await loadQueue(getQueueFilePath());
   const publicBaseUrl = resolveMediaPublicBaseUrl({ repoSlug: getCardsRepo() });
 
   const result = await publishMediaToGhPages({
@@ -63,6 +67,8 @@ async function main(): Promise<void> {
     cardsSourceDir: getCardsDir(),
     mediaSourceDir: getMediaDir(),
     postedState,
+    queueItems: queue.items,
+    queueSafetyMarginDays: getQueueRetentionSafetyDays(),
     retentionDays,
     branch,
     publicBaseUrl,

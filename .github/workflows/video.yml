@@ -8,14 +8,15 @@ on:
         required: true
         type: string
       voice_lang:
-        description: 'Narration language (en, ur, or roman-ur)'
+        description: 'Narration language variant (en, ur, roman-ur, or all for en+ur sequentially)'
         required: false
         type: choice
-        default: en
+        default: all
         options:
+          - all
           - en
-          - roman-ur
           - ur
+          - roman-ur
       skip_capture:
         description: 'Skip live Playwright site capture and use carousel Ken Burns fallback'
         required: false
@@ -106,17 +107,36 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
-          VOICE_LANG: ${{ inputs.voice_lang }}
-          VOICE_PROVIDER: auto
+          VOICE_LANG: ${{ inputs.voice_lang || vars.VOICE_LANG || 'en' }}
+          VOICE_PROVIDER: ${{ vars.VOICE_PROVIDER || 'auto' }}
+          VOICE_NAME: ${{ vars.VOICE_NAME || '' }}
+          VOICE_RATE: ${{ vars.VOICE_RATE || '' }}
+          VOICE_PITCH: ${{ vars.VOICE_PITCH || '' }}
+          GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
+          GEMINI_TTS_VOICE: ${{ vars.GEMINI_TTS_VOICE || 'Charon' }}
+          CAPTION_ALIGN: ${{ vars.CAPTION_ALIGN || 'silencedetect' }}
+          URDU_CAPTION_SCRIPT: ${{ vars.URDU_CAPTION_SCRIPT || 'auto' }}
+          MAX_TTS_CALLS_PER_RUN: ${{ vars.MAX_TTS_CALLS_PER_RUN || '4' }}
+          MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '1' }}
           MEDIA_DIR: media
 
-      - name: Summarize rendered video artifacts
+      - name: Check caption sync drift and summarize rendered video artifacts
         if: ${{ inputs.dry_run != true }}
         run: |
           {
             echo "### Rendered Video Assets for \`${{ inputs.repo }}\`"
             echo ""
-            ls -lh "media/${{ inputs.repo }}" || true
+            find "media/${{ inputs.repo }}" -maxdepth 2 -type f ! -path '*/cache/*' ! -path '*/compare/*' -exec ls -lh {} + || true
+            echo ""
+            echo "#### Caption Sync Check"
+            for lang in en ur; do
+              if [ -f "media/${{ inputs.repo }}/$lang/captions.srt" ]; then
+                echo "##### Variant: \`$lang\`"
+                echo '```text'
+                npm run voice:sync-check -- "${{ inputs.repo }}" --lang "$lang" || true
+                echo '```'
+              fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish rendered video to gh-pages branch (optional)
@@ -135,15 +155,17 @@ jobs:
         with:
           name: video-${{ inputs.repo }}-${{ inputs.voice_lang }}
           path: |
-            media/${{ inputs.repo }}/vertical.mp4
-            media/${{ inputs.repo }}/landscape.mp4
-            media/${{ inputs.repo }}/teaser-15s.mp4
-            media/${{ inputs.repo }}/voice.mp3
-            media/${{ inputs.repo }}/voice.json
-            media/${{ inputs.repo }}/captions.srt
-            media/${{ inputs.repo }}/captions-vertical.ass
-            media/${{ inputs.repo }}/captions-landscape.ass
-            media/${{ inputs.repo }}/video.json
+            media/${{ inputs.repo }}/*/vertical.mp4
+            media/${{ inputs.repo }}/*/landscape.mp4
+            media/${{ inputs.repo }}/*/teaser-15s.mp4
+            media/${{ inputs.repo }}/*/voice.mp3
+            media/${{ inputs.repo }}/*/voice.json
+            media/${{ inputs.repo }}/*/captions.srt
+            media/${{ inputs.repo }}/*/captions-vertical.ass
+            media/${{ inputs.repo }}/*/captions-landscape.ass
+            media/${{ inputs.repo }}/*/caption.txt
+            media/${{ inputs.repo }}/*/caption.json
+            media/${{ inputs.repo }}/*/video.json
           retention-days: 7
           if-no-files-found: error
 

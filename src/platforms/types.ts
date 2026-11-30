@@ -41,6 +41,8 @@ export interface PlatformPostPayload {
   portraitImageUrl: string;
   landscapeImagePath: string;
   landscapeImageUrl: string;
+  /** Optional distinct cover/thumbnail URL for Reels/video posts where supported */
+  coverImageUrl?: string;
   /** Optional preferred format override for multi-format publishers */
   preferredFormat?: PostMediaFormat;
   /** Optional carousel/multi-image slides (2-10 JPEG slides) */

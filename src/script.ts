@@ -41,9 +41,14 @@ const HYPE_BUZZWORDS = [
 
 const URL_PROTOCOL_RE = /\bhttps?:\/\/\S+/i;
 const MARKDOWN_SYNTAX_RE = /(?:```|\[[^\]]+\]\([^)]+\)|^#{1,6}\s)/m;
+const URDU_SCRIPT_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const LATIN_LETTER_RE = /[A-Za-z]/g;
 
 export interface NarrationShot {
+  /** On-screen caption text (English for `en`; Roman Urdu for `ur` and `roman-ur`) */
   text: string;
+  /** Spoken TTS text (English for `en`; Urdu Nastaliq/Arabic script for `ur` and `roman-ur`) */
+  spokenText: string;
   startHint: number;
   screenAction: string;
 }
@@ -55,7 +60,12 @@ export interface NarrationScript {
   whatItDoes: string;
   proofDetail: string;
   callToAction: string;
+  /** Caption text (kept in sync with `captionScript` for backwards compatibility) */
   fullScript: string;
+  /** Spoken narration sent to TTS (Urdu script for `ur`/`roman-ur`, English for `en`) */
+  spokenScript: string;
+  /** Caption text displayed on screen (Roman Urdu for `ur`/`roman-ur`, English for `en`) */
+  captionScript: string;
   estimatedDurationSec: number;
   shots: NarrationShot[];
 }
@@ -83,6 +93,32 @@ export interface GenerateScriptResult {
   model: string;
   attempts: number;
   fallbackReason?: string;
+}
+
+export function isUrduVoiceLanguage(language: VoiceLanguage): boolean {
+  return language === 'ur' || language === 'roman-ur';
+}
+
+export function countUrduScriptChars(text: string): number {
+  return text.match(URDU_SCRIPT_CHAR_RE)?.length ?? 0;
+}
+
+export function countLatinChars(text: string): number {
+  return text.match(LATIN_LETTER_RE)?.length ?? 0;
+}
+
+/**
+ * Returns true when `text` is predominantly written in Urdu (Arabic/Nastaliq) script
+ * rather than Roman Urdu (Latin letters), allowing embedded English tech terms / repo names.
+ */
+export function isUrduScriptText(text: string): boolean {
+  const urduChars = countUrduScriptChars(text);
+  const latinChars = countLatinChars(text);
+  if (urduChars < 6) {
+    return false;
+  }
+  const total = urduChars + latinChars;
+  return total > 0 && urduChars / total >= 0.45;
 }
 
 export function normalizeVoiceLang(raw: string | undefined): VoiceLanguage {
@@ -143,18 +179,17 @@ export function findHypeBuzzwords(text: string): string[] {
  * the project brief.
  */
 export function extractSignificantNumbers(text: string): string[] {
-  const masked = text
-    // Ignore domain names or version-like single tokens only if needed; keep real numbers
-    .replace(/\b(?:es2022|es2023|node\.?js\s*20|utf-?8)\b/gi, '');
+  const masked = text.replace(/\b(?:es2022|es2023|node\.?js\s*20|utf-?8)\b/gi, '');
   const found = new Set<string>();
 
-  for (const match of masked.matchAll(/\b(\d+(?:[.,]\d+)?)(?:\s*(%)|\s*(percent|k|m|million|thousand|x)\b)?/gi)) {
+  for (const match of masked.matchAll(
+    /\b(\d+(?:[.,]\d+)?)(?:\s*(%)|\s*(percent|k|m|million|thousand|x)\b)?/gi,
+  )) {
     const rawNum = match[1]?.replace(/,/g, '');
     const suffix = (match[2] ?? match[3] ?? '').toLowerCase();
     if (!rawNum) continue;
     const value = Number.parseFloat(rawNum);
     if (!Number.isFinite(value)) continue;
-    // Flag any percentage, multiplied/large unit, or multi-digit number >= 10
     if (suffix || value >= 10) {
       found.add(suffix ? `${rawNum}${suffix}` : rawNum);
     }
@@ -203,11 +238,19 @@ export function findUnbackedNumbers(scriptText: string, input: NarrationScriptIn
 
 export const narrationShotSchema = z.object({
   text: z.string().trim().min(6, 'shot text is too short').max(320, 'shot text is too long'),
+  spokenText: z
+    .string()
+    .trim()
+    .min(6, 'shot spokenText is too short')
+    .max(360, 'shot spokenText is too long'),
   startHint: z
     .number()
     .finite('startHint must be a finite number')
     .min(0, 'startHint must be >= 0')
-    .max(TARGET_NARRATION_MAX_SECONDS, `startHint must be <= ${TARGET_NARRATION_MAX_SECONDS} seconds`),
+    .max(
+      TARGET_NARRATION_MAX_SECONDS,
+      `startHint must be <= ${TARGET_NARRATION_MAX_SECONDS} seconds`,
+    ),
   screenAction: z
     .string()
     .trim()
@@ -217,6 +260,7 @@ export const narrationShotSchema = z.object({
 
 export function createNarrationScriptSchema(input: NarrationScriptInput) {
   const expectedLang = input.language ?? 'en';
+  const isUrdu = isUrduVoiceLanguage(expectedLang);
   const hasLiveSite = Boolean(
     input.homepageUrl?.trim() ||
       /\bhttps?:\/\/(?!github\.com)\S+/i.test(
@@ -253,6 +297,16 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         .trim()
         .min(180, 'fullScript is too short for a 30-45 second narration')
         .max(1100, 'fullScript is too long for a 30-45 second narration'),
+      spokenScript: z
+        .string()
+        .trim()
+        .min(140, 'spokenScript is too short for a 30-45 second narration')
+        .max(1200, 'spokenScript is too long for a 30-45 second narration'),
+      captionScript: z
+        .string()
+        .trim()
+        .min(140, 'captionScript is too short for a 30-45 second narration')
+        .max(1100, 'captionScript is too long for a 30-45 second narration'),
       estimatedDurationSec: z
         .number()
         .finite()
@@ -260,7 +314,10 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         .max(50, 'estimatedDurationSec exceeds 30-45s target window'),
       shots: z
         .array(narrationShotSchema)
-        .min(MIN_SHOTS, `shots must include at least ${MIN_SHOTS} beats (hook, problem, what it does, proof, CTA)`)
+        .min(
+          MIN_SHOTS,
+          `shots must include at least ${MIN_SHOTS} beats (hook, problem, what it does, proof, CTA)`,
+        )
         .max(MAX_SHOTS, `shots must include at most ${MAX_SHOTS} items`),
     })
     .superRefine((data, ctx) => {
@@ -272,12 +329,29 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         });
       }
 
-      const wordCount = countSpokenWords(data.fullScript);
-      if (wordCount < MIN_SCRIPT_WORDS || wordCount > MAX_SCRIPT_WORDS) {
+      const spokenWordCount = countSpokenWords(data.spokenScript);
+      if (spokenWordCount < MIN_SCRIPT_WORDS || spokenWordCount > MAX_SCRIPT_WORDS) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['fullScript'],
-          message: `fullScript has ${wordCount} words; expected ${MIN_SCRIPT_WORDS}-${MAX_SCRIPT_WORDS} words for a 30-45s narration`,
+          path: ['spokenScript'],
+          message: `spokenScript has ${spokenWordCount} words; expected ${MIN_SCRIPT_WORDS}-${MAX_SCRIPT_WORDS} words for a 30-45s narration`,
+        });
+      }
+
+      const captionWordCount = countSpokenWords(data.captionScript);
+      if (captionWordCount < MIN_SCRIPT_WORDS - 10 || captionWordCount > MAX_SCRIPT_WORDS + 10) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['captionScript'],
+          message: `captionScript has ${captionWordCount} words; expected roughly ${MIN_SCRIPT_WORDS}-${MAX_SCRIPT_WORDS} words`,
+        });
+      }
+
+      if (!data.captionScript.toLowerCase().includes(PORTFOLIO_CTA_DOMAIN)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['captionScript'],
+          message: `captionScript must include ${PORTFOLIO_CTA_DOMAIN}`,
         });
       }
 
@@ -289,45 +363,81 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         });
       }
 
-      if (URL_PROTOCOL_RE.test(data.fullScript)) {
+      // Urdu / Roman-Urdu strict separation: spoken text MUST be Urdu script, captions MUST be Roman Urdu
+      if (isUrdu) {
+        if (!isUrduScriptText(data.spokenScript)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['spokenScript'],
+            message:
+              'For VOICE_LANG=ur and roman-ur, spokenScript MUST be written in Urdu (Nastaliq/Arabic) script, never Roman Urdu.',
+          });
+        }
+        if (countLatinChars(data.captionScript) < 40) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['captionScript'],
+            message:
+              'For VOICE_LANG=ur and roman-ur, captionScript must be a Roman Urdu caption version.',
+          });
+        }
+        for (let i = 0; i < data.shots.length; i += 1) {
+          const shot = data.shots[i]!;
+          if (!isUrduScriptText(shot.spokenText)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['shots', i, 'spokenText'],
+              message: `shot ${i + 1} spokenText must be written in Urdu script (not Roman Urdu)`,
+            });
+          }
+        }
+      }
+
+      const combinedText = `${data.fullScript}\n${data.spokenScript}\n${data.captionScript}`;
+
+      if (URL_PROTOCOL_RE.test(combinedText)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['fullScript'],
-          message: 'fullScript must not contain raw http:// or https:// URLs (speak domain names cleanly instead)',
+          message:
+            'script must not contain raw http:// or https:// URLs (speak domain names cleanly instead)',
         });
       }
 
-      if (MARKDOWN_SYNTAX_RE.test(data.fullScript)) {
+      if (MARKDOWN_SYNTAX_RE.test(combinedText)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['fullScript'],
-          message: 'fullScript must be plain spoken narration without markdown formatting',
+          message: 'script must be plain spoken narration without markdown formatting',
         });
       }
 
-      const hype = findHypeBuzzwords(data.fullScript);
+      const hype = findHypeBuzzwords(combinedText);
       if (hype.length > 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['fullScript'],
-          message: `fullScript contains disallowed hype buzzwords: ${hype.join(', ')}`,
+          message: `script contains disallowed hype buzzwords: ${hype.join(', ')}`,
         });
       }
 
-      const unbackedNumbers = findUnbackedNumbers(data.fullScript, input);
+      const unbackedNumbers = findUnbackedNumbers(combinedText, input);
       if (unbackedNumbers.length > 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['fullScript'],
-          message: `fullScript contains numeric claims not present in the project brief: ${unbackedNumbers.join(', ')}`,
+          message: `script contains numeric claims not present in the project brief: ${unbackedNumbers.join(', ')}`,
         });
       }
 
-      if (!hasLiveSite && /\b(?:live right now|deployed in production|live demo is up)\b/i.test(data.fullScript)) {
+      if (
+        !hasLiveSite &&
+        /\b(?:live right now|deployed in production|live demo is up)\b/i.test(combinedText)
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['fullScript'],
-          message: 'fullScript claims a live deployment even though no homepage URL exists in the brief',
+          message: 'script claims a live deployment even though no homepage URL exists in the brief',
         });
       }
 
@@ -341,11 +451,11 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
             message: 'first shot (hook) must have startHint = 0',
           });
         }
-        const firstShotWords = countSpokenWords(firstShot.text);
+        const firstShotWords = countSpokenWords(firstShot.spokenText);
         if (firstShotWords > MAX_HOOK_WORDS + 2) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            path: ['shots', 0, 'text'],
+            path: ['shots', 0, 'spokenText'],
             message: `first shot has ${firstShotWords} words; keep it under ${MAX_HOOK_WORDS + 2} words to fit the opening 3 seconds`,
           });
         }
@@ -383,22 +493,32 @@ export const GEMINI_SCRIPT_RESPONSE_SCHEMA = {
     whatItDoes: { type: 'STRING', description: 'Clear, tight explanation of what the project does.' },
     proofDetail: {
       type: 'STRING',
-      description: 'One concrete proof detail taken directly from the brief data (keyNumbers, stack, or verified feature).',
+      description:
+        'One concrete proof detail taken directly from the brief data (keyNumbers, stack, or verified feature).',
     },
     callToAction: {
       type: 'STRING',
-      description: `Short spoken call to action pointing viewers to ${PORTFOLIO_CTA_DOMAIN}.`,
+      description: `Short call to action pointing viewers to ${PORTFOLIO_CTA_DOMAIN}.`,
     },
     shots: {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
         properties: {
-          text: { type: 'STRING' },
+          text: {
+            type: 'STRING',
+            description:
+              'On-screen caption text (English for en; natural Roman Urdu for ur and roman-ur).',
+          },
+          spokenText: {
+            type: 'STRING',
+            description:
+              'Spoken TTS narration (identical to text for en; conversational Pakistani Urdu in Urdu Nastaliq/Arabic script for ur and roman-ur).',
+          },
           startHint: { type: 'NUMBER' },
           screenAction: { type: 'STRING' },
         },
-        required: ['text', 'startHint', 'screenAction'],
+        required: ['text', 'spokenText', 'startHint', 'screenAction'],
       },
     },
   },
@@ -409,12 +529,16 @@ export function buildScriptSystemPrompt(
   language: VoiceLanguage,
   voiceGuide: string = FALLBACK_VOICE_GUIDE,
 ): string {
-  const languageDirective =
-    language === 'ur'
-      ? 'Write the spoken narration in natural, conversational Pakistani Urdu script (اردو), keeping technical terms (TypeScript, Next.js, Supabase, GitHub, m-abdullah.me) clear and natural. Write screenAction values in concise English for video editing.'
-      : language === 'roman-ur'
-        ? 'Write the spoken narration in natural everyday Pakistani developer Roman-Urdu (keeping technical terms in clean English). Write screenAction values in concise English for video editing.'
-        : 'Write the spoken narration in crisp, conversational first-person English. Write screenAction values in concise English.';
+  const languageDirective = isUrduVoiceLanguage(language)
+    ? [
+        'SEPARATE SPOKEN TEXT FROM CAPTION TEXT:',
+        '- Every shot.spokenText MUST be written in natural, conversational Pakistani Urdu in Urdu script (اردو / Nastaliq) — the way a CS developer at NUST actually speaks to peers (NOT formal textbook/news-anchor Urdu).',
+        '- Use short, punchy Urdu sentences terminated with Urdu full stop (۔) or question mark (؟) so the TTS voice pauses cleanly between thoughts.',
+        '- Never put Roman Urdu in spokenText; keep tech terms/project names clean (pronunciation.json handles spoken respellings automatically).',
+        '- Every shot.text (and hook/problem/whatItDoes/proofDetail/callToAction) MUST be the matching Roman Urdu caption version (readable everyday Pakistani Roman Urdu with English tech terms and m-abdullah.me) for on-screen Reels/Shorts captions.',
+        '- Write screenAction in concise English for video editing.',
+      ].join('\n')
+    : 'Write the spoken narration (shot.spokenText) and captions (shot.text) in crisp, conversational first-person English (they should match for English). Write screenAction values in concise English.';
 
   return [
     'You write tight 30-to-45-second spoken video narration scripts and synchronized shot lists for Muhammad Abdullah (BSCS student at NUST SEECS, full-stack developer).',
@@ -424,15 +548,15 @@ export function buildScriptSystemPrompt(
     '',
     'Language Directive:',
     `- Target language code: "${language}"`,
-    `- ${languageDirective}`,
+    languageDirective,
     '',
     'Strict Narration & Structure Rules:',
     `- Total spoken length: 75 to 95 words (strictly within ${MIN_SCRIPT_WORDS}-${MAX_SCRIPT_WORDS} words so technical narration runs 30-45 seconds at ~${DEFAULT_SPEAKING_WPM} WPM).`,
     `- Hook (first 3 seconds): ${MIN_HOOK_WORDS}-${MAX_HOOK_WORDS} punchy, grounded words. No filler greetings like "Hey guys welcome back".`,
     '- Beat order: 1) hook, 2) problem, 3) whatItDoes, 4) proofDetail (exactly one concrete detail from brief keyNumbers, techStack, or verified features), 5) callToAction pointing directly to m-abdullah.me.',
-    '- shots: 5 to 7 shots matching the spoken script sequentially. Shot 0 MUST start at startHint: 0 and cover the hook; startHint must strictly increase in seconds (e.g., 0, 3, 10, 22, 33); the final shot must contain the m-abdullah.me CTA.',
+    '- shots: 5 to 7 shots matching the script sequentially. Shot 0 MUST start at startHint: 0 and cover the hook; startHint must strictly increase in seconds (e.g., 0, 3, 10, 22, 33); the final shot must contain the m-abdullah.me CTA.',
     '- Zero invented claims: NEVER invent users, traction, benchmarks, speedups, or numbers not present in the brief. NEVER use hype buzzwords (revolutionary, game-changer, disruptive, groundbreaking, unleash, supercharge, cutting-edge, next-gen).',
-    '- Plain spoken prose only: NO http:// or https:// URLs, NO hashtags, NO markdown symbols, NO emojis.',
+    '- Plain prose only: NO http:// or https:// URLs, NO hashtags, NO markdown symbols, NO emojis.',
   ].join('\n');
 }
 
@@ -479,7 +603,7 @@ function cleanSpokenClause(text: string): string {
 }
 
 function stripTrailingPeriod(text: string): string {
-  return text.replace(/[.!?۔]+$/, '').trim();
+  return text.replace(/[.!?۔؟]+$/, '').trim();
 }
 
 function limitWords(text: string, maxWords: number): string {
@@ -505,7 +629,10 @@ function pickGroundedProof(input: NarrationScriptInput): { proofTextEn: string; 
   };
 }
 
-function computeShotStartHints(shotTexts: readonly string[], wpm: number = DEFAULT_SPEAKING_WPM): number[] {
+function computeShotStartHints(
+  shotTexts: readonly string[],
+  wpm: number = DEFAULT_SPEAKING_WPM,
+): number[] {
   const hints: number[] = [];
   let cursorSec = 0;
 
@@ -544,15 +671,15 @@ function padOrTrimBeatsForWindow(
   const result = { ...beats };
   const totalWords = () =>
     countSpokenWords(
-      [result.hook, result.problem, result.whatItDoes, result.proofDetail, result.callToAction].join(' '),
+      [result.hook, result.problem, result.whatItDoes, result.proofDetail, result.callToAction].join(
+        ' ',
+      ),
     );
 
-  // If under 72 words, append the extra factual sentence to whatItDoes
   if (totalWords() < 72 && extraFactualSentence.trim()) {
     result.whatItDoes = `${result.whatItDoes} ${extraFactualSentence.trim()}`.trim();
   }
 
-  // Keep total word count tight (<= 92 words) so real neural speech lands squarely inside 30-45s
   if (totalWords() > 92) {
     const excess = totalWords() - 88;
     const whatWords = countSpokenWords(result.whatItDoes);
@@ -581,80 +708,34 @@ function padOrTrimBeatsForWindow(
   return result;
 }
 
+/**
+ * Extracts a concise numeric proof fact from `brief.keyNumbers[0]` (e.g. "169 files" or "97 files")
+ * so Urdu spoken narration stays natural without pasting long raw English sentences.
+ */
+function extractShortFileCountOrFact(keyNumbers: readonly string[]): string | null {
+  for (const item of keyNumbers) {
+    const filesMatch = item.match(/\b(\d+)\s+(?:tracked\s+)?files\b/i);
+    if (filesMatch?.[1]) {
+      return `${filesMatch[1]} فائلز`;
+    }
+  }
+  return null;
+}
+
 export function buildFallbackScript(input: NarrationScriptInput): NarrationScript {
   const language = input.language ?? 'en';
   const title = formatRepoDisplayName(input.repoName);
   const { brief } = input;
-  const topStack = brief.techStack.slice(0, 4).join(', ');
+  const topStack = brief.techStack.slice(0, 3).join(', ');
   const cleanOneLiner = cleanSpokenClause(stripTrailingPeriod(brief.oneLiner));
   const cleanProblem = cleanSpokenClause(stripTrailingPeriod(brief.problem));
   const cleanSolution = cleanSpokenClause(stripTrailingPeriod(brief.solution));
   const cleanFeature = cleanSpokenClause(stripTrailingPeriod(brief.features[0] ?? ''));
-  const firstNumber = brief.keyNumbers[0] ? cleanSpokenClause(stripTrailingPeriod(brief.keyNumbers[0])) : null;
+  const firstNumber = brief.keyNumbers[0]
+    ? cleanSpokenClause(stripTrailingPeriod(brief.keyNumbers[0]))
+    : null;
   const { proofTextEn, proofVisual } = pickGroundedProof(input);
   const hasLiveSite = Boolean(input.homepageUrl?.trim());
-
-  let beats: {
-    hook: string;
-    problem: string;
-    whatItDoes: string;
-    proofDetail: string;
-    callToAction: string;
-  };
-  let extraSentence: string;
-
-  if (language === 'roman-ur') {
-    beats = {
-      hook: `Maine ${title} kyun build kiya?`,
-      problem: `Aksar is workflow mein manual kaam aur setup time waste hota hai: ${limitWords(cleanProblem, 20)}.`,
-      whatItDoes: `Is liye maine ${title} banaya. ${limitWords(cleanOneLiner, 26)}. ${limitWords(cleanSolution, 22)}.`,
-      proofDetail: firstNumber
-        ? `Codebase ki baat karein to is repo mein ${limitWords(firstNumber, 14)} aur stack mein ${topStack} use hua hai.`
-        : `Poora project ${topStack} ke sath clean structure mein build kiya gaya hai aur source code GitHub par open hai.`,
-      callToAction: `Poora project, code aur mere baaki projects dekhne ke liye ${PORTFOLIO_CTA_DOMAIN} visit karein.`,
-    };
-    extraSentence = cleanFeature
-      ? `Is mein ${limitWords(cleanFeature, 16)} bhi shamil hai.`
-      : `Yeh maine NUST SEECS mein apni BSCS aur full-stack work ke sath build kiya.`;
-  } else if (language === 'ur') {
-    beats = {
-      hook: `میں نے ${title} کیوں بنایا؟`,
-      problem: `روزمرہ کے اس کام میں دستی محنت اور وقت ضائع ہوتا ہے، اور ${title} اسی مسئلے کو سادہ طریقے سے حل کرتا ہے۔`,
-      whatItDoes: `${title} ایک پریکٹیکل سافٹ ویئر پروجیکٹ ہے جو ${limitWords(cleanOneLiner, 22)}۔ اس کی بنیاد ${topStack} پر رکھی گئی ہے۔`,
-      proofDetail: firstNumber
-        ? `ریپوزٹری ڈیٹا کے مطابق اس میں ${limitWords(firstNumber, 12)} شامل ہیں اور پورا سورس کوڈ گٹ ہب پر موجود ہے۔`
-        : `یہ پورا پروجیکٹ ${topStack} کے ساتھ صاف اسٹرکچر میں بنایا گیا ہے اور کوڈ گٹ ہب پر اوپن سورس ہے۔`,
-      callToAction: `مکمل پروجیکٹ اور میرے باقی کام دیکھنے کے لیے ${PORTFOLIO_CTA_DOMAIN} وزٹ کریں۔`,
-    };
-    extraSentence = `میں نے یہ پروجیکٹ نسٹ سیکس میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران تیار کیا تاکہ اسے آسانی سے استعمال اور ریویو کیا جا سکے۔`;
-  } else {
-    beats = {
-      hook: `Here is how I built ${title} to cut manual work.`,
-      problem: `Most teams run into the same friction here: ${limitWords(cleanProblem, 22)}.`,
-      whatItDoes: `So I built ${title}. ${limitWords(cleanOneLiner, 26)}. ${limitWords(cleanSolution, 22)}.`,
-      proofDetail: proofTextEn,
-      callToAction: `Explore ${title}, inspect the source code, and see my other builds at ${PORTFOLIO_CTA_DOMAIN}.`,
-    };
-    extraSentence = cleanFeature
-      ? `One core focus in the repo is ${limitWords(cleanFeature, 18)}.`
-      : `I put this together as part of my full-stack engineering work at NUST SEECS.`;
-  }
-
-  // Ensure hook strictly stays within MIN_HOOK_WORDS..MAX_HOOK_WORDS
-  if (countSpokenWords(beats.hook) > MAX_HOOK_WORDS) {
-    beats.hook = `${limitWords(stripTrailingPeriod(beats.hook), MAX_HOOK_WORDS)}.`;
-  }
-
-  beats = padOrTrimBeatsForWindow(beats, extraSentence);
-
-  const shotTexts = [
-    beats.hook,
-    beats.problem,
-    beats.whatItDoes,
-    beats.proofDetail,
-    beats.callToAction,
-  ];
-  const startHints = computeShotStartHints(shotTexts, DEFAULT_SPEAKING_WPM);
 
   const screenActions = [
     hasLiveSite
@@ -668,24 +749,119 @@ export function buildFallbackScript(input: NarrationScriptInput): NarrationScrip
     `Show closing end card with Muhammad Abdullah branding and ${PORTFOLIO_CTA_DOMAIN}`,
   ];
 
-  const shots: NarrationShot[] = shotTexts.map((text, index) => ({
-    text,
+  // English path — UNCHANGED
+  if (language === 'en') {
+    let beats = {
+      hook: `Here is how I built ${title} to cut manual work.`,
+      problem: `Most teams run into the same friction here: ${limitWords(cleanProblem, 22)}.`,
+      whatItDoes: `So I built ${title}. ${limitWords(cleanOneLiner, 26)}. ${limitWords(cleanSolution, 22)}.`,
+      proofDetail: proofTextEn,
+      callToAction: `Explore ${title}, inspect the source code, and see my other builds at ${PORTFOLIO_CTA_DOMAIN}.`,
+    };
+    const extraSentence = cleanFeature
+      ? `One core focus in the repo is ${limitWords(cleanFeature, 18)}.`
+      : `I put this together as part of my full-stack engineering work at NUST SEECS.`;
+
+    if (countSpokenWords(beats.hook) > MAX_HOOK_WORDS) {
+      beats.hook = `${limitWords(stripTrailingPeriod(beats.hook), MAX_HOOK_WORDS)}.`;
+    }
+    beats = padOrTrimBeatsForWindow(beats, extraSentence);
+
+    const shotTexts = [
+      beats.hook,
+      beats.problem,
+      beats.whatItDoes,
+      beats.proofDetail,
+      beats.callToAction,
+    ];
+    const startHints = computeShotStartHints(shotTexts, DEFAULT_SPEAKING_WPM);
+    const shots: NarrationShot[] = shotTexts.map((text, index) => ({
+      text,
+      spokenText: text,
+      startHint: startHints[index] ?? index * 6,
+      screenAction: screenActions[index] ?? `Show ${title} showcase frame`,
+    }));
+
+    const fullScript = shots.map((s) => s.text).join(' ');
+    return {
+      language,
+      hook: beats.hook,
+      problem: beats.problem,
+      whatItDoes: beats.whatItDoes,
+      proofDetail: beats.proofDetail,
+      callToAction: beats.callToAction,
+      fullScript,
+      spokenScript: fullScript,
+      captionScript: fullScript,
+      estimatedDurationSec: estimateSpokenDurationSec(fullScript, DEFAULT_SPEAKING_WPM),
+      shots,
+    };
+  }
+
+  // Urdu (`ur`) & Roman-Urdu (`roman-ur`):
+  // Spoken text is ALWAYS natural Pakistani developer Urdu in Urdu script (Nastaliq/Arabic).
+  // Caption text is ALWAYS readable Roman Urdu.
+  let romanCaptionBeats = {
+    hook: `Maine ${title} kyun build kiya?`,
+    problem: `Aksar is workflow mein manual kaam aur setup time waste hota hai: ${limitWords(cleanProblem, 18)}.`,
+    whatItDoes: `Is liye maine ${title} banaya. ${limitWords(cleanOneLiner, 22)}. Stack mein ${topStack} use hua hai.`,
+    proofDetail: firstNumber
+      ? `Repo data ke mutabiq is mein ${limitWords(firstNumber, 12)} aur poora code GitHub par open hai.`
+      : `Poora project ${topStack} ke sath clean structure mein bana hai aur code GitHub par open hai.`,
+    callToAction: `Poora project aur mere baaki builds dekhne ke liye ${PORTFOLIO_CTA_DOMAIN} visit karein.`,
+  };
+  const romanExtra = cleanFeature
+    ? `Is mein ${limitWords(cleanFeature, 14)} bhi shamil hai.`
+    : `Yeh maine NUST SEECS mein apni BSCS aur full-stack work ke sath build kiya.`;
+
+  if (countSpokenWords(romanCaptionBeats.hook) > MAX_HOOK_WORDS) {
+    romanCaptionBeats.hook = `${limitWords(stripTrailingPeriod(romanCaptionBeats.hook), MAX_HOOK_WORDS)}.`;
+  }
+  romanCaptionBeats = padOrTrimBeatsForWindow(romanCaptionBeats, romanExtra);
+
+  const urduFileStat = extractShortFileCountOrFact(brief.keyNumbers);
+  const stackSpoken = brief.techStack.slice(0, 3).join('، ');
+
+  const urduSpokenBeats = [
+    `میں نے ${title} آخر کیوں بنایا؟`,
+    `روزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔ میں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔`,
+    `اسی لیے میں نے ${title} تیار کیا۔ یہ پروجیکٹ ${stackSpoken} پر بنایا گیا ہے۔ میں نے اسے NUST SEECS میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔`,
+    urduFileStat
+      ? `اگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں ${urduFileStat} موجود ہیں۔ پورا سورس کوڈ GitHub پر کھلا ہے۔`
+      : `اس کا پورا کوڈ بیس ${stackSpoken} کے ساتھ ترتیب دیا گیا ہے۔ پورا سورس کوڈ GitHub پر کھلا ہے۔`,
+    `مکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے ${PORTFOLIO_CTA_DOMAIN} وزٹ کریں۔`,
+  ];
+
+  const captionTexts = [
+    romanCaptionBeats.hook,
+    romanCaptionBeats.problem,
+    romanCaptionBeats.whatItDoes,
+    romanCaptionBeats.proofDetail,
+    romanCaptionBeats.callToAction,
+  ];
+  const startHints = computeShotStartHints(urduSpokenBeats, DEFAULT_SPEAKING_WPM);
+
+  const shots: NarrationShot[] = captionTexts.map((captionText, index) => ({
+    text: captionText,
+    spokenText: urduSpokenBeats[index]!,
     startHint: startHints[index] ?? index * 6,
     screenAction: screenActions[index] ?? `Show ${title} showcase frame`,
   }));
 
-  const fullScript = shots.map((s) => s.text).join(' ');
-  const estimatedDurationSec = estimateSpokenDurationSec(fullScript, DEFAULT_SPEAKING_WPM);
+  const captionScript = shots.map((s) => s.text).join(' ');
+  const spokenScript = shots.map((s) => s.spokenText).join(' ');
 
   return {
     language,
-    hook: beats.hook,
-    problem: beats.problem,
-    whatItDoes: beats.whatItDoes,
-    proofDetail: beats.proofDetail,
-    callToAction: beats.callToAction,
-    fullScript,
-    estimatedDurationSec,
+    hook: romanCaptionBeats.hook,
+    problem: romanCaptionBeats.problem,
+    whatItDoes: romanCaptionBeats.whatItDoes,
+    proofDetail: romanCaptionBeats.proofDetail,
+    callToAction: romanCaptionBeats.callToAction,
+    fullScript: captionScript,
+    spokenScript,
+    captionScript,
+    estimatedDurationSec: estimateSpokenDurationSec(spokenScript, DEFAULT_SPEAKING_WPM),
     shots,
   };
 }
@@ -729,7 +905,9 @@ async function callGeminiScriptApi(
       }),
     });
   } catch (error) {
-    throw new Error(`Gemini script API network error: ${redactErrorMessage(error, process.env, [apiKey])}`);
+    throw new Error(
+      `Gemini script API network error: ${redactErrorMessage(error, process.env, [apiKey])}`,
+    );
   }
 
   if (!response.ok) {
@@ -756,29 +934,72 @@ async function callGeminiScriptApi(
   return text;
 }
 
-function normalizeRawScriptPayload(raw: unknown): unknown {
+function normalizeRawScriptPayload(raw: unknown, expectedLang: VoiceLanguage): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return raw;
   }
 
   const record = { ...(raw as Record<string, unknown>) };
+  const isUrdu = isUrduVoiceLanguage(expectedLang);
 
-  // Derive fullScript from shots (or beats) if Gemini omitted it, ensuring shots and script stay synchronized
   if (Array.isArray(record.shots) && record.shots.length > 0) {
-    const shotTexts = record.shots
+    const normalizedShots = record.shots.map((item) => {
+      if (typeof item !== 'object' || item === null) return item;
+      const s = { ...(item as Record<string, unknown>) };
+      // For English, spokenText defaults to text for full backwards compatibility
+      if (!isUrdu && typeof s.text === 'string' && typeof s.spokenText !== 'string') {
+        s.spokenText = s.text;
+      }
+      return s;
+    });
+    record.shots = normalizedShots;
+
+    const captionParts = normalizedShots
       .map((item) =>
         typeof item === 'object' && item !== null && 'text' in item && typeof item.text === 'string'
           ? item.text.trim()
           : '',
       )
       .filter(Boolean);
-    if (shotTexts.length > 0 && typeof record.fullScript !== 'string') {
-      record.fullScript = shotTexts.join(' ');
+
+    const spokenParts = normalizedShots
+      .map((item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        'spokenText' in item &&
+        typeof item.spokenText === 'string'
+          ? item.spokenText.trim()
+          : '',
+      )
+      .filter(Boolean);
+
+    if (captionParts.length > 0) {
+      if (typeof record.captionScript !== 'string') {
+        record.captionScript = captionParts.join(' ');
+      }
+      if (typeof record.fullScript !== 'string') {
+        record.fullScript = captionParts.join(' ');
+      }
+    }
+    if (spokenParts.length > 0 && typeof record.spokenScript !== 'string') {
+      record.spokenScript = spokenParts.join(' ');
     }
   }
 
-  if (typeof record.fullScript === 'string' && typeof record.estimatedDurationSec !== 'number') {
-    record.estimatedDurationSec = estimateSpokenDurationSec(record.fullScript, DEFAULT_SPEAKING_WPM);
+  if (!isUrdu && typeof record.fullScript === 'string') {
+    if (typeof record.captionScript !== 'string') record.captionScript = record.fullScript;
+    if (typeof record.spokenScript !== 'string') record.spokenScript = record.fullScript;
+  }
+
+  const durationBasis =
+    typeof record.spokenScript === 'string'
+      ? record.spokenScript
+      : typeof record.fullScript === 'string'
+        ? record.fullScript
+        : null;
+
+  if (durationBasis && typeof record.estimatedDurationSec !== 'number') {
+    record.estimatedDurationSec = estimateSpokenDurationSec(durationBasis, DEFAULT_SPEAKING_WPM);
   }
 
   return record;
@@ -788,8 +1009,9 @@ export function validateNarrationScript(
   raw: unknown,
   input: NarrationScriptInput,
 ): { success: true; data: NarrationScript } | { success: false; errors: string[] } {
+  const expectedLang = input.language ?? 'en';
   const schema = createNarrationScriptSchema(input);
-  const normalized = normalizeRawScriptPayload(raw);
+  const normalized = normalizeRawScriptPayload(raw, expectedLang);
   const parsed = schema.safeParse(normalized);
   if (parsed.success) {
     return { success: true, data: parsed.data };
@@ -857,7 +1079,11 @@ export async function generateNarrationScript(
         contents.push({ role: 'model', parts: [{ text: rawText }] });
         contents.push({
           role: 'user',
-          parts: [{ text: `Your previous response was not valid JSON (${parseMsg}). Return ONLY valid JSON matching the schema.` }],
+          parts: [
+            {
+              text: `Your previous response was not valid JSON (${parseMsg}). Return ONLY valid JSON matching the schema.`,
+            },
+          ],
         });
       }
       continue;

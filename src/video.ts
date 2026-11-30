@@ -31,7 +31,7 @@ import {
   validateOwnedScreenshotTarget,
 } from './screenshot.js';
 import type { FetchLike } from './github.js';
-import type { NarrationScript } from './script.js';
+import type { NarrationScript, VoiceLanguage } from './script.js';
 import {
   DEFAULT_MEDIA_DIR,
   estimateWordTimestamps,
@@ -81,6 +81,106 @@ export const DEFAULT_VOICE_DELAY_MS = 250;
 
 export const DEFAULT_MUSIC_DIR = 'assets/music';
 export const BUNDLED_CC0_TRACKS = ['soft-horizon.wav', 'pulse-minimal.wav'] as const;
+export const DEFAULT_FONTS_DIR = 'assets/fonts';
+export const BUNDLED_URDU_FONT_FILE = 'NotoNaskhArabic.ttf';
+export const BUNDLED_URDU_FONT_FAMILY = 'Noto Naskh Arabic';
+
+const UNICODE_RLM = '\u200F';
+const UNICODE_RLI = '\u2067';
+const UNICODE_PDI = '\u2069';
+
+export type CaptionScriptMode = 'english' | 'urdu-script' | 'roman-ur' | 'roman-ur-fallback';
+
+export interface UrduAssSupportCheck {
+  supported: boolean;
+  fontFamily: string;
+  fontsDir?: string;
+  fontPath?: string;
+  reason?: string;
+}
+
+/**
+ * Verifies whether the current environment can reliably render right-to-left Urdu script
+ * burned-in ASS captions:
+ * 1. Bundled OFL font (`assets/fonts/NotoNaskhArabic.ttf`) exists and is non-empty.
+ * 2. When `probeFfmpeg` is true (default), `ffmpeg -version` reports `libass`, `libfribidi`,
+ *    and `libharfbuzz` support (needed for Arabic/Urdu contextual shaping + bidi ordering).
+ */
+export async function checkUrduAssSupport(options: {
+  fontsDir?: string;
+  ffmpegPath?: string;
+  runCommand?: CommandRunner;
+  probeFfmpeg?: boolean;
+} = {}): Promise<UrduAssSupportCheck> {
+  const fontsDir = path.resolve(options.fontsDir ?? DEFAULT_FONTS_DIR);
+  const fontPath = path.join(fontsDir, BUNDLED_URDU_FONT_FILE);
+
+  try {
+    const info = await stat(fontPath);
+    if (!info.isFile() || info.size < 10_000) {
+      return {
+        supported: false,
+        fontFamily: BUNDLED_URDU_FONT_FAMILY,
+        reason: `Bundled Urdu OFL font "${fontPath}" is missing or empty.`,
+      };
+    }
+  } catch {
+    return {
+      supported: false,
+      fontFamily: BUNDLED_URDU_FONT_FAMILY,
+      reason: `Bundled Urdu OFL font not found at "${fontPath}".`,
+    };
+  }
+
+  if (options.probeFfmpeg === false) {
+    return {
+      supported: true,
+      fontFamily: BUNDLED_URDU_FONT_FAMILY,
+      fontsDir,
+      fontPath,
+    };
+  }
+
+  const ffmpegBin = options.ffmpegPath?.trim() || 'ffmpeg';
+  const runner = options.runCommand ?? defaultExecCommand;
+  try {
+    const ver = await runner(ffmpegBin, ['-version'], { timeoutMs: 10_000 });
+    const combined = `${ver.stdout}\n${ver.stderr}`;
+    // Note: if a custom mocked runner returns empty/non-version output in unit tests, treat as supported when font exists.
+    if (/configuration:/i.test(combined)) {
+      const hasAss = /--enable-libass\b/i.test(combined);
+      const hasFribidi = /--enable-libfribidi\b/i.test(combined);
+      const hasHarfbuzz = /--enable-libharfbuzz\b/i.test(combined);
+      if (!hasAss || !hasFribidi || !hasHarfbuzz) {
+        const missing = [
+          !hasAss ? 'libass' : null,
+          !hasFribidi ? 'libfribidi' : null,
+          !hasHarfbuzz ? 'libharfbuzz' : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return {
+          supported: false,
+          fontFamily: BUNDLED_URDU_FONT_FAMILY,
+          reason: `ffmpeg build lacks ${missing} required for RTL Urdu shaping; falling back to Roman Urdu captions.`,
+        };
+      }
+    }
+  } catch (error) {
+    return {
+      supported: false,
+      fontFamily: BUNDLED_URDU_FONT_FAMILY,
+      reason: `Could not verify ffmpeg RTL shaping support (${redactErrorMessage(error).slice(0, 140)}); falling back to Roman Urdu captions.`,
+    };
+  }
+
+  return {
+    supported: true,
+    fontFamily: BUNDLED_URDU_FONT_FAMILY,
+    fontsDir,
+    fontPath,
+  };
+}
 
 export const DEFAULT_CAPTURE_NAV_TIMEOUT_MS = 15_000;
 export const DEFAULT_CAPTURE_DESKTOP_MS = 14_000;
@@ -128,6 +228,10 @@ export interface AssCaptionOptions {
   timeOffsetMs?: number;
   maxEndMs?: number;
   fontName?: string;
+  /** Enables RTL Urdu/Arabic bidi shaping (Encoding=-1, Noto Naskh Arabic default, RLM+RLI isolation, color-only highlight) */
+  rtl?: boolean;
+  /** Optional explicit ASS Encoding field (defaults to -1 when rtl=true, 1 otherwise) */
+  encoding?: number;
   /** ASS BGR hex color for the currently spoken word (default warm bright gold &H0045E6FF&) */
   highlightColorAss?: string;
   /** ASS BGR hex color for surrounding words (default crisp white &H00FFFFFF&) */
@@ -299,7 +403,9 @@ export function generateAssCaptions(
   const playResX = isVertical ? VERTICAL_VIDEO_SPEC.width : LANDSCAPE_VIDEO_SPEC.width;
   const playResY = isVertical ? VERTICAL_VIDEO_SPEC.height : LANDSCAPE_VIDEO_SPEC.height;
   const preset = REELS_SAFE_MARGINS[options.orientation];
-  const fontName = options.fontName ?? 'DejaVu Sans';
+  const isRtl = Boolean(options.rtl);
+  const fontName = options.fontName ?? (isRtl ? BUNDLED_URDU_FONT_FAMILY : 'DejaVu Sans');
+  const encoding = options.encoding ?? (isRtl ? -1 : 1);
   const primaryColor = options.primaryColorAss ?? '&H00FFFFFF&';
   const highlightColor = options.highlightColorAss ?? '&H0045E6FF&';
 
@@ -320,7 +426,7 @@ export function generateAssCaptions(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,${fontName},${preset.fontSize},${primaryColor},${highlightColor},&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,${isVertical ? 5 : 4},3,2,${preset.marginL},${preset.marginR},${preset.marginV},1`,
+    `Style: Caption,${fontName},${preset.fontSize},${primaryColor},${highlightColor},&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,${isVertical ? 5 : 4},3,2,${preset.marginL},${preset.marginR},${preset.marginV},${encoding}`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -331,12 +437,17 @@ export function generateAssCaptions(
       .map((w, idx) => {
         const escaped = escapeAssText(w.word);
         if (idx === cue.activeIndex) {
+          if (isRtl) {
+            // Color-only highlight without \r or \fscx so libass preserves RTL bidi direction and Arabic/Urdu glyph shaping
+            return `{\\c${highlightColor}}${escaped}{\\c${primaryColor}}`;
+          }
           return `{\\c${highlightColor}\\fscx108\\fscy108}${escaped}{\\r}`;
         }
         return escaped;
       })
       .join(' ');
-    return `Dialogue: 0,${formatAssTimestamp(cue.startMs)},${formatAssTimestamp(cue.endMs)},Caption,,0,0,0,,${renderedWords}`;
+    const lineText = isRtl ? `${UNICODE_RLM}${UNICODE_RLI}${renderedWords}${UNICODE_PDI}` : renderedWords;
+    return `Dialogue: 0,${formatAssTimestamp(cue.startMs)},${formatAssTimestamp(cue.endMs)},Caption,,0,0,0,,${lineText}`;
   });
 
   return `${[...header, ...lines].join('\n')}\n`;
@@ -940,6 +1051,8 @@ export interface MainCompositionOptions {
   musicPath?: string;
   /** Burned-in ASS subtitle file path */
   assSubtitlePath: string;
+  /** Optional custom fonts directory passed to ffmpeg libass (`fontsdir='...'`) for bundled OFL fonts */
+  fontsDir?: string;
   /** Optional manual avatar PiP clip (hook documented in docs/avatar-lane.md) */
   avatarClipPath?: string;
   outputPath: string;
@@ -1128,7 +1241,10 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
 
   // 7. Burned-in word-by-word ASS captions
   const escapedAss = escapeFfmpegFilterPath(options.assSubtitlePath);
-  filters.push(`[${videoStage}]ass=filename='${escapedAss}',format=yuv420p[v_final]`);
+  const assFilter = options.fontsDir
+    ? `ass=filename='${escapedAss}':fontsdir='${escapeFfmpegFilterPath(options.fontsDir)}'`
+    : `ass=filename='${escapedAss}'`;
+  filters.push(`[${videoStage}]${assFilter},format=yuv420p[v_final]`);
 
   // 8. Audio Mixing: Voiceover + Sidechain-Ducked CC0 Music
   const voicePadSec = totalDur.toFixed(2);
@@ -1878,10 +1994,22 @@ export interface RenderRepoVideosInput {
   voiceoverPath: string;
   durationMs: number;
   words: WordTimestamp[];
+  /** Optional Urdu-script word timings aligned to shots (used for RTL Urdu burned-in captions) */
+  urduCaptionWords?: WordTimestamp[];
+  /** Optional platform caption text map saved into the variant directory as caption.txt & caption.json */
+  captionTextByPlatform?: Partial<Record<string, string>>;
 }
 
 export interface RenderRepoVideosOptions {
   mediaDir?: string;
+  /** Optional language variant subdirectory under media/<repo>/ (e.g. "en" or "ur") */
+  variantSubdir?: string;
+  /** Optional custom fonts directory for RTL Urdu ASS captions (defaults to assets/fonts) */
+  fontsDir?: string;
+  /** Controls Urdu burned-in caption script: auto (default: Urdu script with Roman fallback), urdu, or roman */
+  urduCaptionScriptMode?: 'auto' | 'urdu' | 'roman';
+  /** Optional pre-captured Playwright recording shared across sequential variant renders */
+  preCapturedLiveSite?: LiveCaptureResult;
   cardsDir?: string;
   musicDir?: string;
   musicTrack?: string;
@@ -1911,6 +2039,10 @@ export interface RenderedVideoArtifact {
 export interface RenderRepoVideosResult {
   dryRun: boolean;
   repoName: string;
+  variantSubdir?: string;
+  language: VoiceLanguage;
+  captionScriptMode: CaptionScriptMode;
+  captionFallbackReason?: string;
   captureMode: 'live-playwright' | 'carousel-ken-burns';
   captureFallbackReason?: string;
   musicTrack?: string;
@@ -1920,12 +2052,42 @@ export interface RenderRepoVideosResult {
   teaser: RenderedVideoArtifact;
   verticalAssPath: string;
   landscapeAssPath: string;
+  captionTextPath?: string;
+  captionJsonPath?: string;
   manifestPath: string;
   plannedFfmpegArgs?: {
     vertical: string[];
     landscape: string[];
     teaser: string[];
   };
+}
+
+function formatVariantCaptionTextFile(params: {
+  repoName: string;
+  language: VoiceLanguage;
+  captionScriptMode: CaptionScriptMode;
+  scriptCaption: string;
+  spokenScript: string;
+  captionTextByPlatform?: Partial<Record<string, string>>;
+}): string {
+  const lines: string[] = [
+    `Repository: ${params.repoName}`,
+    `Language: ${params.language}`,
+    `Burned-in Caption Script Mode: ${params.captionScriptMode}`,
+    '',
+    '=== Video Spoken Script ===',
+    params.spokenScript,
+    '',
+    '=== Video Caption Script ===',
+    params.scriptCaption,
+  ];
+  const entries = Object.entries(params.captionTextByPlatform ?? {}).filter(
+    (e): e is [string, string] => typeof e[1] === 'string' && e[1].trim().length > 0,
+  );
+  for (const [platform, text] of entries) {
+    lines.push('', `=== ${platform.toUpperCase()} Post Caption ===`, text.trim());
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 export async function renderRepoVideos(
@@ -1943,12 +2105,17 @@ export async function renderRepoVideos(
       .join(' ');
 
   const mediaRoot = path.resolve(options.mediaDir ?? DEFAULT_MEDIA_DIR);
-  const outDir = path.join(mediaRoot, slug);
+  const variantSubdir = options.variantSubdir?.trim()
+    ? sanitizeRepoSlug(options.variantSubdir)
+    : undefined;
+  const outDir = variantSubdir ? path.join(mediaRoot, slug, variantSubdir) : path.join(mediaRoot, slug);
   const verticalPath = path.join(outDir, VERTICAL_VIDEO_SPEC.fileName);
   const landscapePath = path.join(outDir, LANDSCAPE_VIDEO_SPEC.fileName);
   const teaserPath = path.join(outDir, TEASER_VIDEO_SPEC.fileName);
   const verticalAssPath = path.join(outDir, 'captions-vertical.ass');
   const landscapeAssPath = path.join(outDir, 'captions-landscape.ass');
+  const captionTextPath = path.join(outDir, 'caption.txt');
+  const captionJsonPath = path.join(outDir, 'caption.json');
   const manifestPath = path.join(outDir, 'video.json');
 
   const voiceDurationSec = Math.max(12, input.durationMs / 1000);
@@ -1976,18 +2143,64 @@ export async function renderRepoVideos(
     }
   }
 
-  const words =
+  const baseWords =
     input.words.length > 0
       ? input.words
       : estimateWordTimestamps(input.script.fullScript, input.durationMs);
 
-  const verticalAssText = generateAssCaptions(words, {
+  const ffmpegBin = options.ffmpegPath?.trim() || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
+
+  // Decide burned-in caption script & RTL font handling
+  let activeCaptionWords: WordTimestamp[] = baseWords;
+  let useRtlAss = false;
+  let assFontsDir: string | undefined;
+  let captionScriptMode: CaptionScriptMode =
+    input.script.language === 'en' ? 'english' : 'roman-ur';
+  let captionFallbackReason: string | undefined;
+
+  if (input.script.language === 'ur') {
+    const requestedMode = options.urduCaptionScriptMode ?? 'auto';
+    if (requestedMode === 'roman') {
+      captionScriptMode = 'roman-ur';
+    } else {
+      const candidateUrduWords =
+        input.urduCaptionWords && input.urduCaptionWords.length > 0
+          ? input.urduCaptionWords
+          : input.script.spokenScript
+            ? estimateWordTimestamps(input.script.spokenScript, input.durationMs)
+            : [];
+      const rtlCheck = await checkUrduAssSupport({
+        fontsDir: options.fontsDir,
+        ffmpegPath: ffmpegBin,
+        runCommand,
+        probeFfmpeg: !options.dryRun,
+      });
+
+      if (rtlCheck.supported && candidateUrduWords.length > 0) {
+        activeCaptionWords = candidateUrduWords;
+        useRtlAss = true;
+        assFontsDir = rtlCheck.fontsDir;
+        captionScriptMode = 'urdu-script';
+      } else {
+        captionScriptMode = 'roman-ur-fallback';
+        captionFallbackReason =
+          rtlCheck.reason ??
+          'Urdu script caption words unavailable; falling back to Roman Urdu captions.';
+        options.onProgress?.(`Urdu burned-in caption fallback: ${captionFallbackReason}`);
+      }
+    }
+  }
+
+  const verticalAssText = generateAssCaptions(activeCaptionWords, {
     orientation: 'vertical',
+    rtl: useRtlAss,
     timeOffsetMs: DEFAULT_VOICE_DELAY_MS,
     maxEndMs: Math.round((totalDurationSec - DEFAULT_OUTRO_DURATION_SEC + 0.3) * 1000),
   });
-  const landscapeAssText = generateAssCaptions(words, {
+  const landscapeAssText = generateAssCaptions(activeCaptionWords, {
     orientation: 'landscape',
+    rtl: useRtlAss,
     timeOffsetMs: DEFAULT_VOICE_DELAY_MS,
     maxEndMs: Math.round((totalDurationSec - DEFAULT_OUTRO_DURATION_SEC + 0.3) * 1000),
   });
@@ -2005,6 +2218,7 @@ export async function renderRepoVideos(
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: verticalAssPath,
+      fontsDir: assFontsDir,
       avatarClipPath,
       outputPath: verticalPath,
       totalDurationSec,
@@ -2019,6 +2233,7 @@ export async function renderRepoVideos(
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: landscapeAssPath,
+      fontsDir: assFontsDir,
       avatarClipPath,
       outputPath: landscapePath,
       totalDurationSec,
@@ -2032,6 +2247,10 @@ export async function renderRepoVideos(
     return {
       dryRun: true,
       repoName: slug,
+      ...(variantSubdir ? { variantSubdir } : {}),
+      language: input.script.language,
+      captionScriptMode,
+      ...(captionFallbackReason ? { captionFallbackReason } : {}),
       captureMode: options.skipCapture || !input.homepageUrl ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: options.skipCapture
         ? 'Live capture skipped via --no-capture'
@@ -2066,6 +2285,8 @@ export async function renderRepoVideos(
       },
       verticalAssPath,
       landscapeAssPath,
+      captionTextPath,
+      captionJsonPath,
       manifestPath,
       plannedFfmpegArgs: {
         vertical: plannedVertical,
@@ -2078,15 +2299,45 @@ export async function renderRepoVideos(
   await mkdir(outDir, { recursive: true });
   await writeFile(verticalAssPath, verticalAssText, 'utf8');
   await writeFile(landscapeAssPath, landscapeAssText, 'utf8');
+  await writeFile(
+    captionTextPath,
+    formatVariantCaptionTextFile({
+      repoName: slug,
+      language: input.script.language,
+      captionScriptMode,
+      scriptCaption: input.script.captionScript || input.script.fullScript,
+      spokenScript: input.script.spokenScript || input.script.fullScript,
+      captionTextByPlatform: input.captionTextByPlatform,
+    }),
+    'utf8',
+  );
+  await writeFile(
+    captionJsonPath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        repoName: slug,
+        language: input.script.language,
+        captionScriptMode,
+        ...(captionFallbackReason ? { captionFallbackReason } : {}),
+        spokenScript: input.script.spokenScript || input.script.fullScript,
+        captionScript: input.script.captionScript || input.script.fullScript,
+        platforms: input.captionTextByPlatform ?? {},
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
 
-  const ffmpegBin = options.ffmpegPath?.trim() || 'ffmpeg';
-  const runCommand = options.runCommand ?? defaultExecCommand;
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-video-'));
 
   try {
-    // 1. Live Playwright capture (owned deployments only) or fallback
+    // 1. Live Playwright capture (owned deployments only) or reuse pre-captured recordings / fallback
     let capture: LiveCaptureResult;
-    if (options.skipCapture) {
+    if (options.preCapturedLiveSite) {
+      capture = options.preCapturedLiveSite;
+    } else if (options.skipCapture) {
       capture = {
         desktopVideoPath: null,
         mobileVideoPath: null,
@@ -2287,6 +2538,7 @@ export async function renderRepoVideos(
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: verticalAssPath,
+      fontsDir: assFontsDir,
       avatarClipPath,
       outputPath: verticalPath,
       totalDurationSec,
@@ -2305,6 +2557,7 @@ export async function renderRepoVideos(
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: landscapeAssPath,
+      fontsDir: assFontsDir,
       avatarClipPath,
       outputPath: landscapePath,
       totalDurationSec,
@@ -2344,6 +2597,10 @@ export async function renderRepoVideos(
     const result: RenderRepoVideosResult = {
       dryRun: false,
       repoName: slug,
+      ...(variantSubdir ? { variantSubdir } : {}),
+      language: input.script.language,
+      captionScriptMode,
+      ...(captionFallbackReason ? { captionFallbackReason } : {}),
       captureMode: capture.usedFallback ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: capture.fallbackReason,
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
@@ -2374,6 +2631,8 @@ export async function renderRepoVideos(
       },
       verticalAssPath,
       landscapeAssPath,
+      captionTextPath,
+      captionJsonPath,
       manifestPath,
     };
 

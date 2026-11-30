@@ -6,6 +6,7 @@ import {
   extractSignificantNumbers,
   findUnbackedNumbers,
   generateNarrationScript,
+  isUrduScriptText,
   MAX_HOOK_WORDS,
   MAX_SCRIPT_WORDS,
   MIN_SCRIPT_WORDS,
@@ -292,4 +293,71 @@ describe('generateNarrationScript with Gemini & retry', () => {
     expect(result.attempts).toBe(0);
     expect(result.script.shots.length).toBeGreaterThanOrEqual(5);
   });
+});
+
+describe('Urdu spoken-vs-caption separation (English path unchanged)', () => {
+  it('keeps English spokenScript identical to captionScript and fullScript', () => {
+    const input: NarrationScriptInput = {
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'en',
+    };
+    const script = buildFallbackScript(input);
+    expect(script.spokenScript).toBe(script.captionScript);
+    expect(script.fullScript).toBe(script.captionScript);
+    for (const shot of script.shots) {
+      expect(shot.spokenText).toBe(shot.text);
+    }
+  });
+
+  it.each(['ur', 'roman-ur'] as const)(
+    'generates Urdu-script spokenScript and Roman-Urdu captionScript for language=%s',
+    (language) => {
+      const input: NarrationScriptInput = {
+        repoName: 'wasooli',
+        homepageUrl: 'https://wasooli-gold.vercel.app',
+        brief: SAMPLE_BRIEF,
+        language,
+      };
+      const script = buildFallbackScript(input);
+      const check = validateNarrationScript(script, input);
+      expect(check.success, check.success ? '' : check.errors.join('; ')).toBe(true);
+
+      // Spoken text MUST be Urdu script (Nastaliq/Arabic script)
+      expect(isUrduScriptText(script.spokenScript)).toBe(true);
+      for (const shot of script.shots) {
+        expect(isUrduScriptText(shot.spokenText)).toBe(true);
+      }
+
+      // Caption text stays Roman Urdu (Latin script) with m-abdullah.me CTA
+      expect(isUrduScriptText(script.captionScript)).toBe(false);
+      expect(script.captionScript.toLowerCase()).toContain(PORTFOLIO_CTA_DOMAIN);
+      expect(script.spokenScript).not.toBe(script.captionScript);
+    },
+  );
+
+  it.each(['ur', 'roman-ur'] as const)(
+    'rejects Roman Urdu inside spokenScript or shot.spokenText for language=%s',
+    (language) => {
+      const input: NarrationScriptInput = {
+        repoName: 'wasooli',
+        homepageUrl: 'https://wasooli-gold.vercel.app',
+        brief: SAMPLE_BRIEF,
+        language,
+      };
+      const valid = buildFallbackScript(input);
+      const badRomanSpoken = {
+        ...valid,
+        spokenScript: valid.captionScript,
+        shots: valid.shots.map((shot) => ({ ...shot, spokenText: shot.text })),
+      };
+
+      const check = validateNarrationScript(badRomanSpoken, input);
+      expect(check.success).toBe(false);
+      if (!check.success) {
+        expect(check.errors.join('\n')).toMatch(/Urdu script/i);
+      }
+    },
+  );
 });

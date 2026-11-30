@@ -1,0 +1,149 @@
+name: Publish Scheduled Queue
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simulate queue processing and pre-alerts without posting or mutating state'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: social-autopilot-queue
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.kill_switch.outputs.enabled }}
+    steps:
+      - name: Check AUTOPILOT_ENABLED kill switch
+        id: kill_switch
+        env:
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+        run: |
+          if [ "${AUTOPILOT_ENABLED}" != "true" ]; then
+            msg="Autopilot is paused: repository variable AUTOPILOT_ENABLED is '${AUTOPILOT_ENABLED:-<unset>}' (must be 'true' to run). Exiting cleanly."
+            echo "::notice::$msg"
+            {
+              echo "### Autopilot Paused"
+              echo "$msg"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+  process-queue:
+    needs: gate
+    if: ${{ needs.gate.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Process due queue items and send 1-hour pre-post alerts
+        run: npm run queue:process
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+          REQUIRE_AUTOPILOT_ENABLED: 'true'
+          STATE_FILE: state/posted.json
+          QUEUE_FILE: state/queue.json
+          POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
+          POSTING_TIMEZONE: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          TZ: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          MAX_POSTS_PER_PLATFORM_PER_DAY: ${{ vars.MAX_POSTS_PER_PLATFORM_PER_DAY || '1' }}
+          QUEUE_PRE_ALERT_MINUTES: ${{ vars.QUEUE_PRE_ALERT_MINUTES || '125' }}
+          ENABLE_LINKEDIN: ${{ vars.ENABLE_LINKEDIN || 'false' }}
+          ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
+          ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
+          ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
+          ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
+          LINKEDIN_TOKEN_EXPIRES: ${{ secrets.LINKEDIN_TOKEN_EXPIRES }}
+          LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION || '202611' }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          META_GRAPH_VERSION: ${{ vars.META_GRAPH_VERSION || 'v27.0' }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_API_AUDITED: ${{ vars.YOUTUBE_API_AUDITED || 'false' }}
+          YOUTUBE_PRIVACY_STATUS: ${{ vars.YOUTUBE_PRIVACY_STATUS || 'private' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Commit state and queue updates
+        if: ${{ !cancelled() && steps.mode.outputs.dry_run != 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/posted.json state/queue.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update state [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push
+          fi
+
+  notify-failure:
+    needs: [gate, process-queue]
+    if: ${{ !cancelled() && needs.process-queue.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Open or update "Autopilot failed" issue and notify Telegram
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: process-queue
+          FAILURE_SUMMARY: "Scheduled queue processing workflow failed."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

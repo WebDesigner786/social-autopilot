@@ -79,10 +79,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Ensure ffmpeg and caption fonts are installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          fi
+          ffmpeg -version | head -n 2
+
       - name: Install Playwright Chromium for live homepage screenshots
         run: npx playwright install --with-deps chromium
 
-      - name: Prepare candidate draft and render cards
+      - name: Prepare candidate draft, render cards and language variants
         id: prepare
         run: npm run run:prepare -- --drafts drafts.json
         env:
@@ -92,6 +103,25 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          VOICE_LANG: ${{ vars.VOICE_LANG || 'en' }}
+          VOICE_PROVIDER: ${{ vars.VOICE_PROVIDER || 'auto' }}
+          VOICE_NAME: ${{ vars.VOICE_NAME || '' }}
+          VOICE_RATE: ${{ vars.VOICE_RATE || '' }}
+          VOICE_PITCH: ${{ vars.VOICE_PITCH || '' }}
+          GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
+          GEMINI_TTS_VOICE: ${{ vars.GEMINI_TTS_VOICE || 'Charon' }}
+          CAPTION_ALIGN: ${{ vars.CAPTION_ALIGN || 'silencedetect' }}
+          URDU_CAPTION_SCRIPT: ${{ vars.URDU_CAPTION_SCRIPT || 'auto' }}
+          RENDER_VIDEOS: ${{ vars.RENDER_VIDEOS || 'true' }}
+          LANG_PLAN: ${{ vars.LANG_PLAN || '' }}
+          SECOND_WAVE_DELAY_HOURS: ${{ vars.SECOND_WAVE_DELAY_HOURS || '60' }}
+          SECOND_WAVE_PLATFORMS: ${{ vars.SECOND_WAVE_PLATFORMS || 'linkedin,facebook,instagram' }}
+          POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
+          POSTING_TIMEZONE: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          TZ: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          MAX_POSTS_PER_PLATFORM_PER_DAY: ${{ vars.MAX_POSTS_PER_PLATFORM_PER_DAY || '1' }}
+          MAX_TTS_CALLS_PER_RUN: ${{ vars.MAX_TTS_CALLS_PER_RUN || '4' }}
+          MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '1' }}
           CARDS_REPO: ${{ github.repository }}
           CARDS_BRANCH: ${{ github.ref_name }}
           MEDIA_HOST: gh-pages
@@ -112,6 +142,7 @@ jobs:
           CARDS_REPO: ${{ github.repository }}
           MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL || '' }}
           MEDIA_RETENTION_DAYS: ${{ vars.MEDIA_RETENTION_DAYS || '30' }}
+          QUEUE_RETENTION_SAFETY_DAYS: ${{ vars.QUEUE_RETENTION_SAFETY_DAYS || '7' }}
           MEDIA_GH_PAGES_BRANCH: ${{ vars.MEDIA_GH_PAGES_BRANCH || 'gh-pages' }}
 
       - name: Commit cached project brief on main (binary media stays on gh-pages)
@@ -163,10 +194,14 @@ jobs:
           name: drafts
           path: .
 
-      - name: Publish to enabled platforms and update state
+      - name: Publish Wave 1 and schedule Wave 2 in state/queue.json
         run: npm run run:publish -- --drafts drafts.json
         env:
           DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
+          POSTING_TIMEZONE: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          TZ: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
+          MAX_POSTS_PER_PLATFORM_PER_DAY: ${{ vars.MAX_POSTS_PER_PLATFORM_PER_DAY || '1' }}
           ENABLE_LINKEDIN: ${{ vars.ENABLE_LINKEDIN || 'false' }}
           ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
@@ -187,12 +222,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
-      - name: Commit state updates
+      - name: Commit state and queue updates
         if: ${{ !cancelled() && needs.prepare.outputs.dry_run != 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/posted.json
+          git add state/posted.json state/queue.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: update state [skip ci]"
             git pull --rebase origin "${{ github.ref_name }}"

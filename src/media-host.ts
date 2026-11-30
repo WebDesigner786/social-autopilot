@@ -14,6 +14,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { sanitizeRepoSlug } from './card.js';
 import { DEFAULT_CARDS_REPO } from './env.js';
+import type { QueueItem } from './queue.js';
 import { redactErrorMessage } from './redact.js';
 import type { PostedRepoRecord, PostedState } from './state.js';
 import type { CommandRunner } from './voice.js';
@@ -22,6 +23,7 @@ const execFileAsync = promisify(execFileCallback);
 
 export const DEFAULT_GH_PAGES_BRANCH = 'gh-pages';
 export const DEFAULT_MEDIA_RETENTION_DAYS = 30;
+export const DEFAULT_QUEUE_SAFETY_MARGIN_DAYS = 7;
 
 /**
  * Verified GitHub Pages limits (used to guard staged assets before pushing):
@@ -90,6 +92,7 @@ export function resolveMediaPublicBaseUrl(options: {
 
 /**
  * Builds a stable public HTTPS URL for a hosted card/carousel image or rendered video.
+ * Supports both flat filenames (`vertical.mp4`) and variant subpaths (`en/vertical.mp4`, `ur/landscape.mp4`).
  */
 export function buildHostedMediaUrl(
   baseUrl: string,
@@ -99,11 +102,17 @@ export function buildHostedMediaUrl(
 ): string {
   const slug = sanitizeRepoSlug(repoName);
   const cleanBase = baseUrl.trim().replace(/\/+$/, '');
-  const cleanFile = path.basename(fileName.trim());
-  if (!cleanFile) {
-    throw new Error('Hosted media fileName cannot be empty.');
+  const segments = fileName
+    .trim()
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) {
+    throw new Error('Hosted media fileName cannot be empty or contain path traversal.');
   }
-  return `${cleanBase}/${category}/${encodeURIComponent(slug)}/${encodeURIComponent(cleanFile)}`;
+  const encodedPath = segments.map((s) => encodeURIComponent(s)).join('/');
+  return `${cleanBase}/${category}/${encodeURIComponent(slug)}/${encodedPath}`;
 }
 
 export interface PruneCandidate {
@@ -113,15 +122,33 @@ export interface PruneCandidate {
   reason: string;
 }
 
-function hasPendingPlatformFailure(record: PostedRepoRecord): boolean {
-  if (!record.platforms) return false;
-  return Object.values(record.platforms).some((status) => status !== undefined && status !== 'ok');
+function hasPendingWorkOrFailure(record: PostedRepoRecord): boolean {
+  if (record.queue && record.queue.length > 0) {
+    return true;
+  }
+  if (record.platforms) {
+    if (Object.values(record.platforms).some((status) => status !== undefined && status !== 'ok')) {
+      return true;
+    }
+  }
+  if (record.formats) {
+    for (const fmtMap of Object.values(record.formats)) {
+      if (!fmtMap) continue;
+      if (Object.values(fmtMap).some((status) => status !== undefined && status !== 'ok')) {
+        // Only treat as pending failure if no other format for that same platform+lang succeeded
+        const hasOk = Object.values(fmtMap).some((s) => s === 'ok');
+        if (!hasOk) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
  * Pure helper determining which hosted repo slugs (`cards/<slug>` and `media/<slug>`)
- * are safe to auto-prune because the repo was already announced more than `retentionDays` ago
- * and has no pending failed platform retries.
+ * are safe to auto-prune because the repo was already announced more than `retentionDays` ago,
+ * has no pending failed platform retries, and has no queued second-wave items whose
+ * `dueAt + queueSafetyMarginDays` is still in the future (or still pending).
  */
 export function findPrunableMediaRepos(
   postedState: PostedState,
@@ -130,12 +157,38 @@ export function findPrunableMediaRepos(
     retentionDays?: number;
     nowMs?: number;
     keepSlugs?: readonly string[];
+    queueItems?: readonly Pick<QueueItem, 'repo' | 'status' | 'dueAt'>[];
+    queueSafetyMarginDays?: number;
   } = {},
 ): PruneCandidate[] {
   const retentionDays = Math.max(1, options.retentionDays ?? DEFAULT_MEDIA_RETENTION_DAYS);
   const nowMs = options.nowMs ?? Date.now();
   const keepSet = new Set((options.keepSlugs ?? []).map((s) => s.trim().toLowerCase()));
   const retentionMs = retentionDays * 24 * 60 * 60 * 1000;
+  const safetyMarginMs =
+    Math.max(0, options.queueSafetyMarginDays ?? DEFAULT_QUEUE_SAFETY_MARGIN_DAYS) *
+    24 *
+    60 *
+    60 *
+    1000;
+
+  // Protect any repo that has a pending queue item OR a queue item whose dueAt + safety margin > now
+  for (const q of options.queueItems ?? []) {
+    const qSlug = sanitizeRepoSlug(q.repo).toLowerCase();
+    const rawKey = q.repo.trim().toLowerCase();
+    if (q.status === 'pending') {
+      keepSet.add(qSlug);
+      keepSet.add(rawKey);
+      continue;
+    }
+    if (q.status !== 'cancelled' && q.status !== 'skipped') {
+      const dueMs = Date.parse(q.dueAt);
+      if (Number.isFinite(dueMs) && dueMs + safetyMarginMs > nowMs) {
+        keepSet.add(qSlug);
+        keepSet.add(rawKey);
+      }
+    }
+  }
 
   // Map repo slug (lowercase) -> newest posted record matching that name
   const byName = new Map<string, PostedRepoRecord>();
@@ -167,8 +220,8 @@ export function findPrunableMediaRepos(
       // Never prune media for repos not yet recorded in posted.json
       continue;
     }
-    if (hasPendingPlatformFailure(record)) {
-      // Keep media hosted while a platform retry is still pending
+    if (hasPendingWorkOrFailure(record)) {
+      // Keep media hosted while a platform retry or second-wave queued post is still pending
       continue;
     }
 
@@ -192,7 +245,19 @@ export function findPrunableMediaRepos(
   return prunable.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
-const HOSTABLE_MEDIA_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.srt', '.ass', '.json']);
+const HOSTABLE_MEDIA_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.mp4',
+  '.srt',
+  '.ass',
+  '.json',
+  '.txt',
+]);
+
+const SKIPPED_MEDIA_SUBDIRS = new Set(['cache', 'compare', '.git']);
 
 async function listSubdirectories(dirPath: string): Promise<string[]> {
   try {
@@ -207,6 +272,7 @@ async function copyDirectoryChecked(
   sourceDir: string,
   destDir: string,
   maxFileBytes: number,
+  relPrefix = '',
 ): Promise<{ filesCopied: string[]; totalBytes: number }> {
   let entries;
   try {
@@ -215,15 +281,30 @@ async function copyDirectoryChecked(
     return { filesCopied: [], totalBytes: 0 };
   }
 
-  await mkdir(destDir, { recursive: true });
   const filesCopied: string[] = [];
   let totalBytes = 0;
 
   for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (SKIPPED_MEDIA_SUBDIRS.has(entry.name.toLowerCase())) {
+        continue;
+      }
+      const nextRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+      const nested = await copyDirectoryChecked(
+        path.join(sourceDir, entry.name),
+        path.join(destDir, entry.name),
+        maxFileBytes,
+        nextRel,
+      );
+      filesCopied.push(...nested.filesCopied);
+      totalBytes += nested.totalBytes;
+      continue;
+    }
     if (!entry.isFile()) continue;
     const ext = path.extname(entry.name).toLowerCase();
     if (!HOSTABLE_MEDIA_EXTENSIONS.has(ext)) continue;
-    // Skip raw voiceover wav/mp3 (only host final videos, captions, manifests, and JPEG cards)
+    // Skip raw voiceover wav/mp3 and voice-cache index (only host final videos, captions, manifests, and JPEG cards)
+    if (entry.name.toLowerCase() === 'voice-cache.json') continue;
     const srcFile = path.join(sourceDir, entry.name);
     const info = await stat(srcFile);
     if (info.size > maxFileBytes) {
@@ -231,8 +312,10 @@ async function copyDirectoryChecked(
         `Media file "${srcFile}" is ${(info.size / (1024 * 1024)).toFixed(1)} MB, exceeding GitHub Pages' 100 MB per-file hard limit.`,
       );
     }
+    await mkdir(destDir, { recursive: true });
     await copyFile(srcFile, path.join(destDir, entry.name));
-    filesCopied.push(entry.name);
+    const relPath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+    filesCopied.push(relPath);
     totalBytes += info.size;
   }
 
@@ -266,6 +349,8 @@ export interface StageMediaOptions {
   cardsSourceDir?: string;
   mediaSourceDir?: string;
   postedState?: PostedState;
+  queueItems?: readonly Pick<QueueItem, 'repo' | 'status' | 'dueAt'>[];
+  queueSafetyMarginDays?: number;
   retentionDays?: number;
   nowMs?: number;
   publicBaseUrl?: string;
@@ -329,6 +414,8 @@ export async function syncMediaTreeAndPrune(options: StageMediaOptions): Promise
         retentionDays: options.retentionDays,
         nowMs: options.nowMs,
         keepSlugs: slug ? [slug] : [],
+        queueItems: options.queueItems,
+        queueSafetyMarginDays: options.queueSafetyMarginDays,
       })
     : [];
 
@@ -394,6 +481,8 @@ export interface PublishGhPagesOptions {
   cardsSourceDir?: string;
   mediaSourceDir?: string;
   postedState?: PostedState;
+  queueItems?: readonly Pick<QueueItem, 'repo' | 'status' | 'dueAt'>[];
+  queueSafetyMarginDays?: number;
   retentionDays?: number;
   branch?: string;
   remote?: string;
@@ -435,6 +524,8 @@ export async function publishMediaToGhPages(
         cardsSourceDir: options.cardsSourceDir,
         mediaSourceDir: options.mediaSourceDir,
         postedState: options.postedState,
+        queueItems: options.queueItems,
+        queueSafetyMarginDays: options.queueSafetyMarginDays,
         retentionDays: options.retentionDays,
         publicBaseUrl: options.publicBaseUrl,
       });
@@ -479,6 +570,8 @@ export async function publishMediaToGhPages(
       cardsSourceDir: options.cardsSourceDir,
       mediaSourceDir: options.mediaSourceDir,
       postedState: options.postedState,
+      queueItems: options.queueItems,
+      queueSafetyMarginDays: options.queueSafetyMarginDays,
       retentionDays: options.retentionDays,
       publicBaseUrl: options.publicBaseUrl,
     });

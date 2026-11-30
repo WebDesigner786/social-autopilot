@@ -14,17 +14,43 @@ import {
 import {
   getBrandAvatarPath,
   getBriefsDir,
+  getCaptionAlignEnv,
   getCardsBranch,
   getCardsDir,
   getCardsRepo,
+  getFfmpegPath,
   getGeminiApiKey,
   getGeminiModel,
+  getGeminiTtsModel,
+  getGeminiTtsVoice,
   getGitHubToken,
   getGitHubUsername,
+  getLangPlanEnv,
+  getMaxGeminiTtsCallsPerRun,
+  getMaxPostsPerPlatformPerDayEnv,
+  getMaxTtsCallsPerRun,
   getMediaDir,
   getMediaPublicBaseUrl,
+  getPiperBin,
+  getPiperModelPath,
+  getPiperModelPathEn,
+  getPiperModelPathUr,
+  getPostingTimeZoneEnv,
+  getPostingWindowLocalEnv,
+  getPronunciationPath,
+  getQueueFilePath,
+  getSecondWaveDelayHoursEnv,
+  getSecondWavePlatformsEnv,
   getStateFilePath,
+  getUrduCaptionScriptMode,
+  getVideoAvatarClip,
+  getVideoMusicTrack,
+  getVoiceName,
+  getVoicePitch,
+  getVoiceProviderEnv,
+  getVoiceRate,
   isDryRun,
+  isRenderVideosEnabled,
   loadDotEnv,
 } from './env.js';
 import {
@@ -35,37 +61,93 @@ import {
   resolveLiveUrl,
   type FetchLike,
 } from './github.js';
+import {
+  addHoursIso,
+  DEFAULT_SECOND_WAVE_PLATFORMS,
+  parseLangPlan,
+  parseSecondWaveDelayHours,
+  resolveRunLanguagePlan,
+  VARIANT_LANGS,
+  type VariantLang,
+} from './lang-plan.js';
 import { buildHostedMediaUrl, resolveMediaPublicBaseUrl } from './media-host.js';
+import {
+  buildGitHubActionsRunUrl,
+  notifyDraftsReady,
+  notifyDuplicateCaptionBlocked,
+  notifyFailed,
+  notifyFormatFallback,
+  notifyPlanBApproved,
+  notifyPublished,
+  notifyVariantFallback,
+  type VariantScheduleSummary,
+} from './notify.js';
 import {
   ALL_PLATFORMS,
   PLATFORM_NAMES,
+  POST_MEDIA_FORMATS,
   type PlatformName,
   type PlatformPostPayload,
   type PlatformPublisher,
   type PostMediaFormat,
 } from './platforms/index.js';
 import {
-  buildGitHubActionsRunUrl,
-  notifyDraftsReady,
-  notifyFailed,
-  notifyFormatFallback,
-  notifyPublished,
-} from './notify.js';
+  buildScheduledQueueItems,
+  loadQueue,
+  saveQueue,
+  type NewQueueItemSeed,
+  type QueueItem,
+} from './queue.js';
 import { redactErrorMessage, redactText } from './redact.js';
 import {
+  DEFAULT_POSTING_TIMEZONE,
+  formatLocalDateTime,
+  parseMaxPostsPerPlatformPerDay,
+  parsePostingWindow,
+  scheduleDueTimesWithDailyCap,
+  validateTimeZone,
+  type ExistingScheduledSlot,
+} from './schedule.js';
+import {
+  buildDistinctSecondWaveCaption,
+  enforceCaptionSimilarityGuard,
+} from './similarity.js';
+import {
+  formatVariantKey,
+  getDueSecondWaveRepoEntries,
   getRetryableRepoEntries,
   isPlatformSucceeded,
+  isPlatformVariantSucceeded,
   loadState,
   mergePublishResultsIntoState,
   saveState,
+  type FormatStatusMap,
   type PlatformFormatStatuses,
   type PlatformStatuses,
+  type QueuedVariantPost,
 } from './state.js';
+import {
+  discoverVariantVideos,
+  renderLanguageVariants,
+  resolvePlatformCaptionForLang,
+  type RenderLanguageVariantsOptions,
+} from './variants.js';
+import {
+  normalizeCaptionAlignMode,
+  normalizeVoiceProviderMode,
+  TtsCallBudget,
+  type CommandRunner,
+  type TtsProvider,
+} from './voice.js';
 
 export const DEFAULT_DRAFTS_FILE = 'drafts.json';
 export const MAX_CANDIDATES_PER_RUN = 1;
 
-export type SelectionReason = 'new-candidate' | 'retry-failed-platforms' | 'forced';
+export type SelectionReason =
+  | 'new-candidate'
+  | 'retry-failed-platforms'
+  | 'second-wave'
+  | 'forced';
 
 const cardAssetMetaSchema = z.object({
   fileName: z.string().min(1),
@@ -86,8 +168,63 @@ const videoAssetMetaSchema = z.object({
   height: z.number().int().positive().optional(),
 });
 
+const variantVideoSetSchema = z.object({
+  vertical: videoAssetMetaSchema.optional(),
+  landscape: videoAssetMetaSchema.optional(),
+  teaser: videoAssetMetaSchema.optional(),
+});
+
+const variantDraftMetaSchema = z.object({
+  lang: z.enum(VARIANT_LANGS),
+  status: z.enum(['ready', 'fallback', 'failed', 'cards-only']),
+  captionScriptMode: z.enum(['english', 'urdu-script', 'roman-ur', 'roman-ur-fallback']).optional(),
+  captionFallbackReason: z.string().optional(),
+  voiceProvider: z.string().optional(),
+  voiceName: z.string().optional(),
+  voiceCacheHit: z.boolean().optional(),
+  captionTextPath: z.string().optional(),
+  fallbackToLang: z.enum(VARIANT_LANGS).optional(),
+  fallbackToCarousel: z.boolean().optional(),
+  error: z.string().optional(),
+  videos: variantVideoSetSchema.optional(),
+});
+
+const draftLanguagePlanSchema = z.object({
+  secondWaveDelayHours: z.number().positive(),
+  postingWindowLocal: z.string().min(1).optional(),
+  timeZone: z.string().min(1).optional(),
+  maxPostsPerPlatformPerDay: z.number().int().min(1).optional(),
+  activeAssignments: z.array(
+    z.object({
+      platform: z.enum(PLATFORM_NAMES),
+      lang: z.enum(VARIANT_LANGS),
+      wave: z.number().int().min(1),
+      scheduledFor: z.literal('now'),
+      source: z.enum(['wave-1', 'retry', 'second-wave']),
+      coverImageUrl: z.string().optional(),
+    }),
+  ),
+  queuedWave2: z.array(
+    z.object({
+      platform: z.enum(PLATFORM_NAMES),
+      lang: z.enum(VARIANT_LANGS),
+      wave: z.number().int().min(1),
+      notBefore: z.string().min(1),
+      delayHours: z.number().positive(),
+      format: z.enum(POST_MEDIA_FORMATS).optional(),
+      hook: z.string().optional(),
+      caption: z.string().optional(),
+      coverImageUrl: z.string().optional(),
+    }),
+  ),
+  variants: z.object({
+    en: variantDraftMetaSchema.optional(),
+    ur: variantDraftMetaSchema.optional(),
+  }),
+});
+
 const draftItemSchema = z.object({
-  selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'forced']),
+  selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'second-wave', 'forced']),
   repo: z.object({
     id: z.number().int().positive(),
     name: z.string().min(1),
@@ -126,13 +263,8 @@ const draftItemSchema = z.object({
     story: cardAssetMetaSchema.optional(),
     carousel: z.array(cardAssetMetaSchema).optional(),
   }),
-  videos: z
-    .object({
-      vertical: videoAssetMetaSchema.optional(),
-      landscape: videoAssetMetaSchema.optional(),
-      teaser: videoAssetMetaSchema.optional(),
-    })
-    .optional(),
+  videos: variantVideoSetSchema.optional(),
+  languagePlan: draftLanguagePlanSchema.optional(),
   alreadySucceededPlatforms: z.array(z.enum(PLATFORM_NAMES)),
 });
 
@@ -153,15 +285,26 @@ export interface PrepareOptions {
   geminiApiKey?: string;
   geminiModel?: string;
   statePath: string;
+  queuePath?: string;
   draftsPath: string;
   cardsDir: string;
   briefsDir?: string;
   mediaDir?: string;
+  fontsDir?: string;
   mediaPublicBaseUrl?: string;
   cardsRepo: string;
   cardsBranch: string;
   dryRun: boolean;
   forcedRepo?: string;
+  /** Override whether prepare actively renders language variant videos (defaults to env RENDER_VIDEOS=true when not mocked) */
+  renderVideos?: boolean;
+  skipCapture?: boolean;
+  providersByLang?: Partial<Record<VariantLang, readonly TtsProvider[]>>;
+  runCommand?: CommandRunner;
+  captureFn?: RenderLanguageVariantsOptions['captureFn'];
+  maxTotalRenderMs?: number;
+  nowIso?: string;
+  rng?: () => number;
   env?: NodeJS.ProcessEnv;
   platforms?: readonly PlatformPublisher[];
   fetchFn?: FetchLike;
@@ -179,9 +322,11 @@ export interface PrepareResult {
 
 export interface PlatformExecutionRecord {
   platform: PlatformName;
+  lang?: VariantLang;
   action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
   format?: PostMediaFormat;
   fallbackFrom?: { format: PostMediaFormat; reason: string };
+  queuedNext?: { lang: VariantLang; notBefore: string };
   stateStatus?: string;
   detail: string;
   postUrl?: string;
@@ -197,8 +342,11 @@ export interface RepoPublishReport {
 
 export interface PublishOptions {
   statePath: string;
+  queuePath?: string;
   draftsPath: string;
   dryRun: boolean;
+  nowIso?: string;
+  rng?: () => number;
   env?: NodeJS.ProcessEnv;
   platforms?: readonly PlatformPublisher[];
   notifyFetchFn?: FetchLike;
@@ -210,7 +358,23 @@ export interface PublishResult {
   reports: RepoPublishReport[];
   hasFailures: boolean;
   stateUpdated: boolean;
+  queueUpdated: boolean;
+  queuedItems: QueueItem[];
   summaryMarkdown: string;
+}
+
+function resolveQueuePathForRun(
+  explicitQueuePath: string | undefined,
+  statePath: string,
+  env: NodeJS.ProcessEnv,
+): string {
+  if (explicitQueuePath?.trim()) {
+    return path.resolve(explicitQueuePath);
+  }
+  if (env.QUEUE_FILE?.trim()) {
+    return path.resolve(env.QUEUE_FILE.trim());
+  }
+  return path.join(path.dirname(path.resolve(statePath)), 'queue.json');
 }
 
 export function resolveXText(templateText: string, primaryLink: string): string {
@@ -237,8 +401,54 @@ export function parseForcedRepoInput(
   return { owner: defaultOwner, repoName: trimmed };
 }
 
+export function buildVariantScheduleSummaries(item: DraftItem): VariantScheduleSummary[] {
+  const lp = item.languagePlan;
+  if (!lp) return [];
+
+  const langs = new Set<VariantLang>();
+  for (const a of lp.activeAssignments) langs.add(a.lang);
+  for (const q of lp.queuedWave2) langs.add(q.lang);
+  for (const key of Object.keys(lp.variants)) {
+    if (key === 'en' || key === 'ur') langs.add(key);
+  }
+
+  const summaries: VariantScheduleSummary[] = [];
+  for (const lang of langs) {
+    const meta = lp.variants[lang];
+    const targetsNow = lp.activeAssignments
+      .filter((a) => a.lang === lang)
+      .map((a) => a.platform);
+    const queuedLater = lp.queuedWave2
+      .filter((q) => q.lang === lang)
+      .map((q) => ({ platform: q.platform, notBefore: q.notBefore, wave: q.wave }));
+
+    let fallbackNote: string | undefined;
+    if (meta?.fallbackToLang) {
+      fallbackNote = `fallback -> using ${meta.fallbackToLang} video (${meta.error ?? 'render failed'})`;
+    } else if (meta?.fallbackToCarousel) {
+      fallbackNote = `fallback -> carousel/cards (${meta.error ?? 'render failed'})`;
+    } else if (meta?.captionFallbackReason) {
+      fallbackNote = `captions -> Roman Urdu (${meta.captionFallbackReason})`;
+    }
+
+    summaries.push({
+      lang,
+      status: meta?.status ?? 'cards-only',
+      captionMode: meta?.captionScriptMode,
+      targetsNow,
+      queuedLater,
+      videoUrl: meta?.videos?.vertical?.publicUrl ?? meta?.videos?.landscape?.publicUrl,
+      fallbackNote,
+    });
+  }
+
+  return summaries;
+}
+
 export function formatPrepareStepSummary(drafts: DraftsFile): string {
-  const modeBadge = drafts.dryRun ? 'DRY RUN (no cards committed, publish will not post)' : 'LIVE (awaiting production approval)';
+  const modeBadge = drafts.dryRun
+    ? 'DRY RUN (no cards committed, publish will not post)'
+    : 'LIVE (awaiting production approval)';
   const lines: string[] = [
     '## Social Autopilot — Prepare Summary',
     '',
@@ -251,7 +461,7 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
   }
 
   if (drafts.items.length === 0) {
-    lines.push('', 'No new eligible repositories or pending platform retries found. Publish job will be skipped.');
+    lines.push('', 'No new eligible repositories, pending retries, or due second-wave posts found. Publish job will be skipped.');
     return `${lines.join('\n')}\n`;
   }
 
@@ -273,8 +483,46 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
 
     if (item.alreadySucceededPlatforms.length > 0) {
       lines.push(
-        `- **Already posted (will skip for idempotency):** ${item.alreadySucceededPlatforms.map((p) => `\`${p}\``).join(', ')}`,
+        `- **Already posted (legacy/all-waves check):** ${item.alreadySucceededPlatforms.map((p) => `\`${p}\``).join(', ')}`,
       );
+    }
+
+    const schedule = buildVariantScheduleSummaries(item);
+    if (schedule.length > 0) {
+      const tz = item.languagePlan?.timeZone ?? DEFAULT_POSTING_TIMEZONE;
+      const winLabel = item.languagePlan?.postingWindowLocal ?? '19:00-21:30';
+      const capLabel = item.languagePlan?.maxPostsPerPlatformPerDay ?? 1;
+      lines.push(
+        '',
+        '#### Multi-Language Variants & Plan B Schedule (Approve Once for Both Waves)',
+        '',
+        `> Posting window: \`${winLabel}\` (\`${tz}\`) · Daily cap across all repos: \`${capLabel}/platform/day\``,
+        '',
+        `| Variant | Status / Captions | Target Platforms (Wave 1 — NOW) | Queued Wave 2 (${tz} / UTC) | Video / Notes |`,
+        '| --- | --- | --- | --- | --- |',
+      );
+      for (const s of schedule) {
+        const meta = item.languagePlan?.variants[s.lang];
+        const statusCell = `\`${s.status}\`${s.captionMode ? ` (\`${s.captionMode}\`)` : ''}`;
+        const nowCell =
+          s.targetsNow.length > 0 ? s.targetsNow.map((p) => `\`${p}\``).join(', ') : '_None this run_';
+        const laterCell =
+          s.queuedLater.length > 0
+            ? s.queuedLater
+                .map(
+                  (q) =>
+                    `\`${q.platform}\` (wave ${q.wave}, ${formatLocalDateTime(q.notBefore, tz)} / \`${q.notBefore}\`)`,
+                )
+                .join('<br>')
+            : '_None_';
+        const links: string[] = [];
+        if (meta?.videos?.vertical) links.push(`[vertical](${meta.videos.vertical.publicUrl})`);
+        if (meta?.videos?.landscape) links.push(`[landscape](${meta.videos.landscape.publicUrl})`);
+        if (meta?.videos?.teaser) links.push(`[teaser](${meta.videos.teaser.publicUrl})`);
+        const noteStr = s.fallbackNote ? `_${s.fallbackNote}_` : '';
+        const videoCell = [...links, noteStr].filter(Boolean).join(' · ') || '_Cards / Carousel_';
+        lines.push(`| **${s.lang.toUpperCase()}** | ${statusCell} | ${nowCell} | ${laterCell} | ${videoCell} |`);
+      }
     }
 
     lines.push(
@@ -363,14 +611,17 @@ export function formatPublishStepSummary(reports: readonly RepoPublishReport[], 
       '',
       `### \`${report.fullName}\` (state updated: \`${report.stateUpdated}\`)`,
       '',
-      '| Platform | Action | Recorded Status | Detail |',
-      '| --- | --- | --- | --- |',
+      '| Platform | Variant | Action | Recorded Status | Detail |',
+      '| --- | --- | --- | --- | --- |',
     );
 
     for (const row of report.results) {
       const linkPart = row.postUrl ? ` ([post](${row.postUrl}))` : '';
+      const queuePart = row.queuedNext
+        ? ` · queued \`${row.queuedNext.lang}\` after \`${row.queuedNext.notBefore}\``
+        : '';
       lines.push(
-        `| ${row.platform} | \`${row.action}\` | ${row.stateStatus ? `\`${row.stateStatus}\`` : '—'} | ${row.detail}${linkPart} |`,
+        `| ${row.platform} | ${row.lang ? `\`${row.lang}\`` : '—'} | \`${row.action}\` | ${row.stateStatus ? `\`${row.stateStatus}\`` : '—'} | ${row.detail}${linkPart}${queuePart} |`,
       );
     }
   }
@@ -396,7 +647,7 @@ interface SelectedRepoTarget {
   selectionReason: SelectionReason;
   owner: string;
   repoName: string;
-  defaultBranch?: string;
+  failedVariants?: Array<{ platform: PlatformName; lang: VariantLang }>;
 }
 
 export async function runPrepare(options: PrepareOptions): Promise<PrepareResult> {
@@ -404,6 +655,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   const log = options.logger ?? ((msg: string) => console.error(msg));
   const platforms = options.platforms ?? ALL_PLATFORMS;
   const username = options.username?.trim() || getGitHubUsername(env);
+  const nowIso = options.nowIso ?? new Date().toISOString();
 
   // Refuse to run if state/posted.json does not exist yet.
   const postedState = await loadState(options.statePath);
@@ -411,6 +663,17 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   const enabledPlatformNames = platforms
     .filter((platform) => platform.isEnabled(env))
     .map((platform) => platform.name);
+
+  const secondWavePlatformsRaw = getSecondWavePlatformsEnv(env) ?? DEFAULT_SECOND_WAVE_PLATFORMS;
+  const langPlan = parseLangPlan(getLangPlanEnv(env), secondWavePlatformsRaw);
+  const secondWaveDelayHours = parseSecondWaveDelayHours(getSecondWaveDelayHoursEnv(env));
+  const postingWindow = parsePostingWindow(getPostingWindowLocalEnv(env));
+  const postingTimeZone = validateTimeZone(getPostingTimeZoneEnv(env));
+  const maxPostsPerPlatformPerDay = parseMaxPostsPerPlatformPerDay(
+    getMaxPostsPerPlatformPerDayEnv(env),
+  );
+  const queuePath = resolveQueuePathForRun(options.queuePath, options.statePath, env);
+  const existingQueueFile = await loadQueue(queuePath);
 
   let target: SelectedRepoTarget | null = null;
   const forcedRepo = options.forcedRepo?.trim() || null;
@@ -433,22 +696,36 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         selectionReason: 'retry-failed-platforms',
         owner: username,
         repoName: firstRetry.record.name,
+        failedVariants: firstRetry.failedVariants,
       };
     } else {
-      const candidates = await detectCandidates({
-        username,
-        token: options.githubToken,
-        postedState,
-        fetchFn: options.fetchFn,
-      });
-      const firstCandidate = candidates[0];
-      if (firstCandidate) {
-        const [owner, repoName] = firstCandidate.fullName.split('/');
+      const dueSecondWave = getDueSecondWaveRepoEntries(postedState, enabledPlatformNames, nowIso);
+      const firstDue = dueSecondWave[0];
+      if (firstDue) {
+        log(
+          `Found due second-wave repo "${firstDue.record.name}" (${firstDue.dueItems.map((d) => `${d.platform}:${d.lang}`).join(', ')}).`,
+        );
         target = {
-          selectionReason: 'new-candidate',
-          owner: owner || username,
-          repoName: repoName || firstCandidate.name,
+          selectionReason: 'second-wave',
+          owner: username,
+          repoName: firstDue.record.name,
         };
+      } else {
+        const candidates = await detectCandidates({
+          username,
+          token: options.githubToken,
+          postedState,
+          fetchFn: options.fetchFn,
+        });
+        const firstCandidate = candidates[0];
+        if (firstCandidate) {
+          const [owner, repoName] = firstCandidate.fullName.split('/');
+          target = {
+            selectionReason: 'new-candidate',
+            owner: owner || username,
+            repoName: repoName || firstCandidate.name,
+          };
+        }
       }
     }
   }
@@ -536,6 +813,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     );
 
     const primaryLink = getPrimaryLink({ homepageUrl: liveUrl, repoUrl: repo.html_url });
+    const xResolvedText = resolveXText(copyResult.copy.x, primaryLink);
     const existingRecord = postedState[String(repo.id)];
     const alreadySucceededPlatforms = PLATFORM_NAMES.filter((platform) =>
       isPlatformSucceeded(existingRecord, platform),
@@ -558,51 +836,346 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     const resolveCardUrl = (fileName: string, fallbackUrl: string) =>
       hostedBaseUrl ? buildHostedMediaUrl(hostedBaseUrl, 'cards', repo.name, fileName) : fallbackUrl;
 
-    // Auto-discover rendered videos under media/<repo>/ (if generated via npm run video)
-    const slug = sanitizeRepoSlug(repo.name);
     const mediaRoot = path.resolve(options.mediaDir ?? getMediaDir(env));
-    const repoMediaDir = path.join(mediaRoot, slug);
     const videoBaseUrl =
-      hostedBaseUrl ??
-      resolveMediaPublicBaseUrl({ repoSlug: options.cardsRepo, env });
+      hostedBaseUrl ?? resolveMediaPublicBaseUrl({ repoSlug: options.cardsRepo, env });
 
-    const discoverVideo = async (
-      fileName: 'vertical.mp4' | 'landscape.mp4' | 'teaser-15s.mp4',
-      defaultWidth: number,
-      defaultHeight: number,
-    ) => {
-      const fullPath = path.join(repoMediaDir, fileName);
-      try {
-        const info = await stat(fullPath);
-        if (info.isFile() && info.size > 0) {
-          return {
-            fileName,
-            filePath: fullPath,
-            publicUrl: buildHostedMediaUrl(videoBaseUrl, 'media', repo.name, fileName),
-            bytes: info.size,
-            width: defaultWidth,
-            height: defaultHeight,
-          };
-        }
-      } catch {
-        // Video not rendered yet
+    // Resolve active language assignments + Wave-2 queue plan for this run
+    const planningPlatforms = enabledPlatformNames.length > 0 ? enabledPlatformNames : PLATFORM_NAMES;
+    const failedVariantsForPlan =
+      target.failedVariants ??
+      (existingRecord?.platforms
+        ? (Object.entries(existingRecord.platforms)
+            .filter(([, status]) => status && status !== 'ok')
+            .map(([p]) => ({
+              platform: p as PlatformName,
+              lang: (langPlan[p as PlatformName]?.[0] ?? 'en') as VariantLang,
+            })) as Array<{ platform: PlatformName; lang: VariantLang }>)
+        : []);
+
+    const resolvedPlan = resolveRunLanguagePlan({
+      enabledPlatforms: planningPlatforms,
+      langPlan,
+      secondWaveDelayHours,
+      nowIso,
+      selectionReason: target.selectionReason,
+      existingQueue: existingRecord?.queue,
+      failedVariants: failedVariantsForPlan,
+      isVariantSucceeded: (platform, lang) =>
+        isPlatformVariantSucceeded(existingRecord, platform, lang),
+    });
+
+    const runUrl = buildGitHubActionsRunUrl(env);
+    const shouldRenderVideos =
+      options.renderVideos !== undefined
+        ? options.renderVideos
+        : isRenderVideosEnabled(env) && !options.fetchFn;
+
+    // Render languages needed for BOTH Wave 1 and planned Wave 2 so single approval covers both waves
+    const languagesToRender: VariantLang[] = [];
+    for (const l of [
+      ...resolvedPlan.requiredLanguages,
+      ...resolvedPlan.queuedWave2.map((q) => q.lang),
+    ]) {
+      if (!languagesToRender.includes(l)) languagesToRender.push(l);
+    }
+
+    const variantMetaMap: Record<string, z.infer<typeof variantDraftMetaSchema>> = {};
+
+    if (shouldRenderVideos && projectBrief && languagesToRender.length > 0) {
+      const ttsBudget = new TtsCallBudget({
+        maxTotalCalls: getMaxTtsCallsPerRun(env),
+        maxGeminiCalls: getMaxGeminiTtsCallsPerRun(env),
+      });
+
+      const rendered = await renderLanguageVariants(
+        {
+          repoName: repo.name,
+          repoOwner: target.owner,
+          fullName: repo.full_name,
+          repoUrl: repo.html_url,
+          homepageUrl: liveUrl,
+          primaryLink,
+          brief: projectBrief,
+          copy: copyResult.copy,
+          xResolvedText,
+          languages: languagesToRender,
+        },
+        {
+          mediaDir: mediaRoot,
+          cardsDir: options.cardsDir,
+          fontsDir: options.fontsDir,
+          videoBaseUrl,
+          dryRun: options.dryRun,
+          skipCapture: options.skipCapture,
+          geminiApiKey: options.geminiApiKey,
+          geminiModel: options.geminiModel,
+          providerMode: normalizeVoiceProviderMode(getVoiceProviderEnv(env)),
+          providersByLang: options.providersByLang,
+          voiceOverride: getVoiceName(env),
+          voiceRate: getVoiceRate(env),
+          voicePitch: getVoicePitch(env),
+          pronunciationPath: getPronunciationPath(env),
+          captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv(env)),
+          urduCaptionScriptMode: getUrduCaptionScriptMode(env),
+          edgeOptions: {
+            voiceOverride: getVoiceName(env),
+            rate: getVoiceRate(env),
+            pitch: getVoicePitch(env),
+          },
+          piperOptions: {
+            piperBin: getPiperBin(env),
+            modelPath: getPiperModelPath(env),
+            modelPathEn: getPiperModelPathEn(env),
+            modelPathUr: getPiperModelPathUr(env),
+            rate: getVoiceRate(env),
+          },
+          geminiTtsOptions: {
+            apiKey: options.geminiApiKey,
+            model: getGeminiTtsModel(env),
+            voice: getGeminiTtsVoice(env),
+            rate: getVoiceRate(env),
+          },
+          musicTrack: getVideoMusicTrack(env),
+          avatarPath: getBrandAvatarPath(env),
+          avatarClipPath: getVideoAvatarClip(env),
+          allowedOwner: username,
+          ffmpegPath: getFfmpegPath(env),
+          ttsBudget,
+          maxTotalRenderMs: options.maxTotalRenderMs,
+          fetchFn: options.fetchFn,
+          runCommand: options.runCommand,
+          captureFn: options.captureFn,
+          onProgress: log,
+          onVariantFallback: async (alert) => {
+            if (!options.dryRun) {
+              await notifyVariantFallback(
+                {
+                  ...alert,
+                  runUrl,
+                },
+                { env, fetchFn: options.notifyFetchFn, logger: log },
+              );
+            }
+          },
+        },
+      );
+
+      for (const [langKey, v] of Object.entries(rendered.variants)) {
+        if (!v) continue;
+        variantMetaMap[langKey] = {
+          lang: v.lang,
+          status: v.status,
+          ...(v.captionScriptMode ? { captionScriptMode: v.captionScriptMode } : {}),
+          ...(v.captionFallbackReason ? { captionFallbackReason: v.captionFallbackReason } : {}),
+          ...(v.voiceProvider ? { voiceProvider: v.voiceProvider } : {}),
+          ...(v.voiceName ? { voiceName: v.voiceName } : {}),
+          ...(v.voiceCacheHit !== undefined ? { voiceCacheHit: v.voiceCacheHit } : {}),
+          ...(v.captionTextPath ? { captionTextPath: v.captionTextPath } : {}),
+          ...(v.fallbackToLang ? { fallbackToLang: v.fallbackToLang } : {}),
+          ...(v.fallbackToCarousel ? { fallbackToCarousel: v.fallbackToCarousel } : {}),
+          ...(v.error ? { error: v.error } : {}),
+          ...(v.videos ? { videos: v.videos } : {}),
+        };
       }
-      return undefined;
-    };
+    } else {
+      // Discover any pre-rendered variant videos under media/<repo>/<lang>/ (or legacy media/<repo>/)
+      const langsToCheck = new Set<VariantLang>([
+        ...resolvedPlan.requiredLanguages,
+        ...resolvedPlan.queuedWave2.map((q) => q.lang),
+      ]);
+      for (const lang of langsToCheck) {
+        const discovered = await discoverVariantVideos(mediaRoot, repo.name, lang, videoBaseUrl);
+        variantMetaMap[lang] = {
+          lang,
+          status: discovered.videos ? 'ready' : 'cards-only',
+          ...(discovered.captionScriptMode ? { captionScriptMode: discovered.captionScriptMode } : {}),
+          ...(discovered.captionFallbackReason
+            ? { captionFallbackReason: discovered.captionFallbackReason }
+            : {}),
+          ...(discovered.captionTextPath ? { captionTextPath: discovered.captionTextPath } : {}),
+          ...(discovered.videos ? { videos: discovered.videos } : {}),
+        };
+      }
+    }
 
-    const [verticalVid, landscapeVid, teaserVid] = await Promise.all([
-      discoverVideo('vertical.mp4', 1080, 1920),
-      discoverVideo('landscape.mp4', 1920, 1080),
-      discoverVideo('teaser-15s.mp4', 1080, 1920),
-    ]);
-    const discoveredVideos =
-      verticalVid || landscapeVid || teaserVid
-        ? {
-            ...(verticalVid ? { vertical: verticalVid } : {}),
-            ...(landscapeVid ? { landscape: landscapeVid } : {}),
-            ...(teaserVid ? { teaser: teaserVid } : {}),
+    // Backwards-compatible top-level `videos` (points to first active variant with videos, or legacy folder)
+    let topLevelVideos: z.infer<typeof variantVideoSetSchema> | undefined;
+    for (const lang of resolvedPlan.requiredLanguages) {
+      const v = variantMetaMap[lang]?.videos;
+      if (v) {
+        topLevelVideos = v;
+        break;
+      }
+    }
+    if (!topLevelVideos) {
+      const slug = sanitizeRepoSlug(repo.name);
+      const repoMediaDir = path.join(mediaRoot, slug);
+      const discoverLegacy = async (
+        fileName: 'vertical.mp4' | 'landscape.mp4' | 'teaser-15s.mp4',
+        defaultWidth: number,
+        defaultHeight: number,
+      ) => {
+        const fullPath = path.join(repoMediaDir, fileName);
+        try {
+          const info = await stat(fullPath);
+          if (info.isFile() && info.size > 0) {
+            return {
+              fileName,
+              filePath: fullPath,
+              publicUrl: buildHostedMediaUrl(videoBaseUrl, 'media', repo.name, fileName),
+              bytes: info.size,
+              width: defaultWidth,
+              height: defaultHeight,
+            };
           }
+        } catch {
+          // Not rendered
+        }
+        return undefined;
+      };
+      const [verticalVid, landscapeVid, teaserVid] = await Promise.all([
+        discoverLegacy('vertical.mp4', 1080, 1920),
+        discoverLegacy('landscape.mp4', 1920, 1080),
+        discoverLegacy('teaser-15s.mp4', 1080, 1920),
+      ]);
+      if (verticalVid || landscapeVid || teaserVid) {
+        topLevelVideos = {
+          ...(verticalVid ? { vertical: verticalVid } : {}),
+          ...(landscapeVid ? { landscape: landscapeVid } : {}),
+          ...(teaserVid ? { teaser: teaserVid } : {}),
+        };
+      }
+    }
+
+    // Compute distinct covers (Wave 1 vs Wave 2), Plan B Asia/Karachi scheduled times with daily cap,
+    // and distinct Wave-2 captions/hooks passing the anti-duplicate similarity guard.
+    const storyPublicUrl = resolveCardUrl(cardsResult.story.fileName, cardsResult.story.publicUrl);
+    const carouselPublicUrls = cardsResult.carousel.map((slide) =>
+      resolveCardUrl(slide.fileName, slide.publicUrl),
+    );
+    const portraitPublicUrl = resolveCardUrl(
+      cardsResult.portrait.fileName,
+      cardsResult.portrait.publicUrl,
+    );
+    const wave1CoverUrl = storyPublicUrl || carouselPublicUrls[0] || portraitPublicUrl;
+    const wave2CoverUrl =
+      carouselPublicUrls[1] || carouselPublicUrls[2] || portraitPublicUrl || storyPublicUrl;
+
+    const activeAssignmentsWithCover = resolvedPlan.activeAssignments.map((a) => ({
+      ...a,
+      coverImageUrl: a.wave === 1 ? wave1CoverUrl : wave2CoverUrl,
+    }));
+
+    const occupiedSlots: ExistingScheduledSlot[] = [
+      ...existingQueueFile.items
+        .filter((i) => i.status === 'pending' || i.status === 'done')
+        .map((i) => ({ platform: i.platform, dueAt: i.completedAt ?? i.dueAt })),
+      ...resolvedPlan.activeAssignments.map((a) => ({
+        platform: a.platform,
+        dueAt: nowIso,
+      })),
+    ];
+
+    const scheduledWave2Raw = scheduleDueTimesWithDailyCap(
+      resolvedPlan.queuedWave2.map((q) => ({
+        ...q,
+        earliestIso: addHoursIso(nowIso, q.delayHours),
+        createdAt: nowIso,
+      })),
+      occupiedSlots,
+      {
+        window: postingWindow,
+        timeZone: postingTimeZone,
+        maxPostsPerPlatformPerDay,
+        rng: options.rng,
+      },
+    );
+
+    const plannedWave2Detailed: z.infer<typeof draftLanguagePlanSchema>['queuedWave2'] = [];
+    for (const q of scheduledWave2Raw) {
+      const wave1Assignment = resolvedPlan.activeAssignments.find(
+        (a) => a.platform === q.platform,
+      );
+      const wave1Caption = wave1Assignment
+        ? resolvePlatformCaptionForLang(
+            copyResult.copy,
+            xResolvedText,
+            primaryLink,
+            q.platform,
+            wave1Assignment.lang,
+          )
         : undefined;
+
+      const distinctWave2 = buildDistinctSecondWaveCaption(
+        {
+          repoName: repo.name,
+          cardTitle: copyResult.copy.cardTitle,
+          cardTagline: copyResult.copy.cardTagline,
+          primaryLink,
+          platform: q.platform,
+          language: q.lang,
+          hashtags: copyResult.copy.hashtags,
+          brief: projectBrief,
+        },
+        1,
+      );
+
+      const guard = await enforceCaptionSimilarityGuard({
+        wave1Caption,
+        candidateCaption: distinctWave2.caption,
+        candidateHook: distinctWave2.hook,
+        regenerateOnce: () =>
+          buildDistinctSecondWaveCaption(
+            {
+              repoName: repo.name,
+              cardTitle: copyResult.copy.cardTitle,
+              cardTagline: copyResult.copy.cardTagline,
+              primaryLink,
+              platform: q.platform,
+              language: q.lang,
+              hashtags: copyResult.copy.hashtags,
+              brief: projectBrief,
+            },
+            2,
+          ),
+      });
+
+      if (!guard.allowed && !options.dryRun) {
+        await notifyDuplicateCaptionBlocked(
+          {
+            repoFullName: repo.full_name,
+            platform: q.platform,
+            language: q.lang,
+            initialScore: guard.initialSimilarity.score,
+            finalScore: guard.finalSimilarity.score,
+            threshold: guard.finalSimilarity.threshold,
+            runUrl,
+          },
+          { env, fetchFn: options.notifyFetchFn, logger: log },
+        );
+      }
+
+      const vMeta = variantMetaMap[q.lang];
+      const preferredFmt: PostMediaFormat =
+        vMeta?.videos && !vMeta.fallbackToCarousel
+          ? 'video'
+          : carouselPublicUrls.length >= 2 && q.platform !== 'facebook' && q.platform !== 'x'
+            ? 'carousel'
+            : 'image';
+
+      plannedWave2Detailed.push({
+        platform: q.platform,
+        lang: q.lang,
+        wave: q.wave,
+        notBefore: q.dueAt,
+        delayHours: q.delayHours,
+        format: preferredFmt,
+        hook: guard.hook ?? distinctWave2.hook,
+        caption: guard.caption,
+        coverImageUrl: wave2CoverUrl,
+      });
+    }
 
     items.push({
       selectionReason: target.selectionReason,
@@ -623,7 +1196,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         ? redactText(copyResult.fallbackReason, env, [options.geminiApiKey])
         : undefined,
       copy: copyResult.copy,
-      xResolvedText: resolveXText(copyResult.copy.x, primaryLink),
+      xResolvedText,
       cards: {
         layout: getLayoutDisplayLabel(cardsResult.layout),
         usedLogo: cardsResult.usedLogo,
@@ -636,7 +1209,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: cardsResult.portrait.height,
           bytes: cardsResult.portrait.bytes,
           filePath: cardsResult.portrait.filePath,
-          publicUrl: resolveCardUrl(cardsResult.portrait.fileName, cardsResult.portrait.publicUrl),
+          publicUrl: portraitPublicUrl,
         },
         landscape: {
           fileName: cardsResult.landscape.fileName,
@@ -652,25 +1225,34 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           height: cardsResult.story.height,
           bytes: cardsResult.story.bytes,
           filePath: cardsResult.story.filePath,
-          publicUrl: resolveCardUrl(cardsResult.story.fileName, cardsResult.story.publicUrl),
+          publicUrl: storyPublicUrl,
         },
-        carousel: cardsResult.carousel.map((slide) => ({
+        carousel: cardsResult.carousel.map((slide, idx) => ({
           fileName: slide.fileName,
           width: slide.width,
           height: slide.height,
           bytes: slide.bytes,
           filePath: slide.filePath,
-          publicUrl: resolveCardUrl(slide.fileName, slide.publicUrl),
+          publicUrl: carouselPublicUrls[idx]!,
         })),
       },
-      ...(discoveredVideos ? { videos: discoveredVideos } : {}),
+      ...(topLevelVideos ? { videos: topLevelVideos } : {}),
+      languagePlan: {
+        secondWaveDelayHours: resolvedPlan.secondWaveDelayHours,
+        postingWindowLocal: postingWindow.raw,
+        timeZone: postingTimeZone,
+        maxPostsPerPlatformPerDay,
+        activeAssignments: activeAssignmentsWithCover,
+        queuedWave2: plannedWave2Detailed,
+        variants: variantMetaMap,
+      },
       alreadySucceededPlatforms,
     });
   }
 
   const drafts: DraftsFile = {
     version: 1,
-    generatedAt: new Date().toISOString(),
+    generatedAt: nowIso,
     dryRun: options.dryRun,
     forcedRepo,
     items,
@@ -699,6 +1281,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         previewText: firstItem.xResolvedText,
         portraitUrl: firstItem.cards.portrait.publicUrl,
         landscapeUrl: firstItem.cards.landscape.publicUrl,
+        variantSchedule: buildVariantScheduleSummaries(firstItem),
         runUrl: buildGitHubActionsRunUrl(env),
         dryRun: options.dryRun,
       },
@@ -722,16 +1305,31 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
 function buildPayloadForPlatform(
   item: DraftItem,
   platform: PlatformName,
-  onFallback?: PlatformPostPayload['onFallback'],
+  options: {
+    lang?: VariantLang;
+    coverImageUrl?: string;
+    onFallback?: PlatformPostPayload['onFallback'];
+  } = {},
 ): PlatformPostPayload {
   const { copy } = item;
-  const textByPlatform: Record<PlatformName, string> = {
-    linkedin: copy.linkedin,
-    facebook: copy.facebook,
-    instagram: copy.instagram,
-    x: item.xResolvedText,
-    youtube: copy.facebook,
-  };
+  const lang = options.lang;
+
+  const text = lang
+    ? resolvePlatformCaptionForLang(copy, item.xResolvedText, item.repo.primaryLink, platform, lang)
+    : ({
+        linkedin: copy.linkedin,
+        facebook: copy.facebook,
+        instagram: copy.instagram,
+        x: item.xResolvedText,
+        youtube: copy.facebook,
+      } satisfies Record<PlatformName, string>)[platform];
+
+  const variantMeta = lang ? item.languagePlan?.variants[lang] : undefined;
+  const selectedVideos = lang
+    ? variantMeta?.fallbackToCarousel
+      ? undefined
+      : variantMeta?.videos
+    : item.videos;
 
   return {
     repoId: item.repo.id,
@@ -740,7 +1338,7 @@ function buildPayloadForPlatform(
     repoUrl: item.repo.htmlUrl,
     liveUrl: item.repo.liveUrl,
     primaryLink: item.repo.primaryLink,
-    text: textByPlatform[platform],
+    text,
     hashtags: copy.hashtags,
     cardTitle: copy.cardTitle,
     cardTagline: copy.cardTagline,
@@ -748,32 +1346,33 @@ function buildPayloadForPlatform(
     portraitImageUrl: item.cards.portrait.publicUrl,
     landscapeImagePath: item.cards.landscape.filePath,
     landscapeImageUrl: item.cards.landscape.publicUrl,
+    ...(options.coverImageUrl ? { coverImageUrl: options.coverImageUrl } : {}),
     carouselSlides: item.cards.carousel?.map((slide, idx) => ({
       filePath: slide.filePath,
       publicUrl: slide.publicUrl,
       altText: `${copy.cardTitle} — Slide ${idx + 1}`,
     })),
-    verticalVideo: item.videos?.vertical
+    verticalVideo: selectedVideos?.vertical
       ? {
-          filePath: item.videos.vertical.filePath,
-          publicUrl: item.videos.vertical.publicUrl,
-          bytes: item.videos.vertical.bytes,
-          durationSec: item.videos.vertical.durationSec,
-          width: item.videos.vertical.width,
-          height: item.videos.vertical.height,
+          filePath: selectedVideos.vertical.filePath,
+          publicUrl: selectedVideos.vertical.publicUrl,
+          bytes: selectedVideos.vertical.bytes,
+          durationSec: selectedVideos.vertical.durationSec,
+          width: selectedVideos.vertical.width,
+          height: selectedVideos.vertical.height,
         }
       : undefined,
-    landscapeVideo: item.videos?.landscape
+    landscapeVideo: selectedVideos?.landscape
       ? {
-          filePath: item.videos.landscape.filePath,
-          publicUrl: item.videos.landscape.publicUrl,
-          bytes: item.videos.landscape.bytes,
-          durationSec: item.videos.landscape.durationSec,
-          width: item.videos.landscape.width,
-          height: item.videos.landscape.height,
+          filePath: selectedVideos.landscape.filePath,
+          publicUrl: selectedVideos.landscape.publicUrl,
+          bytes: selectedVideos.landscape.bytes,
+          durationSec: selectedVideos.landscape.durationSec,
+          width: selectedVideos.landscape.width,
+          height: selectedVideos.landscape.height,
         }
       : undefined,
-    onFallback,
+    onFallback: options.onFallback,
   };
 }
 
@@ -787,6 +1386,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
   const env = options.env ?? process.env;
   const log = options.logger ?? ((msg: string) => console.log(msg));
   const platforms = options.platforms ?? ALL_PLATFORMS;
+  const nowIso = options.nowIso ?? new Date().toISOString();
 
   let rawDrafts: string;
   try {
@@ -814,16 +1414,111 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
 
   // Refuse to publish if state/posted.json does not exist yet.
   let postedState = await loadState(options.statePath);
+  const queuePath = resolveQueuePathForRun(options.queuePath, options.statePath, env);
+  let queueFile = await loadQueue(queuePath);
   const reports: RepoPublishReport[] = [];
+  const allQueuedItems: QueueItem[] = [];
   let hasFailures = false;
   let anyStateUpdated = false;
+  let anyQueueUpdated = false;
 
   for (const item of parsedDrafts.data.items) {
     const existingRecord = postedState[String(item.repo.id)];
     const results: PlatformExecutionRecord[] = [];
     const attemptedStatuses: PlatformStatuses = {};
     const attemptedFormats: PlatformFormatStatuses = {};
+    const enqueueItems: QueuedVariantPost[] = [];
+    const completeItems: Array<{ platform: PlatformName; lang: VariantLang }> = [];
+    const planBQueueSeeds: NewQueueItemSeed[] = [];
+    const wave1OccupiedSlots: ExistingScheduledSlot[] = [];
     const runUrl = buildGitHubActionsRunUrl(env);
+    const hasLanguagePlan = Boolean(item.languagePlan);
+    const postingWindow = parsePostingWindow(
+      item.languagePlan?.postingWindowLocal ?? getPostingWindowLocalEnv(env),
+    );
+    const postingTimeZone = validateTimeZone(
+      item.languagePlan?.timeZone ?? getPostingTimeZoneEnv(env),
+    );
+    const maxPostsPerDay =
+      item.languagePlan?.maxPostsPerPlatformPerDay ??
+      parseMaxPostsPerPlatformPerDay(getMaxPostsPerPlatformPerDayEnv(env));
+
+    // Enforce max 1 language variant per platform in this run
+    const activeByPlatform = new Map<
+      PlatformName,
+      NonNullable<DraftItem['languagePlan']>['activeAssignments'][number]
+    >();
+    for (const assignment of item.languagePlan?.activeAssignments ?? []) {
+      if (!activeByPlatform.has(assignment.platform)) {
+        activeByPlatform.set(assignment.platform, assignment);
+      }
+    }
+
+    const buildWave2Seed = (
+      platform: PlatformName,
+      wave1Lang: VariantLang,
+      wave1Caption: string,
+      wave1PostUrl: string | undefined,
+      nextWave: NonNullable<DraftItem['languagePlan']>['queuedWave2'][number],
+    ): NewQueueItemSeed => {
+      const vMeta = item.languagePlan?.variants[nextWave.lang];
+      const useVideos = vMeta?.videos && !vMeta.fallbackToCarousel ? vMeta.videos : undefined;
+      const preferredFmt: PostMediaFormat =
+        nextWave.format ??
+        (useVideos
+          ? 'video'
+          : item.cards.carousel && item.cards.carousel.length >= 2 && platform !== 'facebook' && platform !== 'x'
+            ? 'carousel'
+            : 'image');
+      const fallbackCaption =
+        nextWave.caption?.trim() ||
+        resolvePlatformCaptionForLang(
+          item.copy,
+          item.xResolvedText,
+          item.repo.primaryLink,
+          platform,
+          nextWave.lang,
+        );
+      return {
+        repo: item.repo.name,
+        repoId: item.repo.id,
+        fullName: item.repo.fullName,
+        platform,
+        language: nextWave.lang,
+        format: preferredFmt,
+        earliestIso: addHoursIso(nowIso, nextWave.delayHours),
+        createdAt: nowIso,
+        wave: nextWave.wave,
+        wave1Language: wave1Lang,
+        wave1PostUrl,
+        wave1Caption,
+        hook: nextWave.hook,
+        caption: fallbackCaption,
+        coverImageUrl:
+          nextWave.coverImageUrl ??
+          item.cards.carousel?.[1]?.publicUrl ??
+          item.cards.portrait.publicUrl,
+        primaryLink: item.repo.primaryLink,
+        repoUrl: item.repo.htmlUrl,
+        liveUrl: item.repo.liveUrl,
+        cardTitle: item.copy.cardTitle,
+        cardTagline: item.copy.cardTagline,
+        hashtags: item.copy.hashtags,
+        portraitImagePath: item.cards.portrait.filePath,
+        portraitImageUrl: item.cards.portrait.publicUrl,
+        landscapeImagePath: item.cards.landscape.filePath,
+        landscapeImageUrl: item.cards.landscape.publicUrl,
+        carouselSlideUrls: item.cards.carousel?.map((s) => s.publicUrl),
+        verticalVideoPath: useVideos?.vertical?.filePath,
+        verticalVideoUrl: useVideos?.vertical?.publicUrl,
+        verticalVideoDurationSec: useVideos?.vertical?.durationSec,
+        verticalVideoBytes: useVideos?.vertical?.bytes,
+        landscapeVideoPath: useVideos?.landscape?.filePath,
+        landscapeVideoUrl: useVideos?.landscape?.publicUrl,
+        landscapeVideoDurationSec: useVideos?.landscape?.durationSec,
+        landscapeVideoBytes: useVideos?.landscape?.bytes,
+      };
+    };
 
     for (const publisher of platforms) {
       if (!publisher.isEnabled(env)) {
@@ -835,6 +1530,176 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         continue;
       }
 
+      if (hasLanguagePlan) {
+        const assignment = activeByPlatform.get(publisher.name);
+        if (!assignment) {
+          const pendingFuture = item.languagePlan?.queuedWave2.find(
+            (q) => q.platform === publisher.name,
+          );
+          if (pendingFuture) {
+            results.push({
+              platform: publisher.name,
+              action: 'already-posted',
+              stateStatus: 'ok',
+              detail: `current wave already posted; wave ${pendingFuture.wave} (${pendingFuture.lang}) queued after ${pendingFuture.notBefore}`,
+            });
+          } else {
+            results.push({
+              platform: publisher.name,
+              action: 'already-posted',
+              stateStatus: 'ok',
+              detail: 'all planned language variants already recorded as ok in state/posted.json',
+            });
+          }
+          continue;
+        }
+
+        const lang = assignment.lang;
+        if (isPlatformVariantSucceeded(existingRecord, publisher.name, lang)) {
+          log(
+            `[IDEMPOTENT][${publisher.name}:${lang}] Skipping "${item.repo.fullName}" — variant "${lang}" already marked "ok" in state.`,
+          );
+          results.push({
+            platform: publisher.name,
+            lang,
+            action: 'already-posted',
+            stateStatus: 'ok',
+            detail: `variant "${lang}" already recorded as ok in state/posted.json`,
+          });
+          continue;
+        }
+
+        const payload = buildPayloadForPlatform(item, publisher.name, {
+          lang,
+          coverImageUrl: assignment.coverImageUrl,
+          onFallback: async (fallbackEvent) => {
+            if (!options.dryRun) {
+              await notifyFormatFallback(
+                {
+                  repoFullName: item.repo.fullName,
+                  platform: fallbackEvent.platform,
+                  fromFormat: `${fallbackEvent.fromFormat}:${lang}`,
+                  toFormat: `${fallbackEvent.toFormat}:${lang}`,
+                  reason: fallbackEvent.reason,
+                  runUrl,
+                },
+                { env, fetchFn: options.notifyFetchFn, logger: log },
+              );
+            }
+          },
+        });
+
+        try {
+          const outcome = await publisher.publish(payload, {
+            dryRun: options.dryRun,
+            env,
+            logger: log,
+          });
+
+          if (outcome.status === 'skipped') {
+            results.push({
+              platform: publisher.name,
+              lang,
+              action: 'disabled',
+              detail: outcome.reason,
+            });
+          } else if (options.dryRun || outcome.dryRun) {
+            wave1OccupiedSlots.push({ platform: publisher.name, dueAt: nowIso });
+            const nextQueued = item.languagePlan?.queuedWave2.find(
+              (q) => q.platform === publisher.name && q.lang !== lang,
+            );
+            if (
+              nextQueued &&
+              !isPlatformVariantSucceeded(existingRecord, publisher.name, nextQueued.lang)
+            ) {
+              planBQueueSeeds.push(
+                buildWave2Seed(publisher.name, lang, payload.text, undefined, nextQueued),
+              );
+            }
+            results.push({
+              platform: publisher.name,
+              lang,
+              action: 'dry-run',
+              format: outcome.format,
+              detail: outcome.detail,
+              ...(nextQueued
+                ? { queuedNext: { lang: nextQueued.lang, notBefore: nextQueued.notBefore } }
+                : {}),
+            });
+          } else {
+            attemptedStatuses[publisher.name] = 'ok';
+            wave1OccupiedSlots.push({ platform: publisher.name, dueAt: nowIso });
+            const publishedFormat: PostMediaFormat = outcome.format ?? 'image';
+            const formatRecord: FormatStatusMap = {
+              ...(attemptedFormats[publisher.name] ?? {}),
+              [formatVariantKey(publishedFormat, lang)]: 'ok',
+            };
+            if (outcome.fallbackFrom) {
+              formatRecord[formatVariantKey(outcome.fallbackFrom.format, lang)] = `failed: ${redactText(
+                outcome.fallbackFrom.reason,
+                env,
+              ).slice(0, 200)}`;
+            }
+            attemptedFormats[publisher.name] = formatRecord;
+            completeItems.push({ platform: publisher.name, lang });
+
+            // Queue Wave 2 for this platform ONLY after current wave succeeded (staggered, never same-run)
+            const nextWave = item.languagePlan?.queuedWave2.find(
+              (q) => q.platform === publisher.name && q.lang !== lang,
+            );
+            if (
+              nextWave &&
+              !isPlatformVariantSucceeded(existingRecord, publisher.name, nextWave.lang)
+            ) {
+              planBQueueSeeds.push(
+                buildWave2Seed(publisher.name, lang, payload.text, outcome.postUrl, nextWave),
+              );
+            }
+
+            results.push({
+              platform: publisher.name,
+              lang,
+              action: 'posted',
+              format: publishedFormat,
+              fallbackFrom: outcome.fallbackFrom,
+              stateStatus: 'ok',
+              detail: outcome.fallbackFrom
+                ? `${outcome.detail} (fallback from ${outcome.fallbackFrom.format})`
+                : outcome.detail,
+              postUrl: outcome.postUrl,
+            });
+          }
+        } catch (error) {
+          const failureStatus = formatPlatformFailureReason(error, env);
+          hasFailures = true;
+          if (!options.dryRun) {
+            attemptedStatuses[publisher.name] = failureStatus;
+            const failedFormat: PostMediaFormat =
+              payload.verticalVideo || payload.landscapeVideo
+                ? 'video'
+                : payload.carouselSlides && payload.carouselSlides.length >= 2
+                  ? 'carousel'
+                  : 'image';
+            attemptedFormats[publisher.name] = {
+              ...(attemptedFormats[publisher.name] ?? {}),
+              [formatVariantKey(failedFormat, lang)]: failureStatus,
+            };
+          }
+          log(
+            `[ERROR][${publisher.name}:${lang}] Failed for "${item.repo.fullName}": ${failureStatus}`,
+          );
+          results.push({
+            platform: publisher.name,
+            lang,
+            action: 'failed',
+            stateStatus: options.dryRun ? undefined : failureStatus,
+            detail: failureStatus,
+          });
+        }
+        continue;
+      }
+
+      // Legacy path (for drafts.json without `languagePlan`, keeping full backwards compatibility)
       if (isPlatformSucceeded(existingRecord, publisher.name)) {
         log(
           `[IDEMPOTENT][${publisher.name}] Skipping "${item.repo.fullName}" — already marked "ok" in state.`,
@@ -848,20 +1713,22 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         continue;
       }
 
-      const payload = buildPayloadForPlatform(item, publisher.name, async (fallbackEvent) => {
-        if (!options.dryRun) {
-          await notifyFormatFallback(
-            {
-              repoFullName: item.repo.fullName,
-              platform: fallbackEvent.platform,
-              fromFormat: fallbackEvent.fromFormat,
-              toFormat: fallbackEvent.toFormat,
-              reason: fallbackEvent.reason,
-              runUrl,
-            },
-            { env, fetchFn: options.notifyFetchFn, logger: log },
-          );
-        }
+      const payload = buildPayloadForPlatform(item, publisher.name, {
+        onFallback: async (fallbackEvent) => {
+          if (!options.dryRun) {
+            await notifyFormatFallback(
+              {
+                repoFullName: item.repo.fullName,
+                platform: fallbackEvent.platform,
+                fromFormat: fallbackEvent.fromFormat,
+                toFormat: fallbackEvent.toFormat,
+                reason: fallbackEvent.reason,
+                runUrl,
+              },
+              { env, fetchFn: options.notifyFetchFn, logger: log },
+            );
+          }
+        },
       });
       try {
         const outcome = await publisher.publish(payload, {
@@ -886,7 +1753,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         } else {
           attemptedStatuses[publisher.name] = 'ok';
           const publishedFormat: PostMediaFormat = outcome.format ?? 'image';
-          const formatRecord: Partial<Record<PostMediaFormat, string>> = {
+          const formatRecord: FormatStatusMap = {
             [publishedFormat]: 'ok',
           };
           if (outcome.fallbackFrom) {
@@ -931,6 +1798,36 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       }
     }
 
+    // Schedule Plan B Wave-2 queue items (Asia/Karachi window + jitter + daily cap across all repos)
+    const scheduledPlanB = buildScheduledQueueItems(queueFile, planBQueueSeeds, {
+      window: postingWindow,
+      timeZone: postingTimeZone,
+      maxPostsPerPlatformPerDay: maxPostsPerDay,
+      extraOccupiedSlots: wave1OccupiedSlots,
+      rng: options.rng,
+    });
+    const itemQueuedWave2 = scheduledPlanB.added;
+    allQueuedItems.push(...itemQueuedWave2);
+
+    for (const qItem of itemQueuedWave2) {
+      enqueueItems.push({
+        platform: qItem.platform,
+        lang: qItem.language,
+        notBefore: qItem.dueAt,
+        queuedAt: qItem.createdAt,
+        wave: qItem.wave,
+      });
+      const row = results.find((r) => r.platform === qItem.platform);
+      if (row) {
+        row.queuedNext = { lang: qItem.language, notBefore: qItem.dueAt };
+      }
+      if (options.dryRun) {
+        log(
+          `[DRY_RUN][queue] Would schedule "${qItem.id}" (${qItem.platform}:${qItem.language}, ${qItem.format}) for ${formatLocalDateTime(qItem.dueAt, postingTimeZone)} | UTC: ${qItem.dueAt}`,
+        );
+      }
+    }
+
     const attemptedCount = Object.keys(attemptedStatuses).length;
     const hasNewLiveSuccess = Object.values(attemptedStatuses).some((status) => status === 'ok');
     const alreadyHasLiveSuccess = Object.values(existingRecord?.platforms ?? {}).some(
@@ -946,13 +1843,22 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         item.repo.id,
         item.repo.name,
         attemptedStatuses,
-        new Date().toISOString(),
+        nowIso,
         env,
         attemptedFormats,
+        enqueueItems.length > 0 || completeItems.length > 0
+          ? { enqueue: enqueueItems, complete: completeItems }
+          : undefined,
       );
       await saveState(options.statePath, postedState);
       itemStateUpdated = true;
       anyStateUpdated = true;
+
+      if (itemQueuedWave2.length > 0) {
+        queueFile = scheduledPlanB.nextQueue;
+        await saveQueue(queuePath, queueFile);
+        anyQueueUpdated = true;
+      }
     } else {
       for (const row of results) {
         if (row.action !== 'already-posted') {
@@ -977,20 +1883,51 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     };
     reports.push(report);
 
-    await notifyPublished(
-      {
-        repoFullName: report.fullName,
-        dryRun: options.dryRun,
-        results: report.results.map((row) => ({
-          platform: row.platform,
-          action: row.action,
-          detail: row.detail,
-          postUrl: row.postUrl,
-        })),
-        runUrl,
-      },
-      { env, fetchFn: options.notifyFetchFn, logger: log },
-    );
+    if (itemQueuedWave2.length > 0) {
+      await notifyPlanBApproved(
+        {
+          repoFullName: report.fullName,
+          dryRun: options.dryRun,
+          timeZone: postingTimeZone,
+          wave1Results: report.results.map((row) => ({
+            platform: row.platform,
+            lang: row.lang,
+            action: row.action,
+            detail: row.detail,
+            postUrl: row.postUrl,
+            queuedNext: row.queuedNext,
+          })),
+          wave2Queued: itemQueuedWave2.map((q) => ({
+            id: q.id,
+            repo: q.repo,
+            platform: q.platform,
+            language: q.language,
+            format: q.format,
+            dueAt: q.dueAt,
+            hook: q.hook,
+          })),
+          runUrl,
+        },
+        { env, fetchFn: options.notifyFetchFn, logger: log },
+      );
+    } else {
+      await notifyPublished(
+        {
+          repoFullName: report.fullName,
+          dryRun: options.dryRun,
+          results: report.results.map((row) => ({
+            platform: row.platform,
+            lang: row.lang,
+            action: row.action,
+            detail: row.detail,
+            postUrl: row.postUrl,
+            queuedNext: row.queuedNext,
+          })),
+          runUrl,
+        },
+        { env, fetchFn: options.notifyFetchFn, logger: log },
+      );
+    }
 
     const failedRows = report.results.filter((row) => row.action === 'failed');
     if (failedRows.length > 0) {
@@ -998,7 +1935,9 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         {
           workflow: env.GITHUB_WORKFLOW?.trim() || 'Announce New Repos',
           job: env.GITHUB_JOB?.trim() || 'publish',
-          reason: failedRows.map((row) => `${row.platform}: ${row.detail}`).join('; '),
+          reason: failedRows
+            .map((row) => `${row.platform}${row.lang ? `:${row.lang}` : ''}: ${row.detail}`)
+            .join('; '),
           runUrl,
         },
         { env, fetchFn: options.notifyFetchFn, logger: log },
@@ -1013,6 +1952,8 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     reports,
     hasFailures,
     stateUpdated: anyStateUpdated,
+    queueUpdated: anyQueueUpdated,
+    queuedItems: allQueuedItems,
     summaryMarkdown,
   };
 }
@@ -1054,6 +1995,7 @@ async function main(): Promise<void> {
   const cli = parseRunCli(process.argv.slice(2));
   const dryRun = isDryRun();
   const statePath = getStateFilePath();
+  const queuePath = getQueueFilePath();
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY?.trim() || undefined;
   const githubOutputPath = process.env.GITHUB_OUTPUT?.trim() || undefined;
 
@@ -1065,6 +2007,7 @@ async function main(): Promise<void> {
       geminiApiKey: getGeminiApiKey(),
       geminiModel: getGeminiModel(),
       statePath,
+      queuePath,
       draftsPath: cli.draftsPath,
       cardsDir: getCardsDir(),
       briefsDir: getBriefsDir(),
@@ -1083,6 +2026,7 @@ async function main(): Promise<void> {
 
   const result = await runPublish({
     statePath,
+    queuePath,
     draftsPath: cli.draftsPath,
     dryRun,
     stepSummaryPath,

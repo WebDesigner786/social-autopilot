@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export const DEFAULT_GITHUB_USERNAME = 'WebDesigner786';
 export const DEFAULT_STATE_FILE = 'state/posted.json';
+export const DEFAULT_QUEUE_FILE = 'state/queue.json';
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_CARDS_REPO = 'WebDesigner786/social-autopilot';
 export const DEFAULT_CARDS_BRANCH = 'main';
@@ -74,6 +75,10 @@ export function getStateFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return path.resolve(env.STATE_FILE?.trim() || DEFAULT_STATE_FILE);
 }
 
+export function getQueueFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(env.QUEUE_FILE?.trim() || DEFAULT_QUEUE_FILE);
+}
+
 export function getGeminiApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const key = env.GEMINI_API_KEY?.trim();
   return key ? key : undefined;
@@ -120,6 +125,56 @@ export function getVoiceProviderEnv(env: NodeJS.ProcessEnv = process.env): strin
 
 export function getVoiceName(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const raw = env.VOICE_NAME?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVoiceRate(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_RATE?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVoicePitch(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_PITCH?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getGeminiTtsModel(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.GEMINI_TTS_MODEL?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getGeminiTtsVoice(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.GEMINI_TTS_VOICE?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPronunciationPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PRONUNCIATION_PATH?.trim();
+  return raw ? path.resolve(raw) : undefined;
+}
+
+export function getCaptionAlignEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.CAPTION_ALIGN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getWhisperBin(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.WHISPER_BIN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getWhisperModelPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.WHISPER_MODEL_PATH?.trim();
+  return raw ? path.resolve(raw) : undefined;
+}
+
+export function getFasterWhisperModel(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.FASTER_WHISPER_MODEL?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPythonBin(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.PYTHON_BIN?.trim();
   return raw ? raw : undefined;
 }
 
@@ -170,6 +225,74 @@ export function getMediaRetentionDays(env: NodeJS.ProcessEnv = process.env): num
 
 export function getMediaGhPagesBranch(env: NodeJS.ProcessEnv = process.env): string {
   return env.MEDIA_GH_PAGES_BRANCH?.trim() || 'gh-pages';
+}
+
+export function getLangPlanEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.LANG_PLAN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getSecondWaveDelayHoursEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.SECOND_WAVE_DELAY_HOURS?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getSecondWavePlatformsEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  // Distinguish explicit empty/none (disables Wave 2) from unset (uses Plan B default)
+  if (env.SECOND_WAVE_PLATFORMS !== undefined) {
+    return env.SECOND_WAVE_PLATFORMS.trim();
+  }
+  return undefined;
+}
+
+export function getPostingWindowLocalEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.POSTING_WINDOW_LOCAL?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getPostingTimeZoneEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.POSTING_TIMEZONE?.trim() || env.TZ?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getMaxPostsPerPlatformPerDayEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.MAX_POSTS_PER_PLATFORM_PER_DAY?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getQueuePreAlertMinutes(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.QUEUE_PRE_ALERT_MINUTES);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 125;
+}
+
+export function getQueueRetentionSafetyDays(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.QUEUE_RETENTION_SAFETY_DAYS);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 7;
+}
+
+export function getMaxTtsCallsPerRun(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.MAX_TTS_CALLS_PER_RUN);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 4;
+}
+
+export function getMaxGeminiTtsCallsPerRun(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.MAX_GEMINI_TTS_CALLS_PER_RUN);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+}
+
+export type UrduCaptionScriptMode = 'auto' | 'urdu' | 'roman';
+
+export function getUrduCaptionScriptMode(
+  env: NodeJS.ProcessEnv = process.env,
+): UrduCaptionScriptMode {
+  const raw = env.URDU_CAPTION_SCRIPT?.trim().toLowerCase();
+  if (raw === 'urdu' || raw === 'script' || raw === 'ur') return 'urdu';
+  if (raw === 'roman' || raw === 'roman-ur' || raw === 'roman-urdu') return 'roman';
+  return 'auto';
+}
+
+export function isRenderVideosEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.RENDER_VIDEOS?.trim().toLowerCase() === 'true';
 }
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {

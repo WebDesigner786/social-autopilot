@@ -42,7 +42,8 @@ Environment variables (see `.env.example`):
 | `GITHUB_TOKEN` | _(unset)_ | Optional PAT / Actions token to raise GitHub API rate limits (60/hr unauthenticated → 5,000/hr authenticated) |
 | `DRY_RUN` | `false` | When `true`, prints planned actions without posting or modifying state |
 | `AUTOPILOT_ENABLED` | _(unset)_ | Global kill switch (GitHub repo variable); must be `"true"` or every workflow exits cleanly with a notice |
-| `STATE_FILE` | `state/posted.json` | Path to the Git-backed state file |
+| `STATE_FILE` | `state/posted.json` | Path to the Git-backed posted state file |
+| `QUEUE_FILE` | `state/queue.json` | Path to the Git-backed Plan B scheduled queue file |
 | `GEMINI_API_KEY` | _(unset)_ | Gemini API key from Google AI Studio for generating social copy (falls back to a deterministic template if unset or unavailable) |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID called via `v1beta generateContent` |
 | `CARDS_REPO` | `WebDesigner786/social-autopilot` | GitHub `owner/repo` slug used to construct public `raw.githubusercontent.com` URLs for Instagram/social cards |
@@ -50,8 +51,20 @@ Environment variables (see `.env.example`):
 | `CARDS_DIR` | `cards` | Directory where rendered JPEG cards are saved (`cards/<repo-name>/`) |
 | `BRAND_AVATAR_PATH` | _(unset)_ | Optional local avatar image path for the personal brand strip (falls back to `brand/avatar.*`, GitHub profile avatar, or `MA` monogram) |
 | `BRIEFS_DIR` | `briefs` | Cache directory for structured project briefs (`briefs/<repo-name>.json`) |
-| `MEDIA_DIR` | `media` | Output directory for narration voiceovers, metadata, and SRT captions (`media/<repo-name>/`) |
-| `VOICE_LANG` | `en` | Narration language: `en` (English), `ur` (Urdu script), or `roman-ur` (Roman-Urdu) |
+| `MEDIA_DIR` | `media` | Output directory for per-language variant voiceovers, captions, and videos (`media/<repo-name>/en/`, `media/<repo-name>/ur/`) |
+| `LANG_PLAN` | `{"linkedin":["en"],"facebook":["ur"],"instagram":["ur"],"x":["en"],"youtube":["ur"]}` | JSON mapping each platform to one or more language variants (`"en"`, `"ur"`). First language posts in Wave 1; any second language is staggered into Wave 2. |
+| `SECOND_WAVE_DELAY_HOURS` | `60` | Hours to wait after Wave 1 before a queued second-language post enters the posting window |
+| `SECOND_WAVE_PLATFORMS` | `linkedin,facebook,instagram` | Comma-separated platforms that automatically schedule the alternate language as Wave 2 (set `none` to disable) |
+| `POSTING_WINDOW_LOCAL` | `19:00-21:30` | Local 24h posting window for scheduled Wave-2 items (with 0–15 min random jitter inside the window) |
+| `POSTING_TIMEZONE` | `Asia/Karachi` | IANA time zone for `POSTING_WINDOW_LOCAL` and daily caps (DST-free UTC+5 for `Asia/Karachi`) |
+| `MAX_POSTS_PER_PLATFORM_PER_DAY` | `1` | Daily post cap per platform across **all** repositories (excess items slide to the next day, oldest first) |
+| `QUEUE_PRE_ALERT_MINUTES` | `125` | Lead window in minutes before `dueAt` to send the one-time Telegram pre-post alert with `cancel_queue_item` instructions |
+| `QUEUE_RETENTION_SAFETY_DAYS` | `7` | Safety margin in days after a queued item's `dueAt` before `gh-pages` auto-prune can remove that repo's hosted media |
+| `RENDER_VIDEOS` | `false` (`true` in `announce.yml`) | Render required language variant videos sequentially during `run:prepare` |
+| `MAX_TTS_CALLS_PER_RUN` | `4` | Per-run cap on non-cached TTS calls across all variants (cache hits consume `0`) |
+| `MAX_GEMINI_TTS_CALLS_PER_RUN` | `1` | Per-run cap on non-cached Gemini TTS calls |
+| `URDU_CAPTION_SCRIPT` | `auto` | Burned-in Urdu caption script mode: `auto` (RTL Urdu script via bundled OFL `Noto Naskh Arabic`, auto-falling back to Roman Urdu if shaping/font unavailable), `urdu`, or `roman` |
+| `VOICE_LANG` | `en` | Narration language for single-variant CLI runs: `en` (English), `ur` (Urdu script), or `roman-ur` (Roman-Urdu) |
 | `VOICE_PROVIDER` | `auto` | TTS provider mode: `auto` (Edge TTS primary, Piper fallback), `edge-tts`, or `piper` |
 | `VOICE_NAME` | _(auto)_ | Optional Edge TTS voice override (defaults to `en-US-AndrewNeural` for `en`, `ur-PK-AsadNeural` for `ur` / `roman-ur`) |
 | `FFMPEG_PATH` | `ffmpeg` | Optional explicit path to `ffmpeg` for `-16 LUFS` loudness normalization |
@@ -160,23 +173,45 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
 - **Script Structure & Guardrails (`src/script.ts`):**
   - Strictly follows 5 beats: opening **hook** (first 3 seconds, 3–12 words), **problem**, **what it does**, **one concrete proof detail** from the brief data, and a **call to action** pointing to `m-abdullah.me`.
   - Validated with **Zod** to block hype buzzwords, raw URLs/markdown, missing `m-abdullah.me` CTA, non-monotonic shot hints, and numeric claims absent from the brief.
-  - Supports English (`VOICE_LANG=en`, default), Urdu script (`VOICE_LANG=ur`), and Roman-Urdu (`VOICE_LANG=roman-ur`).
-- **TTS Providers & Licensing (`src/voice.ts`):**
-  - **Primary (`edge-tts` via `node-edge-tts`, MIT license):** Free Microsoft Edge neural voices (`en-US-AndrewNeural` for English, `ur-PK-AsadNeural` / `ur-PK-UzmaNeural` for Urdu & Roman-Urdu) with native `WordBoundary` word-level timestamps. *Risk:* relies on Microsoft Edge's unofficial Read Aloud WebSocket endpoint (subject to Microsoft ToS / anti-abuse protocol changes such as `Sec-MS-GEC` updates).
-  - **Fallback (`piper`, offline CLI):** Open-source local neural TTS (`OHF-Voice/piper1-gpl`, GPLv3; archived `rhasspy/piper` MIT; voice models from `rhasspy/piper-voices` such as `en_US-lessac-medium.onnx` and `ur_PK-fasih-medium.onnx`). Piper does not emit word-level timestamps, so `src/voice.ts` automatically estimates word timings from audio duration and marks `timingSource: "estimated"`.
-- **Runner Requirements:**
-  - **`ffmpeg`** with `loudnorm` and `libmp3lame` support (pre-installed on GitHub Actions `ubuntu-latest`, or install locally via `winget install Gyan.FFmpeg` / `brew install ffmpeg` / `sudo apt-get install -y ffmpeg`). Set `FFMPEG_PATH` if not on `PATH`.
-  - **Optional offline fallback:** Install `piper-tts` (`pip install piper-tts`) and download a `.onnx` + `.onnx.json` model pair, then set `PIPER_MODEL_EN` / `PIPER_MODEL_UR` (or `PIPER_MODEL_PATH`).
-- **Generate script & voiceover locally:**
+  - **English (`VOICE_LANG=en`, default):** Unchanged — single English script drives both TTS and captions.
+  - **Urdu Spoken vs. Roman-Urdu Captions (`VOICE_LANG=ur` or `VOICE_LANG=roman-ur`):** Spoken narration (`spokenScript` / `shot.spokenText`) is generated strictly in **Urdu script** (Nastaliq/Arabic script) written in natural Pakistani developer cadence, while on-screen captions (`captionScript` / `shot.text`) stay in **Roman Urdu**. A hard runtime guard (`assertSpokenScriptSupported`) blocks Roman Urdu from ever being passed to any TTS provider unless the provider explicitly sets `supportsRomanUrdu = true`.
+- **Pronunciation Dictionary ([brand/pronunciation.json](brand/pronunciation.json)):**
+  - Maps English tech terms and project names (`Next.js`, `Supabase`, `TypeScript`, `PostgreSQL`, `Wasooli`, `PKR`, `Raast`, `WhatsApp`, `m-abdullah.me`, `SignalMend`, etc.) to Urdu-script spoken transliterations.
+  - Applied **only to spoken TTS text** (never to captions or SRT/ASS overlays). Edit `brand/pronunciation.json` anytime or override via `PRONUNCIATION_PATH`.
+- **Voice Tuning & Sentence Pauses (`VOICE_RATE`, `VOICE_PITCH`, `VOICE_NAME`):**
+  - Urdu defaults to a slightly slower rate (`VOICE_RATE=-8%`, `VOICE_PITCH=+0Hz`) applied natively via Edge TTS `<prosody rate="..." pitch="...">` (verified on all four `ur-PK`/`ur-IN` neural voices without breaking synthesis), Piper `--length_scale` + `--sentence_silence 0.35`, and Gemini TTS style hints + `<short pause>` tags. English defaults remain `default` / `default`.
+  - Urdu sentence boundaries are normalized to `۔` / `؟` with line breaks so TTS pauses naturally between sentences.
+- **TTS Provider Chains, Retry/Fallback & Quota-Safe Caching (`src/voice.ts`):**
+  - **English (`VOICE_LANG=en`, default):** `edge-tts` (`en-US-AndrewNeural`) → `piper` (unchanged).
+  - **Urdu (`VOICE_LANG=ur` or `roman-ur`, `VOICE_PROVIDER=auto`):** **`gemini-tts` (`gemini-3.8-flash-tts`, voice `Charon`) → `edge-tts` (`VOICE_NAME` default `ur-PK-AsadNeural`) → `piper`**.
+  - **Automatic Retry & Fallback:** On HTTP `429` quota errors, `5xx`, timeouts, network errors, empty buffers, or too-short audio, retries with exponential backoff (up to 3 attempts) before falling back automatically to the next provider and logging which provider was used (secrets always redacted).
+  - **Hash-Based Cache + Single-Call Gemini Guard (`media/<repo>/cache/` & `media/<repo>/voice-cache.json`):** Synthesized audio is cached by SHA-256 hash of `(spoken text + provider + voice + rate + pitch)` so re-runs reuse cached audio without re-spending quota. A per-repo script ledger additionally guarantees Gemini TTS is never called more than once per repo per script.
+  - **Provider Licensing & Free-Tier Notes:**
+    - `gemini-tts` (`gemini-3.8-flash-tts` via `/v1beta/interactions`): Standard tier is listed as **free of charge** on Google AI Studio Free Tier (data used to improve Google products; strict RPM/RPD caps apply; Urdu is not officially listed in Gemini 3.8 TTS language table; no word timestamps returned).
+    - `edge-tts` (`node-edge-tts`, MIT): Free Microsoft Edge neural voices with native `WordBoundary` timestamps. *Risk:* unofficial Edge Read Aloud WebSocket endpoint.
+    - `piper` (offline CLI, `OHF-Voice/piper1-gpl` GPLv3 / archived `rhasspy/piper` MIT): Local `.onnx` neural fallback without word timestamps.
+- **Caption Sync Anchoring (`src/voice-sync.ts`) & Optional Whisper Alignment:**
+  - When a TTS provider returns no word timings (Gemini TTS or Piper), `CAPTION_ALIGN=silencedetect` (default) runs `ffmpeg silencedetect` (`-35 dB`, `0.25s`) on the rendered audio to detect actual speech segments, anchors each sentence's caption block to those segments, and distributes words within each segment by character weight.
+  - Run `npm run voice:sync-check -- <repo>` to inspect every caption cue against detected speech segments and flag any cue with **> 300 ms** drift.
+  - **Optional `CAPTION_ALIGN=whisper` (disabled by default):** Supports CPU-only **MIT-licensed** `faster-whisper` (`small` `int8`, ~150–250 MB pip packages + ~450 MB weights, ~10–25s per 30–45s clip on GitHub Actions 4-vCPU `ubuntu-latest`) or `whisper.cpp` (`ggml-small.bin` ~466 MB / `ggml-base.bin` ~142 MB, ~10–25s CPU inference). Falls back cleanly to `silencedetect` if not installed.
+- **Runner Requirements & GitHub Actions Variables:**
+  - **`ffmpeg`** with `loudnorm`, `silencedetect`, and `libmp3lame` (pre-installed on `ubuntu-latest`, or install locally via `winget install Gyan.FFmpeg` / `brew install ffmpeg` / `sudo apt-get install -y ffmpeg`). Set `FFMPEG_PATH` if not on `PATH`.
+  - `.github/workflows/video.yml` and `.github/workflows/announce.yml` wire `VOICE_LANG`, `VOICE_PROVIDER`, `VOICE_NAME`, `VOICE_RATE`, `VOICE_PITCH`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, and `CAPTION_ALIGN` from repository variables (with sensible defaults) plus `GEMINI_API_KEY` from repository secrets.
+- **Compare Urdu voices, check caption sync & generate voiceover locally:**
   ```bash
+  # Render the same Urdu sample across every available voice into media/wasooli/compare/
+  npm run voice:compare -- wasooli --no-ai
+
   # English (default) — prints script + shot list and saves media/wasooli/voice.mp3
   npm run voice -- wasooli
 
-  # Roman-Urdu or Urdu variant
-  VOICE_LANG=roman-ur npm run voice -- wasooli
-  npm run voice -- wasooli --lang ur
+  # Urdu voiceover (Gemini TTS primary -> Edge ur-PK-AsadNeural -> Piper, cached by hash)
+  VOICE_LANG=ur npm run voice -- wasooli
 
-  # Preview script and estimated shot timings without calling TTS or ffmpeg
+  # Measure caption cue drift against ffmpeg silencedetect speech segments (flags > 300ms)
+  npm run voice:sync-check -- wasooli
+
+  # Preview script and estimated shot timings without calling TTS, writing cache, or running ffmpeg
   DRY_RUN=true npm run voice -- wasooli
   ```
 
@@ -222,6 +257,74 @@ Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (
 - **Optional YouTube Shorts (`src/platforms/youtube.ts`, `ENABLE_YOUTUBE=false` by default):**
   - **Important Google API Rule:** Under YouTube Data API v3, all videos uploaded via `videos.insert` from **unaudited / unverified** Google Cloud projects (created after July 28, 2020) are **automatically locked to `private` viewing mode** even if `"public"` is requested. Lifting this lock requires passing Google's **YouTube API Services Compliance Audit** (verified domain, privacy policy, OAuth consent branding, and app demo video).
   - Left **disabled by default** (`ENABLE_YOUTUBE=false`) and guarded to default to `privacyStatus="private"` unless `YOUTUBE_API_AUDITED=true` is explicitly set after audit approval.
+
+### 2c-v. Multi-Language Variants (`en` & `ur`), Staggered Wave-2 Queue, and RTL Urdu Captions
+
+The pipeline renders and tracks independent **English (`en`)** and **Urdu (`ur`)** variants under `media/<repo>/en/` and `media/<repo>/ur/`:
+
+- **Self-Contained Variant Folders:** Each variant folder contains its own voiceover (`voice.mp3`, `voice.json`, hash cache `voice-cache.json`), subtitles (`captions.srt`, `captions-vertical.ass`, `captions-landscape.ass`), rendered cuts (`vertical.mp4`, `landscape.mp4`, `teaser-15s.mp4`, `video.json`), and platform caption texts (`caption.txt`, `caption.json`).
+  - **English (`en`):** `edge-tts` (`en-US-AndrewNeural`) → `piper`.
+  - **Urdu (`ur`):** `gemini-tts` (`gemini-3.8-flash-tts`, `Charon`) → `edge-tts` (`ur-PK-AsadNeural`) → `piper`.
+  - Cached briefs (`briefs/<repo>.json`) and cached audio (`voice-cache.json` / existing `voice.mp3`) are always reused across runs so unchanged text never re-spends TTS quota.
+- **Language Plan & Staggered Wave-2 Queue (`src/lang-plan.ts`):**
+  - Configure repository variable `LANG_PLAN` (JSON), e.g. `{"linkedin":["en"],"facebook":["ur"],"instagram":["ur"]}` (or give a platform two languages like `{"facebook":["ur","en"]}`), plus optional `SECOND_WAVE_PLATFORMS` (e.g. `facebook,instagram`) and `SECOND_WAVE_DELAY_HOURS` (default `24`).
+  - **Safety Invariant:** Two language variants are **never** posted to the same platform in the same run. Wave 1 posts on approval; Wave 2 is written to `state/posted.json` under `queue` with `notBefore = publishedAt + SECOND_WAVE_DELAY_HOURS` and picked up automatically by a future scheduled run of `announce.yml`.
+- **Per-Platform AND Per-Language State (`src/state.ts`):**
+  - Records language-scoped keys under `formats[platform]` (e.g. `formats.instagram["video:ur"] = "ok"`, `formats.linkedin["video:en"] = "ok"`), so an English post never blocks an Urdu post and retries never duplicate either.
+  - **Backwards Compatibility:** Existing legacy entries in `state/posted.json` (which only record `platforms[p] = "ok"` or unscoped `formats[p].video = "ok"`) count as the original `'en'` variant — preventing duplicate English posts while still allowing new `'ur'` posts.
+- **RTL Urdu Burned-In Captions & Bundled OFL Font:**
+  - Bundles **Noto Naskh Arabic** (`assets/fonts/NotoNaskhArabic.ttf`, SIL Open Font License 1.1; see [assets/LICENSES.md](assets/LICENSES.md)) and passes `fontsdir=assets/fonts`, `Encoding=-1`, Unicode `RLM`+`RLI`…`PDI` isolation, and color-only highlight tags to `ffmpeg` `libass` (`FriBidi` + `HarfBuzz`).
+  - Before rendering Urdu captions, `checkUrduAssSupport` verifies the bundled font and `ffmpeg` `libass`/`libfribidi`/`libharfbuzz` support; if unavailable (or if `URDU_CAPTION_SCRIPT=roman`), it automatically falls back to **Roman Urdu** burned-in captions and logs the reason in `video.json`, `$GITHUB_STEP_SUMMARY`, and Telegram.
+- **Cost/Time Guards & Variant Fallbacks:**
+  - Variants render **strictly sequentially** (sharing a single Playwright live capture when both `en` and `ur` are rendered), stay under the existing `timeout-minutes: 20` job cap (with an internal 12-minute render time guard), and enforce `MAX_TTS_CALLS_PER_RUN` (default `4`) and `MAX_GEMINI_TTS_CALLS_PER_RUN` (default `1`).
+  - If one language variant fails to render, the pipeline falls back to the **other language's rendered video** (keeping the target platform's localized post text) or to the **carousel/branded cards** if no video is available, sending a Telegram fallback alert.
+- **Single-Approval Preview:** Both `$GITHUB_STEP_SUMMARY` and the Telegram "Drafts ready" message list every variant, its caption mode, its target platforms for this approval (`NOW`), and any queued Wave-2 platforms with exact UTC `notBefore` times.
+- **Manual Setup Steps (GitHub Actions Variables):**
+  1. Under **Settings → Secrets and variables → Actions → Variables**, optionally set:
+     - `LANG_PLAN` — e.g. `{"linkedin":["en"],"facebook":["ur"],"instagram":["ur"]}`
+     - `SECOND_WAVE_PLATFORMS` — e.g. `facebook,instagram` (leave empty to post only 1 wave per platform)
+     - `SECOND_WAVE_DELAY_HOURS` — e.g. `24`
+     - `MAX_TTS_CALLS_PER_RUN` — default `4`, `MAX_GEMINI_TTS_CALLS_PER_RUN` — default `1`
+     - `URDU_CAPTION_SCRIPT` — `auto` (default), `urdu`, or `roman`
+     - `RENDER_VIDEOS` — `true` (default in `announce.yml`)
+  2. Render both variants locally in one command:
+     ```bash
+     npm run video -- wasooli --lang all --no-capture
+     ```
+
+### 2c-vi. Plan B Scheduled Queue (`state/queue.json`, `.github/workflows/queue.yml`, `cancel_queue_item`)
+
+Plan B schedules the complementary second-language wave automatically under **one** approval of `announce.yml`:
+
+- **Git-Backed Queue (`state/queue.json`):** Stores `{ id, repo, repoId, platform, language, format, dueAt, status, attempts, createdAt, ... }`. Committed by `announce.yml`, `queue.yml`, and `cancel-queue-item.yml` with `[skip ci]`.
+- **Plan B Defaults (Repository Variables):**
+  - `LANG_PLAN='{"linkedin":["en"],"facebook":["ur"],"instagram":["ur"]}'` (Wave 1)
+  - `SECOND_WAVE_PLATFORMS="linkedin,facebook,instagram"` (queues the other language on each platform: `linkedin:ur`, `facebook:en`, `instagram:en`)
+  - `SECOND_WAVE_DELAY_HOURS=60`
+  - `POSTING_WINDOW_LOCAL="19:00-21:30"` in `POSTING_TIMEZONE="Asia/Karachi"` (UTC+5, DST-free; lands inside the next window with random 0–15 min jitter)
+  - `MAX_POSTS_PER_PLATFORM_PER_DAY=1` across **all** repos (items beyond the daily cap slide to the next day, oldest first)
+- **Single Approval, Pre-Post Alert & Cancellation:**
+  - Approving `announce.yml` once publishes Wave 1 and writes Wave-2 items to `state/queue.json`, sending an approval-time Telegram summary listing exact Wave-1 results and every scheduled Wave-2 item (UTC + `Asia/Karachi`).
+  - `.github/workflows/queue.yml` runs every 2 hours (`0 */2 * * *`) + `workflow_dispatch` (with `AUTOPILOT_ENABLED` kill switch, concurrency group `social-autopilot-queue`, `timeout-minutes: 20`).
+  - Sends a one-time Telegram pre-post alert (~1 hour before `dueAt`) with item `id`, times, and cancel instructions.
+  - Cancel any pending item anytime via **Actions → `cancel_queue_item` → Run workflow** (inputs: `id` or `repo`) or locally via `npm run queue:cancel -- --id <id>`.
+- **Automatic Skip, Anti-Duplicate Guard & Pre-Publish Checks:**
+  - Automatically skips a queued item if Wave 1 failed or was deleted, or if `AUTOPILOT_ENABLED` is off.
+  - Every Wave-2 item gets its own hook, distinct caption, and distinct cover/thumbnail (`cover_url` on Instagram Reels where supported). `enforceCaptionSimilarityGuard` checks overlap against Wave 1, regenerates once if overlap >= `0.65`, and blocks + alerts on Telegram if still too similar.
+  - Retries transient failures up to **3 attempts** with backoff (`30m`, `120m`) and never double-posts (idempotent against `state/posted.json`).
+  - Hosted media on `gh-pages` is never pruned while a repo has pending queue items or before `dueAt + QUEUE_RETENTION_SAFETY_DAYS` (default `7` days). Just before publishing, `queue.ts` re-verifies token validity and hosted media URLs (falling back via the existing video → carousel → card chain and alerting Telegram if anything is missing).
+- **Local Queue Commands:**
+  ```bash
+  # Inspect upcoming queued items in UTC and Asia/Karachi
+  npm run queue:status
+
+  # Simulate queue processing without posting or modifying state
+  DRY_RUN=true npm run queue:process
+
+  # Cancel a pending item by ID or repo name
+  npm run queue:cancel -- --id <item-id>
+  npm run queue:cancel -- --repo wasooli
+  ```
 
 ### 2d. LinkedIn Developer Portal & OAuth Setup (Personal Profile)
 
@@ -381,10 +484,15 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run card -- <repo-name> [--layout <name>]` | Render full JPEG card set (`portrait`, `landscape`, `story`, 5-slide carousel) under `cards/<repo-name>/` |
 | `npm run contact-sheet` | Render all 4 layouts across 3 repos into a single comparison image (`cards/contact-sheet.jpg`) |
 | `npm run voice -- <repo-name>` | Generate 30–45s video script, shot list, captions, and `-16 LUFS` voiceover at `media/<repo-name>/voice.mp3` |
+| `npm run voice:compare -- <repo-name>` | Render the same Urdu sample across all available voices/providers into `media/<repo-name>/compare/` with objective metrics |
+| `npm run voice:sync-check -- <repo-name>` | Compare caption cues against `ffmpeg silencedetect` speech segments and flag drift > 300 ms |
 | `npm run video -- <repo-name>` | Capture live site (or Ken Burns fallback) and render `vertical.mp4`, `landscape.mp4`, and `teaser-15s.mp4` under `media/<repo-name>/` |
 | `npm run media:publish -- <repo-name>` | Publish rendered cards/carousels/videos to `gh-pages` and auto-prune media older than `MEDIA_RETENTION_DAYS` |
 | `npm run run:prepare` | Run Job 1 (`prepare`) locally and write `drafts.json` (supports `--repo`, `--drafts`, `DRY_RUN=true`) |
-| `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` (supports `--drafts`, `DRY_RUN=true`) |
+| `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` and enqueue Wave 2 into `state/queue.json` (supports `--drafts`, `DRY_RUN=true`) |
+| `npm run queue:status` | Print upcoming scheduled items from `state/queue.json` with UTC and `Asia/Karachi` times (`--all`, `--json`) |
+| `npm run queue:process` | Process due items and pre-alerts from `state/queue.json` (respects `DRY_RUN=true`) |
+| `npm run queue:cancel -- --id <id> \| --repo <name>` | Mark matching pending items in `state/queue.json` as `cancelled` |
 | `npm run auth:linkedin` | Interactive local OAuth 2.0 helper to obtain LinkedIn access token, expiry, and `urn:li:person:<id>` |
 | `npm run check:linkedin-token` | Check `LINKEDIN_TOKEN_EXPIRES` and open a GitHub Issue if <= 7 days remain |
 | `npm run auth:meta` | Interactive Meta token exchange helper (writes masked output + `0600` `.secrets.local`) |

@@ -1,4 +1,5 @@
-import { access, readFile } from 'node:fs/promises';
+import { access, mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {
   collectProjectBriefInput,
@@ -10,25 +11,39 @@ import { sanitizeRepoSlug } from '../card.js';
 import {
   getBrandAvatarPath,
   getBriefsDir,
+  getCaptionAlignEnv,
   getCardsDir,
+  getFasterWhisperModel,
   getFfmpegPath,
   getGeminiApiKey,
   getGeminiModel,
+  getGeminiTtsModel,
+  getGeminiTtsVoice,
   getGitHubToken,
   getGitHubUsername,
+  getMaxGeminiTtsCallsPerRun,
+  getMaxTtsCallsPerRun,
   getMediaDir,
   getPiperBin,
   getPiperModelPath,
   getPiperModelPathEn,
   getPiperModelPathUr,
+  getPronunciationPath,
+  getPythonBin,
+  getUrduCaptionScriptMode,
   getVideoAvatarClip,
   getVideoMusicTrack,
   getVoiceLangEnv,
   getVoiceName,
+  getVoicePitch,
   getVoiceProviderEnv,
+  getVoiceRate,
+  getWhisperBin,
+  getWhisperModelPath,
   isDryRun,
   loadDotEnv,
 } from '../env.js';
+import { normalizeVariantLang, VARIANT_LANGS, type VariantLang } from '../lang-plan.js';
 import { redactErrorMessage } from '../redact.js';
 import {
   generateNarrationScript,
@@ -36,11 +51,17 @@ import {
   type NarrationScript,
   type VoiceLanguage,
 } from '../script.js';
-import { renderRepoVideos } from '../video.js';
+import { tryLoadExistingVariantVoiceover } from '../variants.js';
+import {
+  captureLiveSiteVideos,
+  renderRepoVideos,
+  type LiveCaptureResult,
+} from '../video.js';
 import {
   generateRepoVoiceover,
+  normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
-  type RepoVoiceoverMetadata,
+  TtsCallBudget,
   type VoiceProviderMode,
   type WordTimestamp,
 } from '../voice.js';
@@ -48,7 +69,7 @@ import {
 interface ParsedVideoCli {
   owner: string;
   repoName: string;
-  language?: VoiceLanguage;
+  languages?: VoiceLanguage[];
   provider?: VoiceProviderMode;
   voice?: string;
   music?: string;
@@ -59,9 +80,29 @@ interface ParsedVideoCli {
   refreshBrief: boolean;
 }
 
+function parseLanguageListArg(raw: string): VoiceLanguage[] {
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed === 'all' || trimmed === 'both') {
+    return [...VARIANT_LANGS];
+  }
+  const out: VoiceLanguage[] = [];
+  for (const part of trimmed.split(',')) {
+    const tok = part.trim();
+    if (!tok) continue;
+    const normalized = normalizeVoiceLang(tok);
+    if (!out.includes(normalized)) {
+      out.push(normalized);
+    }
+  }
+  if (out.length === 0) {
+    throw new Error('Language list cannot be empty. Use en, ur, roman-ur, or all.');
+  }
+  return out;
+}
+
 function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVideoCli {
   let repoArg: string | undefined;
-  let language: VoiceLanguage | undefined;
+  let languages: VoiceLanguage[] | undefined;
   let provider: VoiceProviderMode | undefined;
   let voice: string | undefined;
   let music: string | undefined;
@@ -73,14 +114,14 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]!;
-    if (token === '--lang' || token === '--language') {
+    if (token === '--lang' || token === '--language' || token === '--langs') {
       const val = argv[i + 1];
-      if (!val) throw new Error(`${token} requires a value (en | ur | roman-ur).`);
-      language = normalizeVoiceLang(val);
+      if (!val) throw new Error(`${token} requires a value (en | ur | roman-ur | all | en,ur).`);
+      languages = parseLanguageListArg(val);
       i += 1;
     } else if (token === '--provider') {
       const val = argv[i + 1];
-      if (!val) throw new Error('--provider requires a value (auto | edge-tts | piper).');
+      if (!val) throw new Error('--provider requires a value (auto | gemini-tts | edge-tts | piper).');
       provider = normalizeVoiceProviderMode(val);
       i += 1;
     } else if (token === '--voice') {
@@ -114,7 +155,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--refresh-voice]',
+      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur|all] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--refresh-voice]',
     );
   }
 
@@ -128,7 +169,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
     return {
       owner,
       repoName,
-      language,
+      languages,
       provider,
       voice,
       music,
@@ -143,7 +184,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   return {
     owner: defaultOwner,
     repoName: trimmed,
-    language,
+    languages,
     provider,
     voice,
     music,
@@ -162,28 +203,6 @@ function extractHomepageFromBrief(brief: ProjectBrief): string | null {
     if (match?.[0] && !/github\.com/i.test(match[0])) {
       return match[0].replace(/[.]+$/, '');
     }
-  }
-  return null;
-}
-
-async function tryLoadExistingVoiceover(
-  mediaDir: string,
-  repoSlug: string,
-  language: VoiceLanguage,
-): Promise<{ voiceoverPath: string; metadata: RepoVoiceoverMetadata } | null> {
-  const dir = path.join(path.resolve(mediaDir), repoSlug);
-  const metaPath = path.join(dir, 'voice.json');
-  const mp3Path = path.join(dir, 'voice.mp3');
-
-  try {
-    await access(mp3Path);
-    const raw = await readFile(metaPath, 'utf8');
-    const parsed = JSON.parse(raw) as RepoVoiceoverMetadata;
-    if (parsed.version === 1 && parsed.language === language && parsed.script?.fullScript) {
-      return { voiceoverPath: mp3Path, metadata: parsed };
-    }
-  } catch {
-    // Voiceover not cached yet
   }
   return null;
 }
@@ -220,16 +239,20 @@ async function main(): Promise<void> {
 
   const args = parseVideoCli(process.argv.slice(2), defaultOwner);
   const slug = sanitizeRepoSlug(args.repoName);
-  const language = args.language ?? normalizeVoiceLang(getVoiceLangEnv());
+  const languages: VoiceLanguage[] = args.languages ?? [normalizeVoiceLang(getVoiceLangEnv())];
   const providerMode = args.provider ?? normalizeVoiceProviderMode(getVoiceProviderEnv());
   const voiceOverride = args.voice ?? getVoiceName();
+  const voiceRate = getVoiceRate();
+  const voicePitch = getVoicePitch();
+  const pronunciationPath = getPronunciationPath();
   const musicTrack = args.music ?? getVideoMusicTrack();
+  const urduCaptionScriptMode = getUrduCaptionScriptMode();
   const avatarClipPath =
     args.avatarClip ??
     getVideoAvatarClip() ??
     (await tryResolveDefaultAvatarClip(mediaDir, slug));
 
-  // 1. Load or generate project brief
+  // 1. Load or generate project brief (cached and reused across all variants)
   let fullName = `${args.owner}/${args.repoName}`;
   let repoUrl = `https://github.com/${fullName}`;
   let homepageUrl: string | null = null;
@@ -259,105 +282,161 @@ async function main(): Promise<void> {
     brief = briefRes.cached.brief;
   }
 
-  // 2. Reuse existing voiceover or generate it automatically (Phase 10)
-  let script: NarrationScript;
-  let voiceoverPath: string;
-  let durationMs: number;
-  let words: WordTimestamp[];
+  const ttsBudget = new TtsCallBudget({
+    maxTotalCalls: getMaxTtsCallsPerRun(),
+    maxGeminiCalls: getMaxGeminiTtsCallsPerRun(),
+  });
 
-  const existingVoice =
-    args.refreshVoice || dryRun
-      ? null
-      : await tryLoadExistingVoiceover(mediaDir, slug, language);
-
-  if (existingVoice) {
-    console.error(`Reusing existing voiceover at ${existingVoice.voiceoverPath}.`);
-    script = existingVoice.metadata.script;
-    voiceoverPath = existingVoice.voiceoverPath;
-    durationMs = existingVoice.metadata.durationMs;
-    words = existingVoice.metadata.words;
-  } else {
-    const scriptRes = await generateNarrationScript(
-      {
-        repoName: args.repoName,
-        fullName,
-        repoUrl,
-        homepageUrl,
-        brief,
-        language,
-      },
-      {
-        apiKey: args.noAi ? undefined : geminiApiKey,
-        model: geminiModel,
-      },
-    );
-    const voiceRes = await generateRepoVoiceover(args.repoName, scriptRes.script, {
-      mediaDir,
-      dryRun,
-      voice: voiceOverride,
-      providerMode,
-      edgeOptions: { voiceOverride },
-      piperOptions: {
-        piperBin: getPiperBin(),
-        modelPath: getPiperModelPath(),
-        modelPathEn: getPiperModelPathEn(),
-        modelPathUr: getPiperModelPathUr(),
-      },
-      ffmpegPath,
-      onWarning: (msg) => console.error(`Warning: ${msg}`),
-    });
-    script = scriptRes.script;
-    voiceoverPath = voiceRes.audioPath;
-    durationMs = voiceRes.metadata.durationMs;
-    words = voiceRes.metadata.words;
-  }
-
-  // 3. Render vertical (1080x1920), landscape (1920x1080), and 15s teaser cuts
-  const videoRes = await renderRepoVideos(
-    {
-      repoName: args.repoName,
+  // Share a single Playwright live site capture when rendering multiple language variants sequentially
+  let sharedCaptureDir: string | null = null;
+  let preCapturedLiveSite: LiveCaptureResult | undefined;
+  if (!dryRun && !args.skipCapture && homepageUrl && languages.length > 1) {
+    sharedCaptureDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-video-cli-capture-'));
+    console.error(`Capturing live site once for ${languages.join(', ')} variants...`);
+    preCapturedLiveSite = await captureLiveSiteVideos(homepageUrl, {
+      workDir: sharedCaptureDir,
       repoOwner: args.owner,
-      homepageUrl,
-      brief,
-      script,
-      voiceoverPath,
-      durationMs,
-      words,
-    },
-    {
-      mediaDir,
-      cardsDir,
-      musicTrack,
-      avatarPath,
-      avatarClipPath,
       allowedOwner: defaultOwner,
-      ffmpegPath,
-      dryRun,
-      skipCapture: args.skipCapture,
-      fetchAvatarFromGitHub: true,
-      onProgress: (msg) => console.error(`[video] ${msg}`),
-    },
-  );
-
-  console.log(`\n=== Video Render Summary: ${fullName} ===`);
-  console.log(
-    `Mode: ${videoRes.dryRun ? 'DRY_RUN' : 'RENDERED'} | Capture: ${videoRes.captureMode} | Music: ${videoRes.musicTrack ?? 'none'} | Avatar Clip: ${videoRes.avatarClipUsed ? 'yes' : 'no'}`,
-  );
-  if (videoRes.captureFallbackReason) {
-    console.log(`Capture Note: ${videoRes.captureFallbackReason}`);
+    });
   }
-  const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  console.log(
-    `1. Vertical  (1080x1920, ${videoRes.vertical.durationSec}s): ${videoRes.vertical.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.vertical.bytes)})`}`,
-  );
-  console.log(
-    `2. Landscape (1920x1080, ${videoRes.landscape.durationSec}s): ${videoRes.landscape.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.landscape.bytes)})`}`,
-  );
-  console.log(
-    `3. Teaser    (1080x1920, ${videoRes.teaser.durationSec}s): ${videoRes.teaser.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.teaser.bytes)})`}`,
-  );
-  console.log(`Captions: ${videoRes.verticalAssPath} | ${videoRes.landscapeAssPath}`);
-  console.log(`Manifest: ${videoRes.manifestPath}`);
+
+  try {
+    // 2. Render each language variant strictly SEQUENTIALLY into media/<repo>/<lang>/
+    for (const language of languages) {
+      const variantSubdir: VariantLang = normalizeVariantLang(language);
+      let script: NarrationScript;
+      let voiceoverPath: string;
+      let durationMs: number;
+      let words: WordTimestamp[];
+      let urduCaptionWords: WordTimestamp[] | undefined;
+
+      const existingVoice =
+        args.refreshVoice || dryRun
+          ? null
+          : await tryLoadExistingVariantVoiceover(mediaDir, slug, variantSubdir);
+
+      if (existingVoice) {
+        console.error(`Reusing existing ${variantSubdir} voiceover at ${existingVoice.voiceoverPath}.`);
+        script = existingVoice.metadata.script;
+        voiceoverPath = existingVoice.voiceoverPath;
+        durationMs = existingVoice.metadata.durationMs;
+        words = existingVoice.metadata.words;
+        urduCaptionWords = existingVoice.metadata.urduCaptionWords;
+      } else {
+        const scriptRes = await generateNarrationScript(
+          {
+            repoName: args.repoName,
+            fullName,
+            repoUrl,
+            homepageUrl,
+            brief,
+            language,
+          },
+          {
+            apiKey: args.noAi ? undefined : geminiApiKey,
+            model: geminiModel,
+          },
+        );
+        const voiceRes = await generateRepoVoiceover(args.repoName, scriptRes.script, {
+          mediaDir,
+          variantSubdir,
+          ttsBudget,
+          dryRun,
+          voice: voiceOverride,
+          rate: voiceRate,
+          pitch: voicePitch,
+          providerMode,
+          pronunciationPath,
+          captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv()),
+          whisperOptions: {
+            whisperBin: getWhisperBin(),
+            whisperModelPath: getWhisperModelPath(),
+            pythonBin: getPythonBin(),
+            fasterWhisperModel: getFasterWhisperModel(),
+          },
+          edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
+          piperOptions: {
+            piperBin: getPiperBin(),
+            modelPath: getPiperModelPath(),
+            modelPathEn: getPiperModelPathEn(),
+            modelPathUr: getPiperModelPathUr(),
+            rate: voiceRate,
+          },
+          geminiOptions: {
+            apiKey: geminiApiKey,
+            model: getGeminiTtsModel(),
+            voice: getGeminiTtsVoice(),
+            rate: voiceRate,
+          },
+          ffmpegPath,
+          onInfo: (msg) => console.error(`[voice:${variantSubdir}] ${msg}`),
+          onWarning: (msg) => console.error(`Warning [${variantSubdir}]: ${msg}`),
+        });
+        script = scriptRes.script;
+        voiceoverPath = voiceRes.audioPath;
+        durationMs = voiceRes.metadata.durationMs;
+        words = voiceRes.metadata.words;
+        urduCaptionWords = voiceRes.metadata.urduCaptionWords;
+      }
+
+      const videoRes = await renderRepoVideos(
+        {
+          repoName: args.repoName,
+          repoOwner: args.owner,
+          homepageUrl,
+          brief,
+          script,
+          voiceoverPath,
+          durationMs,
+          words,
+          urduCaptionWords,
+        },
+        {
+          mediaDir,
+          variantSubdir,
+          urduCaptionScriptMode: language === 'roman-ur' ? 'roman' : urduCaptionScriptMode,
+          preCapturedLiveSite,
+          cardsDir,
+          musicTrack,
+          avatarPath,
+          avatarClipPath,
+          allowedOwner: defaultOwner,
+          ffmpegPath,
+          dryRun,
+          skipCapture: args.skipCapture,
+          fetchAvatarFromGitHub: true,
+          onProgress: (msg) => console.error(`[video:${variantSubdir}] ${msg}`),
+        },
+      );
+
+      console.log(`\n=== Video Render Summary: ${fullName} [${variantSubdir}] ===`);
+      console.log(
+        `Mode: ${videoRes.dryRun ? 'DRY_RUN' : 'RENDERED'} | Language: ${videoRes.language} | Captions: ${videoRes.captionScriptMode} | Capture: ${videoRes.captureMode} | Music: ${videoRes.musicTrack ?? 'none'} | Avatar Clip: ${videoRes.avatarClipUsed ? 'yes' : 'no'}`,
+      );
+      if (videoRes.captionFallbackReason) {
+        console.log(`Caption Note: ${videoRes.captionFallbackReason}`);
+      }
+      if (videoRes.captureFallbackReason) {
+        console.log(`Capture Note: ${videoRes.captureFallbackReason}`);
+      }
+      const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      console.log(
+        `1. Vertical  (1080x1920, ${videoRes.vertical.durationSec}s): ${videoRes.vertical.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.vertical.bytes)})`}`,
+      );
+      console.log(
+        `2. Landscape (1920x1080, ${videoRes.landscape.durationSec}s): ${videoRes.landscape.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.landscape.bytes)})`}`,
+      );
+      console.log(
+        `3. Teaser    (1080x1920, ${videoRes.teaser.durationSec}s): ${videoRes.teaser.path}${videoRes.dryRun ? ' [planned]' : ` (${formatMb(videoRes.teaser.bytes)})`}`,
+      );
+      console.log(`Captions: ${videoRes.verticalAssPath} | ${videoRes.landscapeAssPath}`);
+      console.log(`Manifest: ${videoRes.manifestPath}`);
+    }
+  } finally {
+    if (sharedCaptureDir) {
+      await rm(sharedCaptureDir, { recursive: true, force: true });
+    }
+  }
 }
 
 main().catch((error: unknown) => {

@@ -47,9 +47,12 @@ import {
   getVideoMusicTrack,
   getVoiceName,
   getVoicePitch,
+  getVoiceProviderEnEnv,
   getVoiceProviderEnv,
+  getVoiceProviderUrEnv,
   getVoiceRate,
   isDryRun,
+  isForceVoice,
   isRenderVideosEnabled,
   loadDotEnv,
 } from './env.js';
@@ -133,6 +136,8 @@ import {
   type RenderLanguageVariantsOptions,
 } from './variants.js';
 import {
+  formatVoiceStartupCheck,
+  inspectEffectiveVoiceSettings,
   normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
   TtsCallBudget,
@@ -883,9 +888,55 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     const variantMetaMap: Record<string, z.infer<typeof variantDraftMetaSchema>> = {};
 
     if (shouldRenderVideos && projectBrief && languagesToRender.length > 0) {
+      const providerGlobal = normalizeVoiceProviderMode(getVoiceProviderEnv(env), 'VOICE_PROVIDER');
+      const rawProviderEn = getVoiceProviderEnEnv(env);
+      const rawProviderUr = getVoiceProviderUrEnv(env);
+      const providerEn = rawProviderEn
+        ? normalizeVoiceProviderMode(rawProviderEn, 'VOICE_PROVIDER_EN')
+        : undefined;
+      const providerUr = rawProviderUr
+        ? normalizeVoiceProviderMode(rawProviderUr, 'VOICE_PROVIDER_UR')
+        : undefined;
+      const forceVoice = isForceVoice(env);
+      const maxTotalCalls = getMaxTtsCallsPerRun(env);
+      const maxGeminiCalls = getMaxGeminiTtsCallsPerRun(env);
+      const geminiTtsModel = getGeminiTtsModel(env);
+      const geminiTtsVoice = getGeminiTtsVoice(env);
+
+      log(
+        formatVoiceStartupCheck(
+          inspectEffectiveVoiceSettings({
+            providerGlobal,
+            providerEn,
+            providerUr,
+            voiceOverride: getVoiceName(env),
+            rate: getVoiceRate(env),
+            pitch: getVoicePitch(env),
+            geminiApiKey: options.geminiApiKey,
+            geminiModel: geminiTtsModel,
+            geminiVoice: geminiTtsVoice,
+            forceVoice,
+            maxTtsCallsPerRun: maxTotalCalls,
+            maxGeminiTtsCallsPerRun: maxGeminiCalls,
+            edgeOptions: {
+              voiceOverride: getVoiceName(env),
+              rate: getVoiceRate(env),
+              pitch: getVoicePitch(env),
+            },
+            piperOptions: {
+              piperBin: getPiperBin(env),
+              modelPath: getPiperModelPath(env),
+              modelPathEn: getPiperModelPathEn(env),
+              modelPathUr: getPiperModelPathUr(env),
+              rate: getVoiceRate(env),
+            },
+          }),
+        ),
+      );
+
       const ttsBudget = new TtsCallBudget({
-        maxTotalCalls: getMaxTtsCallsPerRun(env),
-        maxGeminiCalls: getMaxGeminiTtsCallsPerRun(env),
+        maxTotalCalls,
+        maxGeminiCalls,
       });
 
       const rendered = await renderLanguageVariants(
@@ -908,9 +959,12 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           videoBaseUrl,
           dryRun: options.dryRun,
           skipCapture: options.skipCapture,
+          forceVoice,
           geminiApiKey: options.geminiApiKey,
           geminiModel: options.geminiModel,
-          providerMode: normalizeVoiceProviderMode(getVoiceProviderEnv(env)),
+          providerMode: providerGlobal,
+          providerEn,
+          providerUr,
           providersByLang: options.providersByLang,
           voiceOverride: getVoiceName(env),
           voiceRate: getVoiceRate(env),
@@ -932,8 +986,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           },
           geminiTtsOptions: {
             apiKey: options.geminiApiKey,
-            model: getGeminiTtsModel(env),
-            voice: getGeminiTtsVoice(env),
+            model: geminiTtsModel,
+            voice: geminiTtsVoice,
             rate: getVoiceRate(env),
           },
           musicTrack: getVideoMusicTrack(env),

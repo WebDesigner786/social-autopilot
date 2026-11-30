@@ -65,7 +65,10 @@ Environment variables (see `.env.example`):
 | `MAX_GEMINI_TTS_CALLS_PER_RUN` | `1` | Per-run cap on non-cached Gemini TTS calls |
 | `URDU_CAPTION_SCRIPT` | `auto` | Burned-in Urdu caption script mode: `auto` (RTL Urdu script via bundled OFL `Noto Naskh Arabic`, auto-falling back to Roman Urdu if shaping/font unavailable), `urdu`, or `roman` |
 | `VOICE_LANG` | `en` | Narration language for single-variant CLI runs: `en` (English), `ur` (Urdu script), or `roman-ur` (Roman-Urdu) |
-| `VOICE_PROVIDER` | `auto` | TTS provider mode: `auto` (Edge TTS primary, Piper fallback), `edge-tts`, or `piper` |
+| `VOICE_PROVIDER` | `auto` | Global TTS provider fallback mode: `auto`, `gemini-tts`, `edge-tts`, or `piper` (each keeps its fallback chain) |
+| `VOICE_PROVIDER_EN` | _(inherits `VOICE_PROVIDER`)_ | Per-language English TTS provider (`auto` \| `gemini-tts` \| `edge-tts` \| `piper`); set `gemini-tts` to use Gemini TTS for English too |
+| `VOICE_PROVIDER_UR` | _(inherits `VOICE_PROVIDER`)_ | Per-language Urdu TTS provider (`auto` \| `gemini-tts` \| `edge-tts` \| `piper`) |
+| `FORCE_VOICE` | `false` | Ignore all cached voiceovers and regenerate fresh TTS audio (same as `--force-voice` CLI flag) |
 | `VOICE_NAME` | _(auto)_ | Optional Edge TTS voice override (defaults to `en-US-AndrewNeural` for `en`, `ur-PK-AsadNeural` for `ur` / `roman-ur`) |
 | `FFMPEG_PATH` | `ffmpeg` | Optional explicit path to `ffmpeg` for `-16 LUFS` loudness normalization |
 | `PIPER_BIN` | `piper` | Optional path to local `piper` binary for offline TTS fallback |
@@ -181,11 +184,13 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
 - **Voice Tuning & Sentence Pauses (`VOICE_RATE`, `VOICE_PITCH`, `VOICE_NAME`):**
   - Urdu defaults to a slightly slower rate (`VOICE_RATE=-8%`, `VOICE_PITCH=+0Hz`) applied natively via Edge TTS `<prosody rate="..." pitch="...">` (verified on all four `ur-PK`/`ur-IN` neural voices without breaking synthesis), Piper `--length_scale` + `--sentence_silence 0.35`, and Gemini TTS style hints + `<short pause>` tags. English defaults remain `default` / `default`.
   - Urdu sentence boundaries are normalized to `۔` / `؟` with line breaks so TTS pauses naturally between sentences.
-- **TTS Provider Chains, Retry/Fallback & Quota-Safe Caching (`src/voice.ts`):**
-  - **English (`VOICE_LANG=en`, default):** `edge-tts` (`en-US-AndrewNeural`) → `piper` (unchanged).
-  - **Urdu (`VOICE_LANG=ur` or `roman-ur`, `VOICE_PROVIDER=auto`):** **`gemini-tts` (`gemini-3.8-flash-tts`, voice `Charon`) → `edge-tts` (`VOICE_NAME` default `ur-PK-AsadNeural`) → `piper`**.
-  - **Automatic Retry & Fallback:** On HTTP `429` quota errors, `5xx`, timeouts, network errors, empty buffers, or too-short audio, retries with exponential backoff (up to 3 attempts) before falling back automatically to the next provider and logging which provider was used (secrets always redacted).
-  - **Hash-Based Cache + Single-Call Gemini Guard (`media/<repo>/cache/` & `media/<repo>/voice-cache.json`):** Synthesized audio is cached by SHA-256 hash of `(spoken text + provider + voice + rate + pitch)` so re-runs reuse cached audio without re-spending quota. A per-repo script ledger additionally guarantees Gemini TTS is never called more than once per repo per script.
+- **Per-Language TTS Provider Chains, Strict Cache Validation & Provenance (`src/voice.ts`):**
+  - **Per-language selection (`VOICE_PROVIDER_EN`, `VOICE_PROVIDER_UR`, fallback `VOICE_PROVIDER`):** each accepts `auto | gemini-tts | edge-tts | piper`.
+    - Default (`auto`): English uses **`edge-tts` (`en-US-AndrewNeural`) → `piper`**; Urdu (`ur`/`roman-ur`) uses **`gemini-tts` (`gemini-3.8-flash-tts`, voice `Charon`) → `edge-tts` (`ur-PK-AsadNeural`) → `piper`**.
+    - Selecting `VOICE_PROVIDER_EN=gemini-tts` routes English through **`gemini-tts → edge-tts → piper`** (each explicit mode preserves its fallback chain; raise `MAX_GEMINI_TTS_CALLS_PER_RUN=2` when rendering both uncached languages with Gemini in one run).
+  - **Startup Check:** Every `voice`, `video`, and `run:prepare` video render prints effective voice settings (provider modes, fallback chains, voice/model names, prosody, call caps — never secrets) and warns when `GEMINI_API_KEY` or `GEMINI_TTS_MODEL` is missing.
+  - **Strict 6-Field Cache Validation + `--force-voice`:** Existing voiceovers (`voice.json` next to `voice.mp3` and `voice-cache.json`) are **never** reused unless all six recorded fields (`provider`, `voice`, `model`, `rate`, `pitch`, and `spokenTextHash`) match the current settings. Changing any of them regenerates automatically; `--force-voice` (or `FORCE_VOICE=true`) ignores all caches.
+  - **Automatic Retry, Fallback & End-of-Run Provenance:** Retries transient errors (`429`, `5xx`, timeouts, empty/short audio) with exponential backoff before falling back, records structured secret-free provenance (`provider`, `voice`, `model`, `cacheHit`, `fallbackUsed`, `fallbackReasons` such as `429`, `missing-key`, `model-error`, `call-cap`) in both `voice.json` and `video.json`, and prints a Voice Provenance Summary at the end of every voice and video run.
   - **Provider Licensing & Free-Tier Notes:**
     - `gemini-tts` (`gemini-3.8-flash-tts` via `/v1beta/interactions`): Standard tier is listed as **free of charge** on Google AI Studio Free Tier (data used to improve Google products; strict RPM/RPD caps apply; Urdu is not officially listed in Gemini 3.8 TTS language table; no word timestamps returned).
     - `edge-tts` (`node-edge-tts`, MIT): Free Microsoft Edge neural voices with native `WordBoundary` timestamps. *Risk:* unofficial Edge Read Aloud WebSocket endpoint.
@@ -196,7 +201,7 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
   - **Optional `CAPTION_ALIGN=whisper` (disabled by default):** Supports CPU-only **MIT-licensed** `faster-whisper` (`small` `int8`, ~150–250 MB pip packages + ~450 MB weights, ~10–25s per 30–45s clip on GitHub Actions 4-vCPU `ubuntu-latest`) or `whisper.cpp` (`ggml-small.bin` ~466 MB / `ggml-base.bin` ~142 MB, ~10–25s CPU inference). Falls back cleanly to `silencedetect` if not installed.
 - **Runner Requirements & GitHub Actions Variables:**
   - **`ffmpeg`** with `loudnorm`, `silencedetect`, and `libmp3lame` (pre-installed on `ubuntu-latest`, or install locally via `winget install Gyan.FFmpeg` / `brew install ffmpeg` / `sudo apt-get install -y ffmpeg`). Set `FFMPEG_PATH` if not on `PATH`.
-  - `.github/workflows/video.yml` and `.github/workflows/announce.yml` wire `VOICE_LANG`, `VOICE_PROVIDER`, `VOICE_NAME`, `VOICE_RATE`, `VOICE_PITCH`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, and `CAPTION_ALIGN` from repository variables (with sensible defaults) plus `GEMINI_API_KEY` from repository secrets.
+  - `.github/workflows/video.yml` and `.github/workflows/announce.yml` wire `VOICE_LANG`, `VOICE_PROVIDER`, `VOICE_PROVIDER_EN`, `VOICE_PROVIDER_UR`, `FORCE_VOICE`, `VOICE_NAME`, `VOICE_RATE`, `VOICE_PITCH`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`, and `CAPTION_ALIGN` from repository variables (with sensible defaults) plus `GEMINI_API_KEY` from repository secrets.
 - **Compare Urdu voices, check caption sync & generate voiceover locally:**
   ```bash
   # Render the same Urdu sample across every available voice into media/wasooli/compare/

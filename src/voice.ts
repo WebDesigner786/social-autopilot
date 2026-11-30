@@ -175,6 +175,8 @@ export interface TtsSynthesizeResult {
   format: TtsAudioFormat;
   provider: string;
   voice: string;
+  /** Provider model identifier (e.g. gemini-3.8-flash-tts, edge-neural, or Piper .onnx basename) */
+  model?: string;
   language: VoiceLanguage;
   durationMs: number;
   words: WordTimestamp[];
@@ -190,7 +192,44 @@ export interface TtsProvider {
   /** Unless explicitly true, Urdu requests MUST be Urdu script (never Roman Urdu) */
   readonly supportsRomanUrdu?: boolean;
   isAvailable(language?: VoiceLanguage): Promise<boolean>;
+  /** Optional human-readable (secret-free) explanation when isAvailable() returns false */
+  getUnavailableReason?(language?: VoiceLanguage): Promise<string | null>;
   synthesize(request: TtsSynthesizeRequest): Promise<TtsSynthesizeResult>;
+}
+
+export type VoiceFallbackReasonCategory =
+  | '429'
+  | 'missing-key'
+  | 'model-error'
+  | 'call-cap'
+  | 'unavailable'
+  | 'timeout'
+  | 'network-error'
+  | 'audio-invalid'
+  | 'error';
+
+export interface VoiceFallbackDetail {
+  provider: string;
+  category: VoiceFallbackReasonCategory;
+  reason: string;
+}
+
+export interface VoiceSettingsFingerprint {
+  provider: string;
+  voice: string;
+  model: string;
+  rate: string;
+  pitch: string;
+  spokenTextHash: string;
+}
+
+export interface VoiceProvenance extends VoiceSettingsFingerprint {
+  audioPath: string;
+  language: VoiceLanguage;
+  requestedMode: VoiceProviderMode;
+  cacheHit: boolean;
+  fallbackUsed: boolean;
+  fallbackReasons: VoiceFallbackDetail[];
 }
 
 export interface ExecFileResult {
@@ -204,15 +243,79 @@ export type CommandRunner = (
   options?: { input?: string; timeoutMs?: number },
 ) => Promise<ExecFileResult>;
 
-export function normalizeVoiceProviderMode(raw: string | undefined): VoiceProviderMode {
+export function normalizeVoiceProviderMode(
+  raw: string | undefined,
+  envVarName = 'VOICE_PROVIDER',
+): VoiceProviderMode {
   const cleaned = raw?.trim().toLowerCase();
   if (!cleaned || cleaned === 'auto') return 'auto';
   if (cleaned === 'edge-tts' || cleaned === 'edge' || cleaned === 'msedge') return 'edge-tts';
   if (cleaned === 'piper' || cleaned === 'offline') return 'piper';
   if (cleaned === 'gemini-tts' || cleaned === 'gemini') return 'gemini-tts';
   throw new Error(
-    `Unsupported VOICE_PROVIDER "${raw}". Supported values: auto, edge-tts, piper, gemini-tts.`,
+    `Unsupported ${envVarName} "${raw}". Supported values: auto, edge-tts, piper, gemini-tts.`,
   );
+}
+
+/**
+ * Resolves the effective VoiceProviderMode for a specific language with strict precedence:
+ * 1. Explicit CLI/call override (`explicitMode`)
+ * 2. Per-language setting (`VOICE_PROVIDER_EN` for `en`, `VOICE_PROVIDER_UR` for `ur`/`roman-ur`)
+ * 3. Global fallback setting (`VOICE_PROVIDER`)
+ * 4. Default `'auto'` (en -> edge-tts->piper; ur -> gemini-tts->edge-tts->piper)
+ */
+export function resolveVoiceProviderModeForLanguage(
+  language: VoiceLanguage,
+  options: {
+    explicitMode?: VoiceProviderMode;
+    providerEn?: VoiceProviderMode;
+    providerUr?: VoiceProviderMode;
+    fallbackMode?: VoiceProviderMode;
+  } = {},
+): VoiceProviderMode {
+  if (options.explicitMode !== undefined) {
+    return options.explicitMode;
+  }
+  if (isUrduVoiceLanguage(language)) {
+    if (options.providerUr !== undefined) {
+      return options.providerUr;
+    }
+  } else if (options.providerEn !== undefined) {
+    return options.providerEn;
+  }
+  return options.fallbackMode ?? 'auto';
+}
+
+export function classifyVoiceFallbackReason(reason: string): VoiceFallbackReasonCategory {
+  if (/\bHTTP\s*429\b|quota|rate.?limit|resource.?exhausted|too many requests/i.test(reason)) {
+    return '429';
+  }
+  if (/missing\s+(?:api\s+)?key|GEMINI_API_KEY|requires\s+GEMINI_API_KEY|no api key/i.test(reason)) {
+    return 'missing-key';
+  }
+  if (/call cap|budget|cap reached|quota guard/i.test(reason)) {
+    return 'call-cap';
+  }
+  if (
+    /\bHTTP\s*40[04]\b|missing\s+model|GEMINI_TTS_MODEL|model.*not found|invalid.*model|unsupported.*model|model error|contained no audio/i.test(
+      reason,
+    )
+  ) {
+    return 'model-error';
+  }
+  if (/timeout|timed out|AbortError|TimeoutError/i.test(reason)) {
+    return 'timeout';
+  }
+  if (/empty\s+(?:audio|WAV)|too[- ]short/i.test(reason)) {
+    return 'audio-invalid';
+  }
+  if (/unavailable|not available|not found on PATH|not found at|missing Piper/i.test(reason)) {
+    return 'unavailable';
+  }
+  if (/network error|fetch failed|ECONN|ENOTFOUND|socket|\bHTTP\s*5\d\d\b/i.test(reason)) {
+    return 'network-error';
+  }
+  return 'error';
 }
 
 // ============================================================================
@@ -862,6 +965,7 @@ export class EdgeTtsProvider implements TtsProvider {
       format,
       provider: this.name,
       voice,
+      model: 'edge-neural',
       language: request.language,
       durationMs,
       words: normalizedTiming.words,
@@ -946,8 +1050,18 @@ export class GeminiTtsProvider implements TtsProvider {
     this.timeoutMs = options.timeoutMs ?? 45_000;
   }
 
+  async getUnavailableReason(): Promise<string | null> {
+    if (!this.apiKey) {
+      return 'missing key (GEMINI_API_KEY is not set)';
+    }
+    if (!this.model) {
+      return 'missing model (GEMINI_TTS_MODEL is not set)';
+    }
+    return null;
+  }
+
   async isAvailable(): Promise<boolean> {
-    return Boolean(this.apiKey);
+    return (await this.getUnavailableReason()) === null;
   }
 
   async synthesize(request: TtsSynthesizeRequest): Promise<TtsSynthesizeResult> {
@@ -1052,6 +1166,7 @@ export class GeminiTtsProvider implements TtsProvider {
       format: 'wav',
       provider: this.name,
       voice: `${this.model}:${voice}`,
+      model: this.model,
       language: request.language,
       durationMs,
       words,
@@ -1175,22 +1290,26 @@ export class PiperTtsProvider implements TtsProvider {
     return this.modelPath ? path.resolve(this.modelPath) : undefined;
   }
 
-  async isAvailable(language: VoiceLanguage = 'en'): Promise<boolean> {
+  async getUnavailableReason(language: VoiceLanguage = 'en'): Promise<string | null> {
     const model = this.resolveModelPath(language);
     if (!model) {
-      return false;
+      return 'missing Piper .onnx model (PIPER_MODEL_PATH/EN/UR not set)';
     }
     try {
       await access(model);
     } catch {
-      return false;
+      return `Piper model file not found at "${path.basename(model)}"`;
     }
     try {
       await this.runCommand(this.piperBin, ['--help'], { timeoutMs: 5_000 });
-      return true;
+      return null;
     } catch {
-      return false;
+      return `piper binary "${this.piperBin}" not found on PATH`;
     }
+  }
+
+  async isAvailable(language: VoiceLanguage = 'en'): Promise<boolean> {
+    return (await this.getUnavailableReason(language)) === null;
   }
 
   async synthesize(request: TtsSynthesizeRequest): Promise<TtsSynthesizeResult> {
@@ -1262,6 +1381,7 @@ export class PiperTtsProvider implements TtsProvider {
         format: 'wav',
         provider: this.name,
         voice: path.basename(modelPath),
+        model: path.basename(modelPath),
         language: request.language,
         durationMs,
         words,
@@ -1592,6 +1712,38 @@ export function resolveVoiceForProvider(
   return explicit || providerName;
 }
 
+/**
+ * Resolves the effective model identifier for a provider so cache fingerprints,
+ * `voice.json`, and `video.json` always record an explicit, comparable model value.
+ */
+export function resolveModelForProvider(
+  providerName: string,
+  language: VoiceLanguage,
+  options: {
+    voice?: string;
+    edgeOptions?: EdgeTtsProviderOptions;
+    piperOptions?: PiperTtsProviderOptions;
+    geminiOptions?: GeminiTtsProviderOptions;
+  } = {},
+): string {
+  const explicit = options.voice?.trim() || undefined;
+  if (providerName === 'gemini-tts') {
+    return options.geminiOptions?.model?.trim() || DEFAULT_GEMINI_TTS_MODEL;
+  }
+  if (providerName === 'edge-tts') {
+    return 'edge-neural';
+  }
+  if (providerName === 'piper') {
+    const p = new PiperTtsProvider(options.piperOptions);
+    const resolved = p.resolveModelPath(
+      language,
+      explicit && explicit.endsWith('.onnx') ? explicit : undefined,
+    );
+    return resolved ? path.basename(resolved) : 'piper';
+  }
+  return providerName;
+}
+
 export function computeScriptHash(spokenText: string): string {
   return createHash('sha256')
     .update(spokenText.trim().replace(/\s+/g, ' '), 'utf8')
@@ -1600,12 +1752,13 @@ export function computeScriptHash(spokenText: string): string {
 }
 
 /**
- * Deterministic SHA-256 cache key of (spoken text + provider + voice + rate + pitch).
+ * Deterministic SHA-256 cache key of (spoken text + provider + voice + model + rate + pitch).
  */
 export function computeVoiceCacheKey(params: {
   spokenText: string;
   provider: string;
   voice: string;
+  model?: string;
   rate: string;
   pitch: string;
 }): string {
@@ -1613,17 +1766,51 @@ export function computeVoiceCacheKey(params: {
     spokenText: params.spokenText.trim(),
     provider: params.provider.trim(),
     voice: params.voice.trim(),
+    model: (params.model ?? '').trim(),
     rate: params.rate.trim(),
     pitch: params.pitch.trim(),
   });
   return createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 24);
 }
 
+/**
+ * Strict cache validation: returns `matches: true` ONLY when every recorded field
+ * (`provider`, `voice`, `model`, `rate`, `pitch`, and `spokenTextHash`) matches the
+ * current effective settings. Missing or legacy fields always force regeneration.
+ */
+export function doesVoiceMetadataMatchSettings(
+  recorded: Partial<VoiceSettingsFingerprint> | null | undefined,
+  expected: VoiceSettingsFingerprint,
+): { matches: boolean; mismatches: string[] } {
+  if (!recorded) {
+    return { matches: false, mismatches: ['metadata missing'] };
+  }
+  const mismatches: string[] = [];
+  const fields: ReadonlyArray<keyof VoiceSettingsFingerprint> = [
+    'provider',
+    'voice',
+    'model',
+    'rate',
+    'pitch',
+    'spokenTextHash',
+  ];
+  for (const field of fields) {
+    const recVal = typeof recorded[field] === 'string' ? recorded[field]!.trim() : '';
+    const expVal = expected[field].trim();
+    if (!recVal || recVal !== expVal) {
+      mismatches.push(`${field} (cached="${recVal || '<missing>'}", current="${expVal}")`);
+    }
+  }
+  return { matches: mismatches.length === 0, mismatches };
+}
+
 export interface VoiceCacheEntry {
   cacheKey: string;
   scriptHash: string;
+  spokenTextHash?: string;
   provider: string;
   voice: string;
+  model?: string;
   language: VoiceLanguage;
   rate: string;
   pitch: string;
@@ -1688,8 +1875,23 @@ export async function saveVoiceCacheIndex(
 async function tryReadCachedSynthesis(
   repoMediaDir: string,
   entry: VoiceCacheEntry | undefined,
+  expected: VoiceSettingsFingerprint,
 ): Promise<TtsSynthesizeResult | null> {
   if (!entry) return null;
+  const check = doesVoiceMetadataMatchSettings(
+    {
+      provider: entry.provider,
+      voice: entry.voice,
+      model: entry.model,
+      rate: entry.rate,
+      pitch: entry.pitch,
+      spokenTextHash: entry.spokenTextHash ?? entry.scriptHash,
+    },
+    expected,
+  );
+  if (!check.matches) {
+    return null;
+  }
   const audioPath = path.join(repoMediaDir, entry.audioFile);
   try {
     const audio = await readFile(audioPath);
@@ -1699,6 +1901,7 @@ async function tryReadCachedSynthesis(
       format: entry.format,
       provider: entry.provider,
       voice: entry.voice,
+      model: entry.model,
       language: entry.language,
       durationMs: entry.durationMs,
       words: entry.words,
@@ -1715,7 +1918,8 @@ async function persistCachedSynthesis(
   repoMediaDir: string,
   index: VoiceCacheIndex,
   cacheKey: string,
-  scriptHash: string,
+  spokenTextHash: string,
+  model: string,
   rate: string,
   pitch: string,
   result: TtsSynthesizeResult,
@@ -1727,9 +1931,11 @@ async function persistCachedSynthesis(
 
   index.entries[cacheKey] = {
     cacheKey,
-    scriptHash,
+    scriptHash: spokenTextHash,
+    spokenTextHash,
     provider: result.provider,
     voice: result.voice,
+    model,
     language: result.language,
     rate,
     pitch,
@@ -1742,16 +1948,6 @@ async function persistCachedSynthesis(
     timingNote: result.timingNote,
     createdAt: new Date().toISOString(),
   };
-
-  if (result.provider === 'gemini-tts') {
-    index.geminiScriptLedger[scriptHash] = {
-      scriptHash,
-      calledAt: new Date().toISOString(),
-      status: 'ok',
-      cacheKey,
-      voice: result.voice,
-    };
-  }
 
   await saveVoiceCacheIndex(repoMediaDir, index);
 }
@@ -1766,15 +1962,23 @@ export interface SynthesizeVoiceoverOptions {
   rate?: string;
   pitch?: string;
   format?: TtsAudioFormat;
+  /** Global provider mode (`VOICE_PROVIDER`), overridden by `providerEn`/`providerUr` or `explicitProviderMode` */
   providerMode?: VoiceProviderMode;
+  /** Per-language provider mode for English (`VOICE_PROVIDER_EN`) */
+  providerEn?: VoiceProviderMode;
+  /** Per-language provider mode for Urdu (`VOICE_PROVIDER_UR`) */
+  providerUr?: VoiceProviderMode;
+  /** Highest-priority override (e.g. CLI `--provider`) */
+  explicitProviderMode?: VoiceProviderMode;
   providers?: readonly TtsProvider[];
   edgeOptions?: EdgeTtsProviderOptions;
   piperOptions?: PiperTtsProviderOptions;
   geminiOptions?: GeminiTtsProviderOptions;
+  ttsBudget?: TtsCallBudget;
   retryAttempts?: number;
   retryBaseDelayMs?: number;
   sleepFn?: SleepFn;
-  /** Optional hook called before invoking a provider (can short-circuit via cache or quota guard) */
+  /** Optional hook called before invoking a provider (can short-circuit via cache or skip) */
   beforeProvider?: (provider: TtsProvider) => Promise<
     | { action: 'proceed' }
     | { action: 'cache-hit'; result: TtsSynthesizeResult }
@@ -1788,30 +1992,43 @@ export interface SynthesizeVoiceoverOptions {
 
 export interface SynthesizeVoiceoverWithMetaResult extends TtsSynthesizeResult {
   cacheHit?: boolean;
+  fallbackUsed?: boolean;
   fallbackFrom?: string[];
+  fallbackReasons?: VoiceFallbackDetail[];
 }
 
 export function createDefaultProviders(
   options: {
     language?: VoiceLanguage;
     providerMode?: VoiceProviderMode;
+    providerEn?: VoiceProviderMode;
+    providerUr?: VoiceProviderMode;
+    explicitProviderMode?: VoiceProviderMode;
     edgeOptions?: EdgeTtsProviderOptions;
     piperOptions?: PiperTtsProviderOptions;
     geminiOptions?: GeminiTtsProviderOptions;
   } = {},
 ): TtsProvider[] {
-  const mode = options.providerMode ?? 'auto';
   const language = options.language ?? 'en';
+  const mode = resolveVoiceProviderModeForLanguage(language, {
+    explicitMode: options.explicitProviderMode,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    fallbackMode: options.providerMode,
+  });
   const edge = new EdgeTtsProvider(options.edgeOptions);
   const piper = new PiperTtsProvider(options.piperOptions);
   const gemini = new GeminiTtsProvider(options.geminiOptions);
 
-  if (mode === 'edge-tts') return [edge];
-  if (mode === 'piper') return [piper];
-  if (mode === 'gemini-tts') return [gemini];
+  // Every explicit provider mode preserves a fallback chain so a single provider outage,
+  // 429, missing key, model error, or call cap falls back cleanly instead of halting.
+  if (mode === 'gemini-tts') return [gemini, edge, piper];
+  if (mode === 'edge-tts') return [edge, piper];
+  if (mode === 'piper') return [piper, edge];
 
-  // Auto chain: Urdu uses Gemini TTS primary -> Edge TTS (ur-PK-AsadNeural) -> Piper.
-  // English path stays strictly on Edge TTS -> Piper.
+  // Auto chain (current default behaviour):
+  // - Urdu (`ur` / `roman-ur`): Gemini TTS -> Edge TTS -> Piper
+  // - English (`en`): Edge TTS -> Piper
   if (isUrduVoiceLanguage(language)) {
     return [gemini, edge, piper];
   }
@@ -1828,6 +2045,9 @@ export async function synthesizeVoiceover(
       : createDefaultProviders({
           language: options.language,
           providerMode: options.providerMode,
+          providerEn: options.providerEn,
+          providerUr: options.providerUr,
+          explicitProviderMode: options.explicitProviderMode,
           edgeOptions: options.edgeOptions,
           piperOptions: options.piperOptions,
           geminiOptions: options.geminiOptions,
@@ -1836,15 +2056,19 @@ export async function synthesizeVoiceover(
   const maxRetries = Math.max(0, options.retryAttempts ?? DEFAULT_TTS_RETRY_ATTEMPTS);
   const baseDelayMs = Math.max(0, options.retryBaseDelayMs ?? DEFAULT_TTS_RETRY_BASE_DELAY_MS);
   const sleepFn = options.sleepFn ?? defaultSleep;
+  const extraSecrets = [options.geminiOptions?.apiKey].filter(
+    (s): s is string => typeof s === 'string' && s.trim().length > 0,
+  );
 
   const failures: string[] = [];
   const failedProviders: string[] = [];
+  const fallbackReasons: VoiceFallbackDetail[] = [];
 
   for (let pIdx = 0; pIdx < providers.length; pIdx += 1) {
     const provider = providers[pIdx]!;
     const nextProvider = providers[pIdx + 1];
 
-    // Check optional cache / per-repo quota guard hook before hitting provider
+    // 1. Optional cache/skip hook before hitting provider
     if (options.beforeProvider) {
       const decision = await options.beforeProvider(provider);
       if (decision.action === 'cache-hit') {
@@ -1854,32 +2078,77 @@ export async function synthesizeVoiceover(
         return {
           ...decision.result,
           cacheHit: true,
+          fallbackUsed: failedProviders.length > 0,
           ...(failedProviders.length > 0 ? { fallbackFrom: [...failedProviders] } : {}),
+          fallbackReasons: [...fallbackReasons],
         };
       }
       if (decision.action === 'skip') {
-        failures.push(`${provider.name}: ${decision.reason}`);
+        const safeReason = redactText(decision.reason, process.env, extraSecrets);
+        failures.push(`${provider.name}: ${safeReason}`);
         failedProviders.push(provider.name);
-        options.onWarning?.(`Skipping TTS provider "${provider.name}": ${decision.reason}`);
+        fallbackReasons.push({
+          provider: provider.name,
+          category: classifyVoiceFallbackReason(safeReason),
+          reason: safeReason,
+        });
+        options.onWarning?.(`Skipping TTS provider "${provider.name}": ${safeReason}`);
         continue;
       }
     }
 
-    let available = false;
-    try {
-      available = await provider.isAvailable(options.language);
-    } catch {
-      available = false;
+    // 2. Check provider availability before consuming call budget
+    let unavailableReason: string | null = null;
+    if (provider.getUnavailableReason) {
+      try {
+        unavailableReason = await provider.getUnavailableReason(options.language);
+      } catch (err) {
+        unavailableReason = redactErrorMessage(err, process.env, extraSecrets);
+      }
+    } else {
+      let available = false;
+      try {
+        available = await provider.isAvailable(options.language);
+      } catch {
+        available = false;
+      }
+      if (!available) {
+        unavailableReason = 'unavailable in current environment';
+      }
     }
 
-    if (!available) {
-      const reason = `${provider.name}: unavailable in current environment`;
-      failures.push(reason);
+    if (unavailableReason !== null) {
+      const safeReason = redactText(unavailableReason, process.env, extraSecrets);
+      failures.push(`${provider.name}: ${safeReason}`);
       failedProviders.push(provider.name);
+      fallbackReasons.push({
+        provider: provider.name,
+        category: classifyVoiceFallbackReason(safeReason),
+        reason: safeReason,
+      });
       options.onWarning?.(
-        `Skipping TTS provider "${provider.name}" (not available)${nextProvider ? `; trying "${nextProvider.name}"` : ''}.`,
+        `Skipping TTS provider "${provider.name}" (${safeReason})${nextProvider ? `; trying "${nextProvider.name}"` : ''}.`,
       );
       continue;
+    }
+
+    // 3. Per-run TTS call budget check (only on cache miss + available provider)
+    if (options.ttsBudget) {
+      const check = options.ttsBudget.checkAndConsume(provider.name);
+      if (!check.allowed) {
+        const safeReason = redactText(check.reason, process.env, extraSecrets);
+        failures.push(`${provider.name}: ${safeReason}`);
+        failedProviders.push(provider.name);
+        fallbackReasons.push({
+          provider: provider.name,
+          category: classifyVoiceFallbackReason(safeReason),
+          reason: safeReason,
+        });
+        options.onWarning?.(
+          `Skipping TTS provider "${provider.name}" (${safeReason})${nextProvider ? `; trying "${nextProvider.name}"` : ''}.`,
+        );
+        continue;
+      }
     }
 
     // Pass provider-appropriate voice override (never send Edge voice to Gemini or vice versa)
@@ -1923,10 +2192,12 @@ export async function synthesizeVoiceover(
         return {
           ...result,
           cacheHit: false,
+          fallbackUsed: failedProviders.length > 0,
           ...(failedProviders.length > 0 ? { fallbackFrom: [...failedProviders] } : {}),
+          fallbackReasons: [...fallbackReasons],
         };
       } catch (error) {
-        lastErrorReason = redactErrorMessage(error);
+        lastErrorReason = redactErrorMessage(error, process.env, extraSecrets);
         const retryable = isRetryableTtsError(error);
         if (retryable && attempt < totalAttempts) {
           const delayMs = baseDelayMs * 2 ** (attempt - 1);
@@ -1945,6 +2216,11 @@ export async function synthesizeVoiceover(
     const reason = `${provider.name}: ${lastErrorReason}`;
     failures.push(reason);
     failedProviders.push(provider.name);
+    fallbackReasons.push({
+      provider: provider.name,
+      category: classifyVoiceFallbackReason(lastErrorReason),
+      reason: lastErrorReason,
+    });
     await options.onProviderFailed?.(provider, lastErrorReason);
     options.onWarning?.(
       `TTS provider "${provider.name}" failed (${lastErrorReason})${nextProvider ? `; falling back to "${nextProvider.name}"` : ''}.`,
@@ -2005,9 +2281,12 @@ export interface RepoVoiceoverMetadata {
   srtPath: string;
   provider: string;
   voice: string;
+  model: string;
   language: VoiceLanguage;
   rate: string;
   pitch: string;
+  spokenTextHash: string;
+  requestedProviderMode?: VoiceProviderMode;
   loudnessLufs: number;
   twoPassLoudnorm: boolean;
   durationMs: number;
@@ -2015,7 +2294,9 @@ export interface RepoVoiceoverMetadata {
   timingNote?: string;
   cacheHit?: boolean;
   cacheKey?: string;
+  fallbackUsed: boolean;
   fallbackFrom?: string[];
+  fallbackReasons: VoiceFallbackDetail[];
   speechSegmentCount?: number;
   /** Spoken text actually sent to TTS after pronunciation.json & sentence-pause preparation */
   ttsSpokenText: string;
@@ -2040,7 +2321,14 @@ export interface GenerateRepoVoiceoverOptions {
   rate?: string;
   pitch?: string;
   format?: TtsAudioFormat;
+  /** Global provider mode (`VOICE_PROVIDER`), overridden by `providerEn`/`providerUr` or `explicitProviderMode` */
   providerMode?: VoiceProviderMode;
+  /** Per-language provider mode for English (`VOICE_PROVIDER_EN`) */
+  providerEn?: VoiceProviderMode;
+  /** Per-language provider mode for Urdu (`VOICE_PROVIDER_UR`) */
+  providerUr?: VoiceProviderMode;
+  /** Highest-priority override (e.g. CLI `--provider`) */
+  explicitProviderMode?: VoiceProviderMode;
   providers?: readonly TtsProvider[];
   edgeOptions?: EdgeTtsProviderOptions;
   piperOptions?: PiperTtsProviderOptions;
@@ -2052,6 +2340,8 @@ export interface GenerateRepoVoiceoverOptions {
   retryAttempts?: number;
   retryBaseDelayMs?: number;
   sleepFn?: SleepFn;
+  /** Ignore all cached voiceovers (`--force-voice`) and always synthesize fresh audio */
+  forceVoice?: boolean;
   disableCache?: boolean;
   ffmpegPath?: string;
   runCommand?: CommandRunner;
@@ -2065,6 +2355,261 @@ export interface GenerateRepoVoiceoverResult {
   metadataPath: string;
   srtPath: string;
   metadata: RepoVoiceoverMetadata;
+}
+
+/**
+ * Computes the expected 6-field voice settings fingerprint for the primary provider
+ * that would serve a given script and options. Used for strict cache validation.
+ */
+export function buildExpectedVoiceFingerprint(params: {
+  language: VoiceLanguage;
+  ttsSpokenText: string;
+  primaryProviderName: string;
+  voice?: string;
+  rate: string;
+  pitch: string;
+  edgeOptions?: EdgeTtsProviderOptions;
+  piperOptions?: PiperTtsProviderOptions;
+  geminiOptions?: GeminiTtsProviderOptions;
+}): VoiceSettingsFingerprint {
+  const voice = resolveVoiceForProvider(params.primaryProviderName, params.language, {
+    voice: params.voice,
+    edgeOptions: params.edgeOptions,
+    piperOptions: params.piperOptions,
+    geminiOptions: params.geminiOptions,
+  });
+  const model = resolveModelForProvider(params.primaryProviderName, params.language, {
+    voice: params.voice,
+    edgeOptions: params.edgeOptions,
+    piperOptions: params.piperOptions,
+    geminiOptions: params.geminiOptions,
+  });
+  return {
+    provider: params.primaryProviderName,
+    voice,
+    model,
+    rate: params.rate,
+    pitch: params.pitch,
+    spokenTextHash: computeScriptHash(params.ttsSpokenText),
+  };
+}
+
+export function buildVoiceProvenance(metadata: RepoVoiceoverMetadata): VoiceProvenance {
+  return {
+    audioPath: metadata.audioPath,
+    language: metadata.language,
+    requestedMode: metadata.requestedProviderMode ?? 'auto',
+    provider: metadata.provider,
+    voice: metadata.voice,
+    model: metadata.model,
+    rate: metadata.rate,
+    pitch: metadata.pitch,
+    spokenTextHash: metadata.spokenTextHash,
+    cacheHit: Boolean(metadata.cacheHit),
+    fallbackUsed: Boolean(metadata.fallbackUsed || (metadata.fallbackReasons?.length ?? 0) > 0),
+    fallbackReasons: (metadata.fallbackReasons ?? []).map((r) => ({
+      provider: r.provider,
+      category: r.category,
+      reason: redactText(r.reason),
+    })),
+  };
+}
+
+export function formatVoiceProvenanceSummary(entries: readonly VoiceProvenance[]): string {
+  if (entries.length === 0) {
+    return '=== Voice Provenance Summary ===\n(no voiceover files generated)';
+  }
+  const lines: string[] = ['=== Voice Provenance Summary ==='];
+  for (const entry of entries) {
+    lines.push(`- [${entry.language}] ${entry.audioPath}`);
+    lines.push(
+      `  Provider: ${entry.provider} | Voice: ${entry.voice} | Model: ${entry.model} | Rate: ${entry.rate} | Pitch: ${entry.pitch} | Cache: ${entry.cacheHit ? 'hit' : 'miss'} | TextHash: ${entry.spokenTextHash}`,
+    );
+    if (entry.fallbackUsed && entry.fallbackReasons.length > 0) {
+      const reasons = entry.fallbackReasons
+        .map((r) => `${r.provider} [${r.category}]: ${redactText(r.reason)}`)
+        .join('; ');
+      lines.push(`  Fallback: YES -> ${reasons}`);
+    } else if (entry.fallbackUsed) {
+      lines.push('  Fallback: YES');
+    } else {
+      lines.push('  Fallback: no');
+    }
+  }
+  return lines.join('\n');
+}
+
+export interface EffectiveVoiceSettingsSummary {
+  providerGlobal: VoiceProviderMode;
+  providerEn: VoiceProviderMode;
+  providerUr: VoiceProviderMode;
+  cliProviderOverride?: VoiceProviderMode;
+  chainEn: string[];
+  chainUr: string[];
+  edgeVoiceEn: string;
+  edgeVoiceUr: string;
+  geminiModel: string;
+  geminiModelExplicitlySet: boolean;
+  geminiVoice: string;
+  geminiApiKeyConfigured: boolean;
+  rateEn: string;
+  rateUr: string;
+  pitchEn: string;
+  pitchUr: string;
+  forceVoice: boolean;
+  maxTtsCallsPerRun: number;
+  maxGeminiTtsCallsPerRun: number;
+  warnings: string[];
+}
+
+/**
+ * Inspects effective voice settings (names only, never secret values) and returns
+ * actionable startup warnings when Gemini TTS key or model configuration is missing.
+ */
+export function inspectEffectiveVoiceSettings(options: {
+  providerGlobal?: VoiceProviderMode;
+  providerEn?: VoiceProviderMode;
+  providerUr?: VoiceProviderMode;
+  cliProviderOverride?: VoiceProviderMode;
+  voiceOverride?: string;
+  rate?: string;
+  pitch?: string;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  geminiVoice?: string;
+  forceVoice?: boolean;
+  maxTtsCallsPerRun?: number;
+  maxGeminiTtsCallsPerRun?: number;
+  edgeOptions?: EdgeTtsProviderOptions;
+  piperOptions?: PiperTtsProviderOptions;
+}): EffectiveVoiceSettingsSummary {
+  const providerGlobal = options.providerGlobal ?? 'auto';
+  const effectiveEn = resolveVoiceProviderModeForLanguage('en', {
+    explicitMode: options.cliProviderOverride,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    fallbackMode: providerGlobal,
+  });
+  const effectiveUr = resolveVoiceProviderModeForLanguage('ur', {
+    explicitMode: options.cliProviderOverride,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    fallbackMode: providerGlobal,
+  });
+
+  const geminiApiKeyConfigured = Boolean(options.geminiApiKey?.trim());
+  const rawGeminiModel = options.geminiModel?.trim();
+  const geminiModelExplicitlySet = Boolean(rawGeminiModel);
+  const geminiModel = rawGeminiModel || DEFAULT_GEMINI_TTS_MODEL;
+  const geminiVoice = options.geminiVoice?.trim() || DEFAULT_GEMINI_TTS_VOICE;
+
+  const rateEn = normalizeVoiceRate(options.rate, 'en');
+  const rateUr = normalizeVoiceRate(options.rate, 'ur');
+  const pitchEn = normalizeVoicePitch(options.pitch, 'en');
+  const pitchUr = normalizeVoicePitch(options.pitch, 'ur');
+
+  const edgeVoiceEn = resolveVoiceForProvider('edge-tts', 'en', {
+    voice: options.voiceOverride,
+    edgeOptions: options.edgeOptions,
+  });
+  const edgeVoiceUr = resolveVoiceForProvider('edge-tts', 'ur', {
+    voice: options.voiceOverride,
+    edgeOptions: options.edgeOptions,
+  });
+
+  const chainEn = createDefaultProviders({
+    language: 'en',
+    providerMode: providerGlobal,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    explicitProviderMode: options.cliProviderOverride,
+    edgeOptions: options.edgeOptions,
+    piperOptions: options.piperOptions,
+    geminiOptions: { model: geminiModel, voice: geminiVoice },
+  }).map((p) => p.name);
+
+  const chainUr = createDefaultProviders({
+    language: 'ur',
+    providerMode: providerGlobal,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    explicitProviderMode: options.cliProviderOverride,
+    edgeOptions: options.edgeOptions,
+    piperOptions: options.piperOptions,
+    geminiOptions: { model: geminiModel, voice: geminiVoice },
+  }).map((p) => p.name);
+
+  const maxTtsCallsPerRun = Math.max(1, Math.floor(options.maxTtsCallsPerRun ?? DEFAULT_MAX_TTS_CALLS_PER_RUN));
+  const maxGeminiTtsCallsPerRun = Math.max(
+    1,
+    Math.floor(options.maxGeminiTtsCallsPerRun ?? DEFAULT_MAX_GEMINI_TTS_CALLS_PER_RUN),
+  );
+
+  const warnings: string[] = [];
+  const geminiLangs = [
+    ...(chainEn[0] === 'gemini-tts' ? ['en'] : []),
+    ...(chainUr[0] === 'gemini-tts' ? ['ur'] : []),
+  ];
+
+  if (!geminiApiKeyConfigured) {
+    if (geminiLangs.length > 0) {
+      warnings.push(
+        `GEMINI_API_KEY is missing; Gemini TTS is selected for [${geminiLangs.join(', ')}] and will fall back to edge-tts/piper.`,
+      );
+    } else {
+      warnings.push('GEMINI_API_KEY is missing; Gemini TTS is unavailable.');
+    }
+  }
+
+  if (!geminiModelExplicitlySet) {
+    warnings.push(
+      `GEMINI_TTS_MODEL is not explicitly set; using default model "${DEFAULT_GEMINI_TTS_MODEL}".`,
+    );
+  }
+
+  if (geminiLangs.length > 1 && maxGeminiTtsCallsPerRun < geminiLangs.length) {
+    warnings.push(
+      `Both [${geminiLangs.join(', ')}] select gemini-tts primary, but MAX_GEMINI_TTS_CALLS_PER_RUN=${maxGeminiTtsCallsPerRun}; raise it to ${geminiLangs.length} if rendering both uncached variants in one run.`,
+    );
+  }
+
+  return {
+    providerGlobal,
+    providerEn: effectiveEn,
+    providerUr: effectiveUr,
+    ...(options.cliProviderOverride ? { cliProviderOverride: options.cliProviderOverride } : {}),
+    chainEn,
+    chainUr,
+    edgeVoiceEn,
+    edgeVoiceUr,
+    geminiModel,
+    geminiModelExplicitlySet,
+    geminiVoice,
+    geminiApiKeyConfigured,
+    rateEn,
+    rateUr,
+    pitchEn,
+    pitchUr,
+    forceVoice: Boolean(options.forceVoice),
+    maxTtsCallsPerRun,
+    maxGeminiTtsCallsPerRun,
+    warnings,
+  };
+}
+
+export function formatVoiceStartupCheck(summary: EffectiveVoiceSettingsSummary): string {
+  const lines: string[] = [
+    '=== Voice Settings Startup Check ===',
+    `Providers: en=${summary.providerEn} [${summary.chainEn.join(' -> ')}] | ur=${summary.providerUr} [${summary.chainUr.join(' -> ')}]${summary.cliProviderOverride ? ` (CLI override: ${summary.cliProviderOverride})` : ''}`,
+    `Voices:    edge(en)=${summary.edgeVoiceEn}, edge(ur)=${summary.edgeVoiceUr}, gemini=${summary.geminiModel}:${summary.geminiVoice}`,
+    `Gemini:    GEMINI_API_KEY=${summary.geminiApiKeyConfigured ? 'configured' : 'MISSING'} | GEMINI_TTS_MODEL=${summary.geminiModel}${summary.geminiModelExplicitlySet ? '' : ' (default)'}`,
+    `Prosody:   en(rate=${summary.rateEn}, pitch=${summary.pitchEn}) | ur(rate=${summary.rateUr}, pitch=${summary.pitchUr})`,
+    `Cache/Cap: forceVoice=${summary.forceVoice ? 'true' : 'false'} | maxTtsCalls=${summary.maxTtsCallsPerRun} | maxGeminiTtsCalls=${summary.maxGeminiTtsCallsPerRun}`,
+  ];
+  for (const warning of summary.warnings) {
+    lines.push(`WARNING: ${warning}`);
+  }
+  return lines.join('\n');
 }
 
 export async function generateRepoVoiceover(
@@ -2094,11 +2639,18 @@ export async function generateRepoVoiceover(
   const captionText = script.captionScript || script.fullScript;
   const ttsSpokenText = prepareSpokenTextForTts(rawSpoken, script.language, dictionary);
   const separateCaptions = isUrduVoiceLanguage(script.language) && rawSpoken !== captionText;
-  const scriptHash = computeScriptHash(ttsSpokenText);
+  const spokenTextHash = computeScriptHash(ttsSpokenText);
 
   const edgeOptions: EdgeTtsProviderOptions = { ...options.edgeOptions, rate, pitch };
   const piperOptions: PiperTtsProviderOptions = { ...options.piperOptions, rate };
   const geminiOptions: GeminiTtsProviderOptions = { ...options.geminiOptions, rate };
+
+  const requestedProviderMode = resolveVoiceProviderModeForLanguage(script.language, {
+    explicitMode: options.explicitProviderMode,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    fallbackMode: options.providerMode,
+  });
 
   const providerChain =
     options.providers && options.providers.length > 0
@@ -2106,6 +2658,9 @@ export async function generateRepoVoiceover(
       : createDefaultProviders({
           language: script.language,
           providerMode: options.providerMode,
+          providerEn: options.providerEn,
+          providerUr: options.providerUr,
+          explicitProviderMode: options.explicitProviderMode,
           edgeOptions,
           piperOptions,
           geminiOptions,
@@ -2122,16 +2677,22 @@ export async function generateRepoVoiceover(
       ? buildUrduCaptionWordsFromTimedShots(timedShots)
       : undefined;
     const plannedProvider = providerChain[0]?.name ?? 'edge-tts';
-    const plannedVoice = resolveVoiceForProvider(plannedProvider, script.language, {
+    const plannedFingerprint = buildExpectedVoiceFingerprint({
+      language: script.language,
+      ttsSpokenText,
+      primaryProviderName: plannedProvider,
       voice: options.voice,
+      rate,
+      pitch,
       edgeOptions,
       piperOptions,
       geminiOptions,
     });
     const plannedCacheKey = computeVoiceCacheKey({
       spokenText: ttsSpokenText,
-      provider: plannedProvider,
-      voice: plannedVoice,
+      provider: plannedFingerprint.provider,
+      voice: plannedFingerprint.voice,
+      model: plannedFingerprint.model,
       rate,
       pitch,
     });
@@ -2143,11 +2704,14 @@ export async function generateRepoVoiceover(
       generatedAt: new Date().toISOString(),
       audioPath,
       srtPath,
-      provider: plannedProvider,
-      voice: plannedVoice,
+      provider: plannedFingerprint.provider,
+      voice: plannedFingerprint.voice,
+      model: plannedFingerprint.model,
       language: script.language,
       rate,
       pitch,
+      spokenTextHash,
+      requestedProviderMode,
       loudnessLufs: TARGET_LOUDNESS_LUFS,
       twoPassLoudnorm: true,
       durationMs: estimatedDurationMs,
@@ -2156,6 +2720,8 @@ export async function generateRepoVoiceover(
         'DRY_RUN=true: audio synthesis, cache writes, and ffmpeg normalization/silencedetect were skipped; timings are estimated.',
       cacheHit: false,
       cacheKey: plannedCacheKey,
+      fallbackUsed: false,
+      fallbackReasons: [],
       ttsSpokenText,
       script,
       timedShots,
@@ -2173,9 +2739,75 @@ export async function generateRepoVoiceover(
     };
   }
 
-  const cacheEnabled = !options.disableCache;
-  const cacheIndex = cacheEnabled ? await loadVoiceCacheIndex(outDir) : null;
+  const forceVoice = Boolean(options.forceVoice);
+  const cacheReadEnabled = !options.disableCache && !forceVoice;
+  const cacheWriteEnabled = !options.disableCache;
+  const cacheIndex = cacheReadEnabled || cacheWriteEnabled ? await loadVoiceCacheIndex(outDir) : null;
   const ttsBudget = options.ttsBudget;
+
+  if (forceVoice) {
+    options.onInfo?.('--force-voice enabled: bypassing all cached voiceovers and regenerating fresh audio.');
+  } else if (cacheReadEnabled && providerChain[0]) {
+    const expectedPrimary = buildExpectedVoiceFingerprint({
+      language: script.language,
+      ttsSpokenText,
+      primaryProviderName: providerChain[0].name,
+      voice: options.voice,
+      rate,
+      pitch,
+      edgeOptions,
+      piperOptions,
+      geminiOptions,
+    });
+    const expectedPrimaryKey = computeVoiceCacheKey({
+      spokenText: ttsSpokenText,
+      provider: expectedPrimary.provider,
+      voice: expectedPrimary.voice,
+      model: expectedPrimary.model,
+      rate: expectedPrimary.rate,
+      pitch: expectedPrimary.pitch,
+    });
+    const hasRawCacheEntry = Boolean(cacheIndex?.entries[expectedPrimaryKey]);
+
+    try {
+      const existingRaw = await readFile(metadataPath, 'utf8');
+      const existingMeta = JSON.parse(existingRaw) as Partial<RepoVoiceoverMetadata>;
+      const matchCheck = doesVoiceMetadataMatchSettings(existingMeta, expectedPrimary);
+      if (matchCheck.matches && existingMeta.version === 1) {
+        if (!hasRawCacheEntry) {
+          await access(audioPath);
+          await access(srtPath);
+          options.onInfo?.(
+            `Reusing verified voiceover at ${audioPath} (all 6 settings match: provider=${expectedPrimary.provider}, voice=${expectedPrimary.voice}, model=${expectedPrimary.model}, rate=${expectedPrimary.rate}, pitch=${expectedPrimary.pitch}, hash=${expectedPrimary.spokenTextHash}).`,
+          );
+          const reusedMeta: RepoVoiceoverMetadata = {
+            ...(existingMeta as RepoVoiceoverMetadata),
+            audioPath,
+            srtPath,
+            requestedProviderMode,
+            cacheHit: true,
+            fallbackUsed: Boolean(existingMeta.fallbackUsed),
+            fallbackReasons: Array.isArray(existingMeta.fallbackReasons)
+              ? existingMeta.fallbackReasons
+              : [],
+          };
+          return {
+            dryRun: false,
+            audioPath,
+            metadataPath,
+            srtPath,
+            metadata: reusedMeta,
+          };
+        }
+      } else {
+        options.onInfo?.(
+          `Existing voiceover at ${metadataPath} is stale (${matchCheck.mismatches.join('; ')}); regenerating.`,
+        );
+      }
+    } catch {
+      // No reusable existing voiceover sidecar/audio at target path
+    }
+  }
 
   const synth = await synthesizeVoiceover(ttsSpokenText, {
     language: script.language,
@@ -2184,99 +2816,82 @@ export async function generateRepoVoiceover(
     pitch,
     format: ext,
     providerMode: options.providerMode,
+    providerEn: options.providerEn,
+    providerUr: options.providerUr,
+    explicitProviderMode: options.explicitProviderMode,
     providers: providerChain,
     edgeOptions,
     piperOptions,
     geminiOptions,
+    ttsBudget,
     retryAttempts: options.retryAttempts,
     retryBaseDelayMs: options.retryBaseDelayMs,
     sleepFn: options.sleepFn,
     onInfo: options.onInfo,
     onWarning: options.onWarning,
     beforeProvider:
-      cacheIndex || ttsBudget
+      cacheReadEnabled && cacheIndex
         ? async (provider) => {
-            if (cacheIndex) {
-              const expectedVoice = resolveVoiceForProvider(provider.name, script.language, {
-                voice: options.voice,
-                edgeOptions,
-                piperOptions,
-                geminiOptions,
-              });
-              const key = computeVoiceCacheKey({
-                spokenText: ttsSpokenText,
-                provider: provider.name,
-                voice: expectedVoice,
-                rate,
-                pitch,
-              });
+            const expected = buildExpectedVoiceFingerprint({
+              language: script.language,
+              ttsSpokenText,
+              primaryProviderName: provider.name,
+              voice: options.voice,
+              rate,
+              pitch,
+              edgeOptions,
+              piperOptions,
+              geminiOptions,
+            });
+            const key = computeVoiceCacheKey({
+              spokenText: ttsSpokenText,
+              provider: expected.provider,
+              voice: expected.voice,
+              model: expected.model,
+              rate: expected.rate,
+              pitch: expected.pitch,
+            });
 
-              // 1. Exact hash hit for (spokenText + provider + voice + rate + pitch)
-              const exactHit = await tryReadCachedSynthesis(outDir, cacheIndex.entries[key]);
-              if (exactHit) {
-                return { action: 'cache-hit', result: exactHit };
-              }
-
-              // 2. Per-repo single-call guard for Gemini TTS: never call Gemini >1 time per repo per script
-              if (provider.name === 'gemini-tts') {
-                const ledger = cacheIndex.geminiScriptLedger[scriptHash];
-                if (ledger) {
-                  if (ledger.cacheKey) {
-                    const scriptHit = await tryReadCachedSynthesis(
-                      outDir,
-                      cacheIndex.entries[ledger.cacheKey],
-                    );
-                    if (scriptHit) {
-                      options.onInfo?.(
-                        `Reusing cached Gemini TTS audio for repo "${slug}" script ${scriptHash} (quota guard: at most 1 Gemini call per repo per script).`,
-                      );
-                      return { action: 'cache-hit', result: scriptHit };
-                    }
-                  }
-                  return {
-                    action: 'skip',
-                    reason: `Gemini TTS was already attempted for repo "${slug}" script ${scriptHash} (status=${ledger.status}); skipping duplicate Gemini call to protect quota.`,
-                  };
-                }
-              }
-            }
-
-            // 3. Per-run TTS call cap (only checked on cache miss before real synthesis)
-            if (ttsBudget) {
-              const check = ttsBudget.checkAndConsume(provider.name);
-              if (!check.allowed) {
-                return { action: 'skip', reason: check.reason };
-              }
+            // Strict 6-field cache match: provider, voice, model, rate, pitch, spokenTextHash
+            const exactHit = await tryReadCachedSynthesis(outDir, cacheIndex.entries[key], expected);
+            if (exactHit) {
+              return { action: 'cache-hit', result: exactHit };
             }
 
             return { action: 'proceed' };
           }
         : undefined,
-    onProviderFailed: cacheIndex
-      ? async (provider, redactedReason) => {
-          if (provider.name === 'gemini-tts') {
-            cacheIndex.geminiScriptLedger[scriptHash] = {
-              scriptHash,
-              calledAt: new Date().toISOString(),
-              status: 'failed',
-              error: redactedReason,
-            };
-            await saveVoiceCacheIndex(outDir, cacheIndex);
-          }
-        }
-      : undefined,
   });
+
+  const resolvedModel =
+    synth.model?.trim() ||
+    resolveModelForProvider(synth.provider, synth.language, {
+      voice: options.voice,
+      edgeOptions,
+      piperOptions,
+      geminiOptions,
+    });
 
   const finalCacheKey = computeVoiceCacheKey({
     spokenText: ttsSpokenText,
     provider: synth.provider,
     voice: synth.voice,
+    model: resolvedModel,
     rate,
     pitch,
   });
 
-  if (cacheIndex && !synth.cacheHit) {
-    await persistCachedSynthesis(outDir, cacheIndex, finalCacheKey, scriptHash, rate, pitch, synth);
+  if (cacheWriteEnabled && cacheIndex && !synth.cacheHit) {
+    await persistCachedSynthesis(
+      outDir,
+      cacheIndex,
+      finalCacheKey,
+      spokenTextHash,
+      resolvedModel,
+      rate,
+      pitch,
+      { ...synth, model: resolvedModel },
+    );
   }
 
   const normalized = await normalizeAudioLoudness(synth.audio, synth.format, audioPath, {
@@ -2374,6 +2989,9 @@ export async function generateRepoVoiceover(
     ? buildUrduCaptionWordsFromTimedShots(timedShots)
     : undefined;
 
+  const fallbackReasons = synth.fallbackReasons ?? [];
+  const fallbackUsed = Boolean(synth.fallbackUsed || fallbackReasons.length > 0);
+
   const metadata: RepoVoiceoverMetadata = {
     version: 1,
     repoName: slug,
@@ -2383,9 +3001,12 @@ export async function generateRepoVoiceover(
     srtPath,
     provider: synth.provider,
     voice: synth.voice,
+    model: resolvedModel,
     language: synth.language,
     rate,
     pitch,
+    spokenTextHash,
+    requestedProviderMode,
     loudnessLufs: normalized.targetLufs,
     twoPassLoudnorm: normalized.twoPass,
     durationMs: finalDurationMs,
@@ -2393,9 +3014,11 @@ export async function generateRepoVoiceover(
     timingNote,
     cacheHit: Boolean(synth.cacheHit),
     cacheKey: finalCacheKey,
+    fallbackUsed,
     ...(synth.fallbackFrom && synth.fallbackFrom.length > 0
       ? { fallbackFrom: synth.fallbackFrom }
       : {}),
+    fallbackReasons,
     ...(speechSegmentCount !== undefined ? { speechSegmentCount } : {}),
     ttsSpokenText,
     script,

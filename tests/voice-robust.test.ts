@@ -6,27 +6,39 @@ import type { ProjectBrief } from '../src/brief.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
   anchorCaptionsToSpeechSegments,
+  buildExpectedVoiceFingerprint,
   buildSilenceDetectArgs,
+  buildVoiceProvenance,
   buildWhisperCppArgs,
   CAPTION_DRIFT_THRESHOLD_MS,
+  classifyVoiceFallbackReason,
   computeVoiceCacheKey,
   createDefaultProviders,
+  doesVoiceMetadataMatchSettings,
   evaluateCaptionSync,
   formatSrtFromWords,
+  formatVoiceProvenanceSummary,
+  formatVoiceStartupCheck,
   GeminiTtsProvider,
   generateRepoVoiceover,
+  inspectEffectiveVoiceSettings,
   isRetryableTtsError,
   normalizeCaptionAlignMode,
+  normalizeVoiceProviderMode,
   parseFasterWhisperJson,
   parseSilenceDetectOutput,
   parseSrtCues,
   parseWhisperCppJson,
   resolveVoiceForProvider,
+  resolveVoiceProviderModeForLanguage,
   runVoiceSyncCheck,
   synthesizeVoiceover,
+  TtsCallBudget,
   type CommandRunner,
   type TtsProvider,
 } from '../src/voice.js';
+import { tryLoadExistingVariantVoiceover } from '../src/variants.js';
+import { renderRepoVideos } from '../src/video.js';
 
 const tempDirs: string[] = [];
 
@@ -274,12 +286,13 @@ describe('Urdu primary provider chain & retry with exponential backoff', () => {
   });
 });
 
-describe('hash-based audio caching & single-call Gemini guard', () => {
-  it('computes distinct hashes when text, provider, voice, rate, or pitch changes', () => {
+describe('strict 6-field audio caching & --force-voice invalidation', () => {
+  it('computes distinct hashes when text, provider, voice, model, rate, or pitch changes', () => {
     const base = {
       spokenText: 'میں نے وصولی بنایا ہے۔',
       provider: 'gemini-tts',
       voice: 'gemini-3.8-flash-tts:Charon',
+      model: 'gemini-3.8-flash-tts',
       rate: '-8%',
       pitch: '+0Hz',
     };
@@ -288,11 +301,12 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
     expect(computeVoiceCacheKey({ ...base, spokenText: 'مختلف ٹیکسٹ۔' })).not.toBe(hBase);
     expect(computeVoiceCacheKey({ ...base, provider: 'edge-tts' })).not.toBe(hBase);
     expect(computeVoiceCacheKey({ ...base, voice: 'gemini-3.8-flash-tts:Kore' })).not.toBe(hBase);
+    expect(computeVoiceCacheKey({ ...base, model: 'gemini-3.9-flash-tts' })).not.toBe(hBase);
     expect(computeVoiceCacheKey({ ...base, rate: '-10%' })).not.toBe(hBase);
     expect(computeVoiceCacheKey({ ...base, pitch: '-2Hz' })).not.toBe(hBase);
   });
 
-  it('caches Gemini audio in media/<repo>/ and never calls Gemini more than once per repo per script', async () => {
+  it('reuses cached audio ONLY when provider, voice, model, rate, pitch, and spoken-text hash all match; regenerates on any mismatch or --force-voice', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-voice-cache-'));
     tempDirs.push(dir);
 
@@ -315,10 +329,12 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
     });
     expect(dryRes.dryRun).toBe(true);
     expect(dryRes.metadata.provider).toBe('gemini-tts');
+    expect(dryRes.metadata.model).toBe('gemini-3.8-flash-tts');
+    expect(dryRes.metadata.spokenTextHash).toBeTruthy();
     expect(geminiFetch).toHaveBeenCalledTimes(0);
     await expect(readFile(path.join(dir, 'wasooli', 'voice-cache.json'))).rejects.toThrow();
 
-    // 2) First real run calls Gemini once, writes cache, and anchors captions via silencedetect
+    // 2) First real run calls Gemini once, writes voice.json + cache, and anchors captions via silencedetect
     const run1 = await generateRepoVoiceover('wasooli', script, {
       mediaDir: dir,
       dryRun: false,
@@ -328,11 +344,15 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
     });
     expect(geminiFetch).toHaveBeenCalledTimes(1);
     expect(run1.metadata.provider).toBe('gemini-tts');
+    expect(run1.metadata.model).toBe('gemini-3.8-flash-tts');
+    expect(run1.metadata.spokenTextHash).toMatch(/^[0-9a-f]{24}$/);
     expect(run1.metadata.cacheHit).toBe(false);
+    expect(run1.metadata.fallbackUsed).toBe(false);
+    expect(run1.metadata.fallbackReasons).toEqual([]);
     expect(run1.metadata.timingSource).toBe('silencedetect');
     expect(run1.metadata.speechSegmentCount).toBe(5);
 
-    // 3) Re-run with exact same params hits hash cache -> 0 new Gemini calls
+    // 3) Re-run with exact same 6 fields hits cache -> 0 new Gemini calls
     const run2 = await generateRepoVoiceover('wasooli', script, {
       mediaDir: dir,
       dryRun: false,
@@ -344,7 +364,7 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
     expect(run2.metadata.cacheHit).toBe(true);
     expect(run2.metadata.provider).toBe('gemini-tts');
 
-    // 4) Re-run for same repo + same script with changed rate -> per-repo Gemini ledger still prevents a 2nd Gemini call
+    // 4) Changing rate MUST regenerate instead of reusing stale audio
     const run3 = await generateRepoVoiceover('wasooli', script, {
       mediaDir: dir,
       dryRun: false,
@@ -353,23 +373,61 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
       retryAttempts: 0,
       runCommand: ffmpegRunner,
     });
-    expect(geminiFetch).toHaveBeenCalledTimes(1);
-    expect(run3.metadata.cacheHit).toBe(true);
+    expect(geminiFetch).toHaveBeenCalledTimes(2);
+    expect(run3.metadata.cacheHit).toBe(false);
+    expect(run3.metadata.rate).toBe('-10%');
+
+    // 5) Changing Gemini voice MUST regenerate
+    const run4 = await generateRepoVoiceover('wasooli', script, {
+      mediaDir: dir,
+      dryRun: false,
+      rate: '-10%',
+      geminiOptions: { apiKey: 'test-key', voice: 'Kore', fetchFn: geminiFetch },
+      retryAttempts: 0,
+      runCommand: ffmpegRunner,
+    });
+    expect(geminiFetch).toHaveBeenCalledTimes(3);
+    expect(run4.metadata.cacheHit).toBe(false);
+    expect(run4.metadata.voice).toBe('gemini-3.8-flash-tts:Kore');
+
+    // 6) Changing Gemini model MUST regenerate
+    const run5 = await generateRepoVoiceover('wasooli', script, {
+      mediaDir: dir,
+      dryRun: false,
+      rate: '-10%',
+      geminiOptions: { apiKey: 'test-key', voice: 'Kore', model: 'gemini-3.9-flash-tts', fetchFn: geminiFetch },
+      retryAttempts: 0,
+      runCommand: ffmpegRunner,
+    });
+    expect(geminiFetch).toHaveBeenCalledTimes(4);
+    expect(run5.metadata.cacheHit).toBe(false);
+    expect(run5.metadata.model).toBe('gemini-3.9-flash-tts');
+
+    // 7) --force-voice (`forceVoice: true`) ignores cache even when all 6 fields match
+    const run6 = await generateRepoVoiceover('wasooli', script, {
+      mediaDir: dir,
+      dryRun: false,
+      forceVoice: true,
+      rate: '-10%',
+      geminiOptions: { apiKey: 'test-key', voice: 'Kore', model: 'gemini-3.9-flash-tts', fetchFn: geminiFetch },
+      retryAttempts: 0,
+      runCommand: ffmpegRunner,
+    });
+    expect(geminiFetch).toHaveBeenCalledTimes(5);
+    expect(run6.metadata.cacheHit).toBe(false);
   });
 
-  it('skips duplicate Gemini calls on re-run after an initial Gemini failure for the same repo+script', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-voice-ledger-fail-'));
+  it('refuses stale sidecar voice.json reuse on any setting mismatch (including legacy missing fields) and retries primary after prior fallback', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-voice-stale-sidecar-'));
     tempDirs.push(dir);
 
     const script = buildFallbackScript({
       repoName: 'wasooli',
       homepageUrl: 'https://wasooli-gold.vercel.app',
       brief: SAMPLE_BRIEF,
-      language: 'ur',
+      language: 'en',
     });
 
-    const failingGeminiFetch = vi.fn<typeof fetch>(async () => new Response('quota', { status: 429 }));
-    const gemini = new GeminiTtsProvider({ apiKey: 'test-key', fetchFn: failingGeminiFetch });
     const mockEdge: TtsProvider = {
       name: 'edge-tts',
       supportsWordTimestamps: true,
@@ -379,36 +437,71 @@ describe('hash-based audio caching & single-call Gemini guard', () => {
         audio: Buffer.from('edge-mp3'),
         format: 'mp3',
         provider: 'edge-tts',
-        voice: 'ur-PK-AsadNeural',
-        language: 'ur',
+        voice: 'en-US-AndrewNeural',
+        model: 'edge-neural',
+        language: 'en',
         durationMs: 26_000,
-        words: [{ word: 'وصولی', startMs: 0, endMs: 26_000 }],
+        words: [{ word: 'Wasooli', startMs: 0, endMs: 26_000 }],
         rawProviderWordCount: 1,
         timingSource: 'provider',
       }),
     };
     const ffmpegRunner = createMockFfmpegRunner();
 
-    // Run 1: Gemini fails -> recorded in geminiScriptLedger -> falls back to Edge TTS
-    const r1 = await generateRepoVoiceover('wasooli', script, {
+    // Generate English voiceover with edge-tts into media/wasooli/en/
+    const rEdge = await generateRepoVoiceover('wasooli', script, {
       mediaDir: dir,
-      providers: [gemini, mockEdge],
+      variantSubdir: 'en',
+      providers: [mockEdge],
       retryAttempts: 0,
       runCommand: ffmpegRunner,
     });
-    expect(failingGeminiFetch).toHaveBeenCalledTimes(1);
-    expect(r1.metadata.provider).toBe('edge-tts');
 
-    // Run 2 (even with changed rate so Edge cache misses): Gemini is NOT called a 2nd time!
-    const r2 = await generateRepoVoiceover('wasooli', script, {
+    // Strict sidecar loader accepts exact 6-field match
+    const exactExpected = buildExpectedVoiceFingerprint({
+      language: 'en',
+      ttsSpokenText: rEdge.metadata.ttsSpokenText,
+      primaryProviderName: 'edge-tts',
+      rate: 'default',
+      pitch: 'default',
+    });
+    const reused = await tryLoadExistingVariantVoiceover(dir, 'wasooli', 'en', exactExpected);
+    expect(reused).not.toBeNull();
+    expect(reused?.metadata.provider).toBe('edge-tts');
+
+    // Switching English provider to gemini-tts MUST reject the stale edge-tts sidecar
+    const geminiExpected = buildExpectedVoiceFingerprint({
+      language: 'en',
+      ttsSpokenText: rEdge.metadata.ttsSpokenText,
+      primaryProviderName: 'gemini-tts',
+      rate: 'default',
+      pitch: 'default',
+    });
+    const rejected = await tryLoadExistingVariantVoiceover(dir, 'wasooli', 'en', geminiExpected);
+    expect(rejected).toBeNull();
+
+    // Missing legacy fields (e.g. model or spokenTextHash) MUST also fail match check
+    const legacyCheck = doesVoiceMetadataMatchSettings(
+      { provider: 'edge-tts', voice: 'en-US-AndrewNeural', rate: 'default', pitch: 'default' },
+      exactExpected,
+    );
+    expect(legacyCheck.matches).toBe(false);
+    expect(legacyCheck.mismatches.join(' ')).toMatch(/model|spokenTextHash/);
+
+    // Switching VOICE_PROVIDER_EN=gemini-tts regenerates via Gemini instead of reusing edge-tts audio
+    const geminiFetch = vi.fn<typeof fetch>(async () => makeGeminiAudioResponse(26.0));
+    const rGemini = await generateRepoVoiceover('wasooli', script, {
       mediaDir: dir,
-      rate: '-10%',
-      providers: [gemini, mockEdge],
+      variantSubdir: 'en',
+      providerEn: 'gemini-tts',
+      geminiOptions: { apiKey: 'test-key', fetchFn: geminiFetch },
       retryAttempts: 0,
       runCommand: ffmpegRunner,
     });
-    expect(failingGeminiFetch).toHaveBeenCalledTimes(1);
-    expect(r2.metadata.provider).toBe('edge-tts');
+    expect(geminiFetch).toHaveBeenCalledTimes(1);
+    expect(rGemini.metadata.provider).toBe('gemini-tts');
+    expect(rGemini.metadata.voice).toBe('gemini-3.8-flash-tts:Charon');
+    expect(rGemini.metadata.cacheHit).toBe(false);
   });
 });
 
@@ -607,12 +700,246 @@ describe('ffmpeg silencedetect anchoring, sync-check (>300ms drift), and optiona
   });
 });
 
+describe('per-language providers, startup check, fallback classification & video.json provenance', () => {
+  it('resolves VOICE_PROVIDER_EN and VOICE_PROVIDER_UR independently while preserving fallback chains', () => {
+    // Defaults keep current behaviour
+    expect(resolveVoiceProviderModeForLanguage('en', {})).toBe('auto');
+    expect(resolveVoiceProviderModeForLanguage('ur', {})).toBe('auto');
+    expect(createDefaultProviders({ language: 'en' }).map((p) => p.name)).toEqual(['edge-tts', 'piper']);
+    expect(createDefaultProviders({ language: 'ur' }).map((p) => p.name)).toEqual([
+      'gemini-tts',
+      'edge-tts',
+      'piper',
+    ]);
+
+    // VOICE_PROVIDER_EN=gemini-tts enables Gemini TTS for English WITH edge-tts -> piper fallback
+    expect(
+      createDefaultProviders({
+        language: 'en',
+        providerMode: 'auto',
+        providerEn: 'gemini-tts',
+      }).map((p) => p.name),
+    ).toEqual(['gemini-tts', 'edge-tts', 'piper']);
+
+    // VOICE_PROVIDER_UR=edge-tts switches Urdu to edge-tts -> piper without changing English
+    expect(
+      createDefaultProviders({
+        language: 'ur',
+        providerMode: 'auto',
+        providerEn: 'gemini-tts',
+        providerUr: 'edge-tts',
+      }).map((p) => p.name),
+    ).toEqual(['edge-tts', 'piper']);
+
+    // Piper mode still preserves edge-tts fallback
+    expect(
+      createDefaultProviders({ language: 'en', providerEn: 'piper' }).map((p) => p.name),
+    ).toEqual(['piper', 'edge-tts']);
+
+    // CLI explicitProviderMode overrides per-language env vars
+    expect(
+      createDefaultProviders({
+        language: 'en',
+        providerEn: 'gemini-tts',
+        explicitProviderMode: 'edge-tts',
+      }).map((p) => p.name),
+    ).toEqual(['edge-tts', 'piper']);
+
+    expect(() => normalizeVoiceProviderMode('invalid-tts', 'VOICE_PROVIDER_EN')).toThrow(
+      /Unsupported VOICE_PROVIDER_EN/i,
+    );
+  });
+
+  it('classifies fallback reasons (429, missing-key, model-error, call-cap), stores provenance in video.json, and redacts secrets', async () => {
+    expect(classifyVoiceFallbackReason('Gemini TTS failed with HTTP 429: RESOURCE_EXHAUSTED')).toBe('429');
+    expect(classifyVoiceFallbackReason('missing key (GEMINI_API_KEY is not set)')).toBe('missing-key');
+    expect(classifyVoiceFallbackReason('Gemini TTS (bad-model) failed with HTTP 404: model not found')).toBe(
+      'model-error',
+    );
+    expect(classifyVoiceFallbackReason('Per-run Gemini TTS call cap reached (1/1 calls).')).toBe('call-cap');
+
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-voice-provenance-'));
+    tempDirs.push(dir);
+    const cardsDir = path.join(dir, 'cards');
+
+    const scriptEn = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: null,
+      brief: SAMPLE_BRIEF,
+      language: 'en',
+    });
+
+    const mockEdgeEn: TtsProvider = {
+      name: 'edge-tts',
+      supportsWordTimestamps: true,
+      supportsRomanUrdu: false,
+      isAvailable: async () => true,
+      synthesize: async () => ({
+        audio: Buffer.from('edge-en-mp3'),
+        format: 'mp3',
+        provider: 'edge-tts',
+        voice: 'en-US-AndrewNeural',
+        model: 'edge-neural',
+        language: 'en',
+        durationMs: 26_000,
+        words: [{ word: 'Wasooli', startMs: 0, endMs: 26_000 }],
+        rawProviderWordCount: 1,
+        timingSource: 'provider',
+      }),
+    };
+
+    const secretKey = 'AIzaSyProvenanceSecretDoNotLeak999';
+
+    // Case A: missing key -> falls back to edge-tts with category 'missing-key'
+    const missingKeyGemini = new GeminiTtsProvider({ apiKey: undefined });
+    const resMissingKey = await generateRepoVoiceover('wasooli', scriptEn, {
+      mediaDir: dir,
+      variantSubdir: 'en',
+      providerEn: 'gemini-tts',
+      providers: [missingKeyGemini, mockEdgeEn],
+      disableCache: true,
+      retryAttempts: 0,
+      runCommand: createMockFfmpegRunner(),
+    });
+    expect(resMissingKey.metadata.provider).toBe('edge-tts');
+    expect(resMissingKey.metadata.fallbackUsed).toBe(true);
+    expect(resMissingKey.metadata.fallbackReasons).toHaveLength(1);
+    expect(resMissingKey.metadata.fallbackReasons[0]!.category).toBe('missing-key');
+
+    // Case B: model error (HTTP 404) with secret in response body -> redacted + category 'model-error'
+    const modelErrGemini = new GeminiTtsProvider({
+      apiKey: secretKey,
+      model: 'gemini-nonexistent-tts',
+      fetchFn: async () => new Response(`Model not found for key ${secretKey}`, { status: 404 }),
+    });
+    const resModelErr = await generateRepoVoiceover('wasooli', scriptEn, {
+      mediaDir: dir,
+      variantSubdir: 'en',
+      providerEn: 'gemini-tts',
+      providers: [modelErrGemini, mockEdgeEn],
+      disableCache: true,
+      retryAttempts: 0,
+      runCommand: createMockFfmpegRunner(),
+    });
+    expect(resModelErr.metadata.fallbackUsed).toBe(true);
+    expect(resModelErr.metadata.fallbackReasons[0]!.category).toBe('model-error');
+    expect(resModelErr.metadata.fallbackReasons[0]!.reason).not.toContain(secretKey);
+
+    // Case C: call cap reached -> category 'call-cap' without calling Gemini network
+    const capFetch = vi.fn<typeof fetch>(async () => makeGeminiAudioResponse(26.0));
+    const cappedGemini = new GeminiTtsProvider({ apiKey: secretKey, fetchFn: capFetch });
+    const spentBudget = new TtsCallBudget({ maxTotalCalls: 4, maxGeminiCalls: 1 });
+    spentBudget.checkAndConsume('gemini-tts'); // already spent 1/1
+    const resCallCap = await generateRepoVoiceover('wasooli', scriptEn, {
+      mediaDir: dir,
+      variantSubdir: 'en',
+      providerEn: 'gemini-tts',
+      providers: [cappedGemini, mockEdgeEn],
+      ttsBudget: spentBudget,
+      disableCache: true,
+      retryAttempts: 0,
+      runCommand: createMockFfmpegRunner(),
+    });
+    expect(capFetch).toHaveBeenCalledTimes(0);
+    expect(resCallCap.metadata.fallbackUsed).toBe(true);
+    expect(resCallCap.metadata.fallbackReasons[0]!.category).toBe('call-cap');
+
+    // Verify provenance is persisted into video.json and formatted cleanly without leaking secrets
+    const provenance = buildVoiceProvenance(resModelErr.metadata);
+    const mockVideoRunner: CommandRunner = vi.fn(async (_cmd, args) => {
+      const target = args[args.length - 1] ?? '';
+      if (target.endsWith('.mp4')) {
+        await writeFile(target, Buffer.from('mp4-bytes'));
+      }
+      return { stdout: '', stderr: 'Duration: 00:00:32.00' };
+    });
+    const videoRes = await renderRepoVideos(
+      {
+        repoName: 'wasooli',
+        homepageUrl: null,
+        brief: SAMPLE_BRIEF,
+        script: scriptEn,
+        voiceoverPath: resModelErr.audioPath,
+        durationMs: resModelErr.metadata.durationMs,
+        words: resModelErr.metadata.words,
+        voice: provenance,
+      },
+      {
+        mediaDir: dir,
+        variantSubdir: 'en',
+        cardsDir,
+        skipCapture: true,
+        runCommand: mockVideoRunner,
+      },
+    );
+
+    const videoJsonRaw = await readFile(videoRes.manifestPath, 'utf8');
+    const videoJson = JSON.parse(videoJsonRaw) as { voice?: typeof provenance };
+    expect(videoJson.voice?.provider).toBe('edge-tts');
+    expect(videoJson.voice?.voice).toBe('en-US-AndrewNeural');
+    expect(videoJson.voice?.fallbackUsed).toBe(true);
+    expect(videoJson.voice?.fallbackReasons[0]?.category).toBe('model-error');
+    expect(videoJsonRaw).not.toContain(secretKey);
+
+    const printed = formatVoiceProvenanceSummary([provenance]);
+    expect(printed).toContain('edge-tts');
+    expect(printed).toContain('en-US-AndrewNeural');
+    expect(printed).toContain('Fallback: YES');
+    expect(printed).toContain('[model-error]');
+    expect(printed).not.toContain(secretKey);
+  });
+
+  it('prints startup check with effective voice settings (names only, no keys) and warns when Gemini key/model is missing', () => {
+    const secretKey = 'AIzaSyStartupSecretNeverPrint777';
+
+    // Missing key & unset model -> warns for both
+    const missingSummary = inspectEffectiveVoiceSettings({
+      providerGlobal: 'auto',
+      providerEn: 'gemini-tts',
+      geminiApiKey: undefined,
+      geminiModel: undefined,
+      maxGeminiTtsCallsPerRun: 1,
+    });
+    expect(missingSummary.geminiApiKeyConfigured).toBe(false);
+    expect(missingSummary.geminiModelExplicitlySet).toBe(false);
+    expect(missingSummary.chainEn).toEqual(['gemini-tts', 'edge-tts', 'piper']);
+    expect(missingSummary.chainUr).toEqual(['gemini-tts', 'edge-tts', 'piper']);
+    expect(missingSummary.warnings.some((w) => /GEMINI_API_KEY is missing/i.test(w))).toBe(true);
+    expect(missingSummary.warnings.some((w) => /GEMINI_TTS_MODEL is not explicitly set/i.test(w))).toBe(true);
+    expect(missingSummary.warnings.some((w) => /MAX_GEMINI_TTS_CALLS_PER_RUN=1/i.test(w))).toBe(true);
+
+    const missingText = formatVoiceStartupCheck(missingSummary);
+    expect(missingText).toContain('GEMINI_API_KEY=MISSING');
+    expect(missingText).toContain('WARNING:');
+
+    // Configured key & explicit model -> never prints key value and emits 0 warnings
+    const okSummary = inspectEffectiveVoiceSettings({
+      providerGlobal: 'auto',
+      providerEn: 'gemini-tts',
+      providerUr: 'auto',
+      geminiApiKey: secretKey,
+      geminiModel: 'gemini-3.8-flash-tts',
+      geminiVoice: 'Charon',
+      maxGeminiTtsCallsPerRun: 2,
+    });
+    expect(okSummary.geminiApiKeyConfigured).toBe(true);
+    expect(okSummary.warnings).toEqual([]);
+    const okText = formatVoiceStartupCheck(okSummary);
+    expect(okText).toContain('GEMINI_API_KEY=configured');
+    expect(okText).toContain('gemini-3.8-flash-tts:Charon');
+    expect(okText).not.toContain(secretKey);
+  });
+});
+
 describe('workflow voice & Gemini TTS variable wiring', () => {
-  it('wires VOICE_PROVIDER, VOICE_NAME, GEMINI_TTS_VOICE, rate/pitch/model, CAPTION_ALIGN, and GEMINI_API_KEY in video.yml and announce.yml', async () => {
+  it('wires VOICE_PROVIDER, VOICE_PROVIDER_EN, VOICE_PROVIDER_UR, FORCE_VOICE, VOICE_NAME, GEMINI_TTS_VOICE, rate/pitch/model, CAPTION_ALIGN, and GEMINI_API_KEY in video.yml and announce.yml', async () => {
     for (const file of ['.github/workflows/video.yml', '.github/workflows/announce.yml']) {
       const content = await readFile(path.resolve(file), 'utf8');
       expect(content, `${file} missing GEMINI_API_KEY`).toContain('GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}');
       expect(content, `${file} missing VOICE_PROVIDER`).toContain('VOICE_PROVIDER:');
+      expect(content, `${file} missing VOICE_PROVIDER_EN`).toContain('VOICE_PROVIDER_EN:');
+      expect(content, `${file} missing VOICE_PROVIDER_UR`).toContain('VOICE_PROVIDER_UR:');
+      expect(content, `${file} missing FORCE_VOICE`).toContain('FORCE_VOICE:');
       expect(content, `${file} missing VOICE_NAME`).toContain('VOICE_NAME:');
       expect(content, `${file} missing GEMINI_TTS_VOICE`).toContain('GEMINI_TTS_VOICE:');
       expect(content, `${file} missing GEMINI_TTS_MODEL`).toContain('GEMINI_TTS_MODEL:');

@@ -22,6 +22,11 @@ on:
         required: false
         type: boolean
         default: false
+      force_voice:
+        description: 'Bypass cached voiceovers and regenerate fresh TTS audio'
+        required: false
+        type: boolean
+        default: false
       dry_run:
         description: 'Preview planned pipeline without running TTS or ffmpeg'
         required: false
@@ -100,15 +105,21 @@ jobs:
           if [ "${{ inputs.skip_capture }}" = "true" ]; then
             ARGS+=("--no-capture")
           fi
+          if [ "${{ inputs.force_voice }}" = "true" ]; then
+            ARGS+=("--force-voice")
+          fi
           npm run video -- "${ARGS[@]}"
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          FORCE_VOICE: ${{ inputs.force_voice }}
           GITHUB_USERNAME: WebDesigner786
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           VOICE_LANG: ${{ inputs.voice_lang || vars.VOICE_LANG || 'en' }}
           VOICE_PROVIDER: ${{ vars.VOICE_PROVIDER || 'auto' }}
+          VOICE_PROVIDER_EN: ${{ vars.VOICE_PROVIDER_EN || '' }}
+          VOICE_PROVIDER_UR: ${{ vars.VOICE_PROVIDER_UR || '' }}
           VOICE_NAME: ${{ vars.VOICE_NAME || '' }}
           VOICE_RATE: ${{ vars.VOICE_RATE || '' }}
           VOICE_PITCH: ${{ vars.VOICE_PITCH || '' }}

@@ -27,11 +27,14 @@ import {
   getVoiceLangEnv,
   getVoiceName,
   getVoicePitch,
+  getVoiceProviderEnEnv,
   getVoiceProviderEnv,
+  getVoiceProviderUrEnv,
   getVoiceRate,
   getWhisperBin,
   getWhisperModelPath,
   isDryRun,
+  isForceVoice,
   loadDotEnv,
 } from '../env.js';
 import { normalizeVariantLang } from '../lang-plan.js';
@@ -45,7 +48,11 @@ import {
   type VoiceLanguage,
 } from '../script.js';
 import {
+  buildVoiceProvenance,
+  formatVoiceProvenanceSummary,
+  formatVoiceStartupCheck,
   generateRepoVoiceover,
+  inspectEffectiveVoiceSettings,
   normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
   TtsCallBudget,
@@ -65,6 +72,7 @@ interface ParsedVoiceCli {
   pitch?: string;
   format: TtsAudioFormat;
   noAi: boolean;
+  forceVoice: boolean;
   refreshBrief: boolean;
   includeLiveSite: boolean;
 }
@@ -78,6 +86,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   let pitch: string | undefined;
   let format: TtsAudioFormat = 'mp3';
   let noAi = false;
+  let forceVoice = false;
   let refreshBrief = false;
   let includeLiveSite = true;
 
@@ -117,6 +126,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       i += 1;
     } else if (token === '--no-ai') {
       noAi = true;
+    } else if (token === '--force-voice' || token === '--refresh-voice') {
+      forceVoice = true;
     } else if (token === '--refresh-brief') {
       refreshBrief = true;
     } else if (token === '--no-live-site') {
@@ -129,7 +140,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--no-ai] [--refresh-brief]',
+      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--force-voice] [--no-ai] [--refresh-brief]',
     );
   }
 
@@ -150,6 +161,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       pitch,
       format,
       noAi,
+      forceVoice,
       refreshBrief,
       includeLiveSite,
     };
@@ -165,6 +177,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
     pitch,
     format,
     noAi,
+    forceVoice,
     refreshBrief,
     includeLiveSite,
   };
@@ -273,12 +286,50 @@ async function main(): Promise<void> {
 
   const args = parseVoiceCli(process.argv.slice(2), defaultOwner);
   const language = args.language ?? normalizeVoiceLang(getVoiceLangEnv());
-  const providerMode = args.provider ?? normalizeVoiceProviderMode(getVoiceProviderEnv());
+  const providerGlobal = normalizeVoiceProviderMode(getVoiceProviderEnv(), 'VOICE_PROVIDER');
+  const rawProviderEn = getVoiceProviderEnEnv();
+  const rawProviderUr = getVoiceProviderUrEnv();
+  const providerEn = rawProviderEn
+    ? normalizeVoiceProviderMode(rawProviderEn, 'VOICE_PROVIDER_EN')
+    : undefined;
+  const providerUr = rawProviderUr
+    ? normalizeVoiceProviderMode(rawProviderUr, 'VOICE_PROVIDER_UR')
+    : undefined;
   const voiceOverride = args.voice ?? getVoiceName();
   const voiceRate = args.rate ?? getVoiceRate();
   const voicePitch = args.pitch ?? getVoicePitch();
+  const forceVoice = args.forceVoice || isForceVoice();
   const pronunciationPath = getPronunciationPath();
   const captionAlign = normalizeCaptionAlignMode(getCaptionAlignEnv());
+  const geminiTtsModel = getGeminiTtsModel();
+  const geminiTtsVoice = getGeminiTtsVoice();
+  const maxTotalCalls = getMaxTtsCallsPerRun();
+  const maxGeminiCalls = getMaxGeminiTtsCallsPerRun();
+
+  const startupSummary = inspectEffectiveVoiceSettings({
+    providerGlobal,
+    providerEn,
+    providerUr,
+    cliProviderOverride: args.provider,
+    voiceOverride,
+    rate: voiceRate,
+    pitch: voicePitch,
+    geminiApiKey,
+    geminiModel: geminiTtsModel,
+    geminiVoice: geminiTtsVoice,
+    forceVoice,
+    maxTtsCallsPerRun: maxTotalCalls,
+    maxGeminiTtsCallsPerRun: maxGeminiCalls,
+    edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
+    piperOptions: {
+      piperBin: getPiperBin(),
+      modelPath: getPiperModelPath(),
+      modelPathEn: getPiperModelPathEn(),
+      modelPathUr: getPiperModelPathUr(),
+      rate: voiceRate,
+    },
+  });
+  console.error(formatVoiceStartupCheck(startupSummary));
 
   let fullName = `${args.owner}/${args.repoName}`;
   let repoUrl = `https://github.com/${fullName}`;
@@ -331,8 +382,8 @@ async function main(): Promise<void> {
 
   const variantSubdir = normalizeVariantLang(language);
   const ttsBudget = new TtsCallBudget({
-    maxTotalCalls: getMaxTtsCallsPerRun(),
-    maxGeminiCalls: getMaxGeminiTtsCallsPerRun(),
+    maxTotalCalls,
+    maxGeminiCalls,
   });
 
   const voiceResult = await generateRepoVoiceover(args.repoName, scriptResult.script, {
@@ -340,11 +391,15 @@ async function main(): Promise<void> {
     variantSubdir,
     ttsBudget,
     dryRun,
+    forceVoice,
     voice: voiceOverride,
     rate: voiceRate,
     pitch: voicePitch,
     format: args.format,
-    providerMode,
+    providerMode: providerGlobal,
+    providerEn,
+    providerUr,
+    explicitProviderMode: args.provider,
     pronunciationPath,
     captionAlign,
     whisperOptions: {
@@ -363,8 +418,8 @@ async function main(): Promise<void> {
     },
     geminiOptions: {
       apiKey: geminiApiKey,
-      model: getGeminiTtsModel(),
-      voice: getGeminiTtsVoice(),
+      model: geminiTtsModel,
+      voice: geminiTtsVoice,
       rate: voiceRate,
     },
     ffmpegPath: getFfmpegPath(),
@@ -390,6 +445,8 @@ async function main(): Promise<void> {
     srtPath: voiceResult.srtPath,
     dryRun: voiceResult.dryRun,
   });
+
+  console.log(`\n${formatVoiceProvenanceSummary([buildVoiceProvenance(voiceResult.metadata)])}`);
 }
 
 main().catch((error: unknown) => {

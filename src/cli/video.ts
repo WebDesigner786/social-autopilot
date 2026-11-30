@@ -36,11 +36,14 @@ import {
   getVoiceLangEnv,
   getVoiceName,
   getVoicePitch,
+  getVoiceProviderEnEnv,
   getVoiceProviderEnv,
+  getVoiceProviderUrEnv,
   getVoiceRate,
   getWhisperBin,
   getWhisperModelPath,
   isDryRun,
+  isForceVoice,
   loadDotEnv,
 } from '../env.js';
 import { normalizeVariantLang, VARIANT_LANGS, type VariantLang } from '../lang-plan.js';
@@ -51,18 +54,22 @@ import {
   type NarrationScript,
   type VoiceLanguage,
 } from '../script.js';
-import { tryLoadExistingVariantVoiceover } from '../variants.js';
 import {
   captureLiveSiteVideos,
   renderRepoVideos,
   type LiveCaptureResult,
 } from '../video.js';
 import {
+  buildVoiceProvenance,
+  formatVoiceProvenanceSummary,
+  formatVoiceStartupCheck,
   generateRepoVoiceover,
+  inspectEffectiveVoiceSettings,
   normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
   TtsCallBudget,
   type VoiceProviderMode,
+  type VoiceProvenance,
   type WordTimestamp,
 } from '../voice.js';
 
@@ -76,7 +83,7 @@ interface ParsedVideoCli {
   avatarClip?: string;
   noAi: boolean;
   skipCapture: boolean;
-  refreshVoice: boolean;
+  forceVoice: boolean;
   refreshBrief: boolean;
 }
 
@@ -109,7 +116,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   let avatarClip: string | undefined;
   let noAi = false;
   let skipCapture = false;
-  let refreshVoice = false;
+  let forceVoice = false;
   let refreshBrief = false;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -143,8 +150,8 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
       noAi = true;
     } else if (token === '--no-capture' || token === '--skip-capture') {
       skipCapture = true;
-    } else if (token === '--refresh-voice') {
-      refreshVoice = true;
+    } else if (token === '--force-voice' || token === '--refresh-voice') {
+      forceVoice = true;
     } else if (token === '--refresh-brief') {
       refreshBrief = true;
     } else if (!token.startsWith('--') && !repoArg) {
@@ -155,7 +162,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur|all] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--refresh-voice]',
+      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur|all] [--provider auto|gemini-tts|edge-tts|piper] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--force-voice]',
     );
   }
 
@@ -176,7 +183,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
       avatarClip,
       noAi,
       skipCapture,
-      refreshVoice,
+      forceVoice,
       refreshBrief,
     };
   }
@@ -191,7 +198,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
     avatarClip,
     noAi,
     skipCapture,
-    refreshVoice,
+    forceVoice,
     refreshBrief,
   };
 }
@@ -240,17 +247,55 @@ async function main(): Promise<void> {
   const args = parseVideoCli(process.argv.slice(2), defaultOwner);
   const slug = sanitizeRepoSlug(args.repoName);
   const languages: VoiceLanguage[] = args.languages ?? [normalizeVoiceLang(getVoiceLangEnv())];
-  const providerMode = args.provider ?? normalizeVoiceProviderMode(getVoiceProviderEnv());
+  const providerGlobal = normalizeVoiceProviderMode(getVoiceProviderEnv(), 'VOICE_PROVIDER');
+  const rawProviderEn = getVoiceProviderEnEnv();
+  const rawProviderUr = getVoiceProviderUrEnv();
+  const providerEn = rawProviderEn
+    ? normalizeVoiceProviderMode(rawProviderEn, 'VOICE_PROVIDER_EN')
+    : undefined;
+  const providerUr = rawProviderUr
+    ? normalizeVoiceProviderMode(rawProviderUr, 'VOICE_PROVIDER_UR')
+    : undefined;
   const voiceOverride = args.voice ?? getVoiceName();
   const voiceRate = getVoiceRate();
   const voicePitch = getVoicePitch();
+  const forceVoice = args.forceVoice || isForceVoice();
   const pronunciationPath = getPronunciationPath();
   const musicTrack = args.music ?? getVideoMusicTrack();
   const urduCaptionScriptMode = getUrduCaptionScriptMode();
+  const geminiTtsModel = getGeminiTtsModel();
+  const geminiTtsVoice = getGeminiTtsVoice();
+  const maxTotalCalls = getMaxTtsCallsPerRun();
+  const maxGeminiCalls = getMaxGeminiTtsCallsPerRun();
   const avatarClipPath =
     args.avatarClip ??
     getVideoAvatarClip() ??
     (await tryResolveDefaultAvatarClip(mediaDir, slug));
+
+  const startupSummary = inspectEffectiveVoiceSettings({
+    providerGlobal,
+    providerEn,
+    providerUr,
+    cliProviderOverride: args.provider,
+    voiceOverride,
+    rate: voiceRate,
+    pitch: voicePitch,
+    geminiApiKey,
+    geminiModel: geminiTtsModel,
+    geminiVoice: geminiTtsVoice,
+    forceVoice,
+    maxTtsCallsPerRun: maxTotalCalls,
+    maxGeminiTtsCallsPerRun: maxGeminiCalls,
+    edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
+    piperOptions: {
+      piperBin: getPiperBin(),
+      modelPath: getPiperModelPath(),
+      modelPathEn: getPiperModelPathEn(),
+      modelPathUr: getPiperModelPathUr(),
+      rate: voiceRate,
+    },
+  });
+  console.error(formatVoiceStartupCheck(startupSummary));
 
   // 1. Load or generate project brief (cached and reused across all variants)
   let fullName = `${args.owner}/${args.repoName}`;
@@ -283,8 +328,8 @@ async function main(): Promise<void> {
   }
 
   const ttsBudget = new TtsCallBudget({
-    maxTotalCalls: getMaxTtsCallsPerRun(),
-    maxGeminiCalls: getMaxGeminiTtsCallsPerRun(),
+    maxTotalCalls,
+    maxGeminiCalls,
   });
 
   // Share a single Playwright live site capture when rendering multiple language variants sequentially
@@ -300,84 +345,74 @@ async function main(): Promise<void> {
     });
   }
 
+  const runVoiceProvenances: VoiceProvenance[] = [];
+
   try {
     // 2. Render each language variant strictly SEQUENTIALLY into media/<repo>/<lang>/
     for (const language of languages) {
       const variantSubdir: VariantLang = normalizeVariantLang(language);
-      let script: NarrationScript;
-      let voiceoverPath: string;
-      let durationMs: number;
-      let words: WordTimestamp[];
-      let urduCaptionWords: WordTimestamp[] | undefined;
+      const scriptRes = await generateNarrationScript(
+        {
+          repoName: args.repoName,
+          fullName,
+          repoUrl,
+          homepageUrl,
+          brief,
+          language,
+        },
+        {
+          apiKey: args.noAi ? undefined : geminiApiKey,
+          model: geminiModel,
+        },
+      );
 
-      const existingVoice =
-        args.refreshVoice || dryRun
-          ? null
-          : await tryLoadExistingVariantVoiceover(mediaDir, slug, variantSubdir);
-
-      if (existingVoice) {
-        console.error(`Reusing existing ${variantSubdir} voiceover at ${existingVoice.voiceoverPath}.`);
-        script = existingVoice.metadata.script;
-        voiceoverPath = existingVoice.voiceoverPath;
-        durationMs = existingVoice.metadata.durationMs;
-        words = existingVoice.metadata.words;
-        urduCaptionWords = existingVoice.metadata.urduCaptionWords;
-      } else {
-        const scriptRes = await generateNarrationScript(
-          {
-            repoName: args.repoName,
-            fullName,
-            repoUrl,
-            homepageUrl,
-            brief,
-            language,
-          },
-          {
-            apiKey: args.noAi ? undefined : geminiApiKey,
-            model: geminiModel,
-          },
-        );
-        const voiceRes = await generateRepoVoiceover(args.repoName, scriptRes.script, {
-          mediaDir,
-          variantSubdir,
-          ttsBudget,
-          dryRun,
-          voice: voiceOverride,
+      const voiceRes = await generateRepoVoiceover(args.repoName, scriptRes.script, {
+        mediaDir,
+        variantSubdir,
+        ttsBudget,
+        dryRun,
+        forceVoice,
+        voice: voiceOverride,
+        rate: voiceRate,
+        pitch: voicePitch,
+        providerMode: providerGlobal,
+        providerEn,
+        providerUr,
+        explicitProviderMode: args.provider,
+        pronunciationPath,
+        captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv()),
+        whisperOptions: {
+          whisperBin: getWhisperBin(),
+          whisperModelPath: getWhisperModelPath(),
+          pythonBin: getPythonBin(),
+          fasterWhisperModel: getFasterWhisperModel(),
+        },
+        edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
+        piperOptions: {
+          piperBin: getPiperBin(),
+          modelPath: getPiperModelPath(),
+          modelPathEn: getPiperModelPathEn(),
+          modelPathUr: getPiperModelPathUr(),
           rate: voiceRate,
-          pitch: voicePitch,
-          providerMode,
-          pronunciationPath,
-          captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv()),
-          whisperOptions: {
-            whisperBin: getWhisperBin(),
-            whisperModelPath: getWhisperModelPath(),
-            pythonBin: getPythonBin(),
-            fasterWhisperModel: getFasterWhisperModel(),
-          },
-          edgeOptions: { voiceOverride, rate: voiceRate, pitch: voicePitch },
-          piperOptions: {
-            piperBin: getPiperBin(),
-            modelPath: getPiperModelPath(),
-            modelPathEn: getPiperModelPathEn(),
-            modelPathUr: getPiperModelPathUr(),
-            rate: voiceRate,
-          },
-          geminiOptions: {
-            apiKey: geminiApiKey,
-            model: getGeminiTtsModel(),
-            voice: getGeminiTtsVoice(),
-            rate: voiceRate,
-          },
-          ffmpegPath,
-          onInfo: (msg) => console.error(`[voice:${variantSubdir}] ${msg}`),
-          onWarning: (msg) => console.error(`Warning [${variantSubdir}]: ${msg}`),
-        });
-        script = scriptRes.script;
-        voiceoverPath = voiceRes.audioPath;
-        durationMs = voiceRes.metadata.durationMs;
-        words = voiceRes.metadata.words;
-        urduCaptionWords = voiceRes.metadata.urduCaptionWords;
-      }
+        },
+        geminiOptions: {
+          apiKey: geminiApiKey,
+          model: geminiTtsModel,
+          voice: geminiTtsVoice,
+          rate: voiceRate,
+        },
+        ffmpegPath,
+        onInfo: (msg) => console.error(`[voice:${variantSubdir}] ${msg}`),
+        onWarning: (msg) => console.error(`Warning [${variantSubdir}]: ${msg}`),
+      });
+
+      const script: NarrationScript = scriptRes.script;
+      const voiceoverPath: string = voiceRes.audioPath;
+      const durationMs: number = voiceRes.metadata.durationMs;
+      const words: WordTimestamp[] = voiceRes.metadata.words;
+      const urduCaptionWords: WordTimestamp[] | undefined = voiceRes.metadata.urduCaptionWords;
+      const voiceProvenance = buildVoiceProvenance(voiceRes.metadata);
+      runVoiceProvenances.push(voiceProvenance);
 
       const videoRes = await renderRepoVideos(
         {
@@ -390,6 +425,7 @@ async function main(): Promise<void> {
           durationMs,
           words,
           urduCaptionWords,
+          voice: voiceProvenance,
         },
         {
           mediaDir,
@@ -432,6 +468,8 @@ async function main(): Promise<void> {
       console.log(`Captions: ${videoRes.verticalAssPath} | ${videoRes.landscapeAssPath}`);
       console.log(`Manifest: ${videoRes.manifestPath}`);
     }
+
+    console.log(`\n${formatVoiceProvenanceSummary(runVoiceProvenances)}`);
   } finally {
     if (sharedCaptureDir) {
       await rm(sharedCaptureDir, { recursive: true, force: true });

@@ -123,6 +123,20 @@ export function getVoiceProviderEnv(env: NodeJS.ProcessEnv = process.env): strin
   return raw ? raw : undefined;
 }
 
+export function getVoiceProviderEnEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_PROVIDER_EN?.trim();
+  return raw ? raw : undefined;
+}
+
+export function getVoiceProviderUrEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.VOICE_PROVIDER_UR?.trim();
+  return raw ? raw : undefined;
+}
+
+export function isForceVoice(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.FORCE_VOICE?.trim().toLowerCase() === 'true';
+}
+
 export function getVoiceName(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const raw = env.VOICE_NAME?.trim();
   return raw ? raw : undefined;

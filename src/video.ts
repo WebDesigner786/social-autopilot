@@ -1,5 +1,5 @@
 import { execFile as execFileCallback } from 'node:child_process';
-import { access, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -33,10 +33,13 @@ import {
 import type { FetchLike } from './github.js';
 import type { NarrationScript, VoiceLanguage } from './script.js';
 import {
+  buildVoiceProvenance,
   DEFAULT_MEDIA_DIR,
   estimateWordTimestamps,
   parseFfmpegDurationMs,
   type CommandRunner,
+  type RepoVoiceoverMetadata,
+  type VoiceProvenance,
   type WordTimestamp,
 } from './voice.js';
 
@@ -1998,6 +2001,8 @@ export interface RenderRepoVideosInput {
   urduCaptionWords?: WordTimestamp[];
   /** Optional platform caption text map saved into the variant directory as caption.txt & caption.json */
   captionTextByPlatform?: Partial<Record<string, string>>;
+  /** Provenance of the voiceover audio (provider, voice, model, cache hit, fallback reasons) saved in video.json */
+  voice?: VoiceProvenance;
 }
 
 export interface RenderRepoVideosOptions {
@@ -2045,6 +2050,8 @@ export interface RenderRepoVideosResult {
   captionFallbackReason?: string;
   captureMode: 'live-playwright' | 'carousel-ken-burns';
   captureFallbackReason?: string;
+  /** Provenance of the voiceover audio used for this video (stored in video.json, secret-free) */
+  voice?: VoiceProvenance;
   musicTrack?: string;
   avatarClipUsed: boolean;
   vertical: RenderedVideoArtifact;
@@ -2205,6 +2212,20 @@ export async function renderRepoVideos(
     maxEndMs: Math.round((totalDurationSec - DEFAULT_OUTRO_DURATION_SEC + 0.3) * 1000),
   });
 
+  let voiceProvenance: VoiceProvenance | undefined = input.voice;
+  if (!voiceProvenance && !options.dryRun && input.voiceoverPath) {
+    try {
+      const sidecarMetaPath = path.join(path.dirname(path.resolve(input.voiceoverPath)), 'voice.json');
+      const rawSidecar = await readFile(sidecarMetaPath, 'utf8');
+      const parsedSidecar = JSON.parse(rawSidecar) as Partial<RepoVoiceoverMetadata>;
+      if (parsedSidecar.version === 1 && parsedSidecar.provider && parsedSidecar.voice) {
+        voiceProvenance = buildVoiceProvenance(parsedSidecar as RepoVoiceoverMetadata);
+      }
+    } catch {
+      // Sidecar voice.json not present alongside voiceoverPath
+    }
+  }
+
   if (options.dryRun) {
     const plannedVertical = buildMainCompositionArgs({
       orientation: 'vertical',
@@ -2257,6 +2278,7 @@ export async function renderRepoVideos(
         : !input.homepageUrl
           ? 'No homepage URL configured'
           : undefined,
+      ...(voiceProvenance ? { voice: voiceProvenance } : {}),
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
       avatarClipUsed: Boolean(avatarClipPath),
       vertical: {
@@ -2603,6 +2625,7 @@ export async function renderRepoVideos(
       ...(captionFallbackReason ? { captionFallbackReason } : {}),
       captureMode: capture.usedFallback ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: capture.fallbackReason,
+      ...(voiceProvenance ? { voice: voiceProvenance } : {}),
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
       avatarClipUsed: Boolean(avatarClipPath),
       vertical: {

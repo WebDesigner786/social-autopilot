@@ -105,6 +105,9 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           VOICE_LANG: ${{ vars.VOICE_LANG || 'en' }}
           VOICE_PROVIDER: ${{ vars.VOICE_PROVIDER || 'auto' }}
+          VOICE_PROVIDER_EN: ${{ vars.VOICE_PROVIDER_EN || '' }}
+          VOICE_PROVIDER_UR: ${{ vars.VOICE_PROVIDER_UR || '' }}
+          FORCE_VOICE: ${{ vars.FORCE_VOICE || 'false' }}
           VOICE_NAME: ${{ vars.VOICE_NAME || '' }}
           VOICE_RATE: ${{ vars.VOICE_RATE || '' }}
           VOICE_PITCH: ${{ vars.VOICE_PITCH || '' }}

@@ -25,7 +25,10 @@ import {
   type RenderRepoVideosResult,
 } from './video.js';
 import {
+  buildVoiceProvenance,
   DEFAULT_MEDIA_DIR,
+  doesVoiceMetadataMatchSettings,
+  formatVoiceProvenanceSummary,
   generateRepoVoiceover,
   TtsCallBudget,
   type CaptionAlignMode,
@@ -35,7 +38,10 @@ import {
   type PiperTtsProviderOptions,
   type RepoVoiceoverMetadata,
   type TtsProvider,
+  type VoiceFallbackDetail,
   type VoiceProviderMode,
+  type VoiceProvenance,
+  type VoiceSettingsFingerprint,
   type WordTimestamp,
 } from './voice.js';
 
@@ -64,7 +70,11 @@ export interface VariantRenderArtifact {
   captionFallbackReason?: string;
   voiceProvider?: string;
   voiceName?: string;
+  voiceModel?: string;
   voiceCacheHit?: boolean;
+  voiceFallbackUsed?: boolean;
+  voiceFallbackReasons?: VoiceFallbackDetail[];
+  voiceProvenance?: VoiceProvenance;
   captionTextPath?: string;
   videos?: VariantVideoSet;
   captionsByPlatform: Record<PlatformName, string>;
@@ -292,42 +302,47 @@ export async function discoverVariantVideos(
   return {};
 }
 
+/**
+ * Loads an existing variant voiceover ONLY when its recorded sidecar metadata (`voice.json`
+ * next to the audio) strictly matches ALL 6 current voice settings:
+ * `provider`, `voice`, `model`, `rate`, `pitch`, and `spokenTextHash`.
+ * Any mismatch or missing field returns `null` so the caller regenerates fresh audio.
+ */
 export async function tryLoadExistingVariantVoiceover(
   mediaDir: string,
   repoSlug: string,
   lang: VariantLang,
+  expected: VoiceSettingsFingerprint,
 ): Promise<{ voiceoverPath: string; metadata: RepoVoiceoverMetadata } | null> {
-  const candidates = [
-    path.join(path.resolve(mediaDir), repoSlug, lang),
-    // Legacy flat folder only if its metadata language matches
-    path.join(path.resolve(mediaDir), repoSlug),
-  ];
+  const dir = path.join(path.resolve(mediaDir), repoSlug, lang);
+  const metaPath = path.join(dir, 'voice.json');
+  const mp3Path = path.join(dir, 'voice.mp3');
+  const wavPath = path.join(dir, 'voice.wav');
+  try {
+    const raw = await readFile(metaPath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<RepoVoiceoverMetadata>;
+    const langMatches =
+      parsed.version === 1 &&
+      Boolean(parsed.script?.fullScript) &&
+      ((lang === 'en' && parsed.language === 'en') ||
+        (lang === 'ur' && (parsed.language === 'ur' || parsed.language === 'roman-ur')));
+    if (!langMatches) return null;
 
-  for (const dir of candidates) {
-    const metaPath = path.join(dir, 'voice.json');
-    const mp3Path = path.join(dir, 'voice.mp3');
-    const wavPath = path.join(dir, 'voice.wav');
-    try {
-      const raw = await readFile(metaPath, 'utf8');
-      const parsed = JSON.parse(raw) as RepoVoiceoverMetadata;
-      const langMatches =
-        parsed.version === 1 &&
-        Boolean(parsed.script?.fullScript) &&
-        ((lang === 'en' && parsed.language === 'en') ||
-          (lang === 'ur' && (parsed.language === 'ur' || parsed.language === 'roman-ur')));
-      if (!langMatches) continue;
-
-      for (const audioCandidate of [mp3Path, wavPath]) {
-        try {
-          await access(audioCandidate);
-          return { voiceoverPath: audioCandidate, metadata: parsed };
-        } catch {
-          // try next audio format
-        }
-      }
-    } catch {
-      // not cached in this dir
+    const fingerprintCheck = doesVoiceMetadataMatchSettings(parsed, expected);
+    if (!fingerprintCheck.matches) {
+      return null;
     }
+
+    for (const audioCandidate of [mp3Path, wavPath]) {
+      try {
+        await access(audioCandidate);
+        return { voiceoverPath: audioCandidate, metadata: parsed as RepoVoiceoverMetadata };
+      } catch {
+        // try next audio format
+      }
+    }
+  } catch {
+    // not cached in this dir
   }
   return null;
 }
@@ -358,11 +373,15 @@ export interface RenderLanguageVariantsOptions {
   videoBaseUrl: string;
   dryRun?: boolean;
   skipCapture?: boolean;
+  forceVoice?: boolean;
   refreshVoice?: boolean;
   noAi?: boolean;
   geminiApiKey?: string;
   geminiModel?: string;
   providerMode?: VoiceProviderMode;
+  providerEn?: VoiceProviderMode;
+  providerUr?: VoiceProviderMode;
+  explicitProviderMode?: VoiceProviderMode;
   providersByLang?: Partial<Record<VariantLang, readonly TtsProvider[]>>;
   voiceOverride?: string;
   voiceRate?: string;
@@ -475,79 +494,57 @@ export async function renderLanguageVariants(
       try {
         options.onProgress?.(`Rendering "${lang}" variant into media/${slug}/${lang}/...`);
 
-        let script: NarrationScript;
-        let voiceoverPath: string;
-        let durationMs: number;
-        let words: WordTimestamp[];
-        let urduCaptionWords: WordTimestamp[] | undefined;
-        let voiceProvider: string;
-        let voiceName: string;
-        let voiceCacheHit: boolean;
+        const forceVoice = Boolean(options.forceVoice || options.refreshVoice);
+        const scriptRes = await generateNarrationScript(
+          {
+            repoName: input.repoName,
+            fullName: input.fullName,
+            repoUrl: input.repoUrl,
+            homepageUrl: input.homepageUrl,
+            brief: input.brief,
+            language: lang,
+          },
+          {
+            apiKey: options.noAi ? undefined : options.geminiApiKey,
+            model: options.geminiModel,
+            fetchFn: options.fetchFn,
+          },
+        );
 
-        const existingVoice =
-          options.refreshVoice || options.dryRun
-            ? null
-            : await tryLoadExistingVariantVoiceover(mediaDir, slug, lang);
+        const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
+          mediaDir,
+          variantSubdir: lang,
+          ttsBudget,
+          dryRun: options.dryRun,
+          forceVoice,
+          voice: options.voiceOverride,
+          rate: options.voiceRate,
+          pitch: options.voicePitch,
+          providerMode: options.providerMode,
+          providerEn: options.providerEn,
+          providerUr: options.providerUr,
+          explicitProviderMode: options.explicitProviderMode,
+          providers: options.providersByLang?.[lang],
+          pronunciationPath: options.pronunciationPath,
+          captionAlign: options.captionAlign ?? 'silencedetect',
+          edgeOptions: options.edgeOptions,
+          piperOptions: options.piperOptions,
+          geminiOptions: options.geminiTtsOptions,
+          ffmpegPath: options.ffmpegPath,
+          runCommand: options.runCommand,
+          onInfo: (msg) => options.onProgress?.(`[voice:${lang}] ${msg}`),
+          onWarning: (msg) => options.onProgress?.(`[voice:${lang} warn] ${msg}`),
+        });
 
-        if (existingVoice) {
-          options.onProgress?.(
-            `Reusing cached "${lang}" voiceover at ${existingVoice.voiceoverPath} (0 TTS calls spent).`,
-          );
-          script = existingVoice.metadata.script;
-          voiceoverPath = existingVoice.voiceoverPath;
-          durationMs = existingVoice.metadata.durationMs;
-          words = existingVoice.metadata.words;
-          urduCaptionWords = existingVoice.metadata.urduCaptionWords;
-          voiceProvider = existingVoice.metadata.provider;
-          voiceName = existingVoice.metadata.voice;
-          voiceCacheHit = true;
-        } else {
-          const scriptRes = await generateNarrationScript(
-            {
-              repoName: input.repoName,
-              fullName: input.fullName,
-              repoUrl: input.repoUrl,
-              homepageUrl: input.homepageUrl,
-              brief: input.brief,
-              language: lang,
-            },
-            {
-              apiKey: options.noAi ? undefined : options.geminiApiKey,
-              model: options.geminiModel,
-              fetchFn: options.fetchFn,
-            },
-          );
-
-          const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
-            mediaDir,
-            variantSubdir: lang,
-            ttsBudget,
-            dryRun: options.dryRun,
-            voice: options.voiceOverride,
-            rate: options.voiceRate,
-            pitch: options.voicePitch,
-            providerMode: options.providerMode,
-            providers: options.providersByLang?.[lang],
-            pronunciationPath: options.pronunciationPath,
-            captionAlign: options.captionAlign ?? 'silencedetect',
-            edgeOptions: options.edgeOptions,
-            piperOptions: options.piperOptions,
-            geminiOptions: options.geminiTtsOptions,
-            ffmpegPath: options.ffmpegPath,
-            runCommand: options.runCommand,
-            onInfo: (msg) => options.onProgress?.(`[voice:${lang}] ${msg}`),
-            onWarning: (msg) => options.onProgress?.(`[voice:${lang} warn] ${msg}`),
-          });
-
-          script = scriptRes.script;
-          voiceoverPath = voiceRes.audioPath;
-          durationMs = voiceRes.metadata.durationMs;
-          words = voiceRes.metadata.words;
-          urduCaptionWords = voiceRes.metadata.urduCaptionWords;
-          voiceProvider = voiceRes.metadata.provider;
-          voiceName = voiceRes.metadata.voice;
-          voiceCacheHit = Boolean(voiceRes.metadata.cacheHit);
-        }
+        const script: NarrationScript = scriptRes.script;
+        const voiceoverPath: string = voiceRes.audioPath;
+        const durationMs: number = voiceRes.metadata.durationMs;
+        const words: WordTimestamp[] = voiceRes.metadata.words;
+        const urduCaptionWords: WordTimestamp[] | undefined = voiceRes.metadata.urduCaptionWords;
+        const voiceProvenance = buildVoiceProvenance(voiceRes.metadata);
+        const voiceProvider: string = voiceProvenance.provider;
+        const voiceName: string = voiceProvenance.voice;
+        const voiceCacheHit: boolean = voiceProvenance.cacheHit;
 
         const videoRes = await renderRepoVideos(
           {
@@ -562,6 +559,7 @@ export async function renderLanguageVariants(
             words,
             urduCaptionWords,
             captionTextByPlatform: captionsByPlatform,
+            voice: voiceProvenance,
           },
           {
             mediaDir,
@@ -622,7 +620,11 @@ export async function renderLanguageVariants(
           ...(videoRes.captionFallbackReason ? { captionFallbackReason: videoRes.captionFallbackReason } : {}),
           voiceProvider,
           voiceName,
+          voiceModel: voiceProvenance.model,
           voiceCacheHit,
+          voiceFallbackUsed: voiceProvenance.fallbackUsed,
+          voiceFallbackReasons: voiceProvenance.fallbackReasons,
+          voiceProvenance,
           captionTextPath: videoRes.captionTextPath,
           videos: hostedVideos,
           captionsByPlatform,
@@ -691,6 +693,15 @@ export async function renderLanguageVariants(
     if (sharedCaptureWorkDir) {
       await rm(sharedCaptureWorkDir, { recursive: true, force: true });
     }
+  }
+
+  const provenances: VoiceProvenance[] = [];
+  for (const lang of orderedLangs) {
+    const p = variants[lang]?.voiceProvenance;
+    if (p) provenances.push(p);
+  }
+  if (provenances.length > 0) {
+    options.onProgress?.(formatVoiceProvenanceSummary(provenances));
   }
 
   return {

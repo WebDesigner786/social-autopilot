@@ -6,3 +6,5 @@ coverage/
 .secrets.local
 drafts.json
 *.log
+
+media/

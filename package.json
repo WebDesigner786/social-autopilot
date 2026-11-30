@@ -21,6 +21,7 @@
     "voice:compare": "tsx src/cli/voice-compare.ts",
     "voice:sync-check": "tsx src/cli/voice-sync-check.ts",
     "video": "tsx src/cli/video.ts",
+    "video:preview": "tsx src/cli/video-preview.ts",
     "media:publish": "tsx src/cli/media-publish.ts",
     "run:prepare": "tsx src/run.ts prepare",
     "run:publish": "tsx src/run.ts publish",

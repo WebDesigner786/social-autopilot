@@ -1,0 +1,611 @@
+{
+  "version": 1,
+  "entries": {
+    "87e4e5a1d14bea53a8e26ab3": {
+      "cacheKey": "87e4e5a1d14bea53a8e26ab3",
+      "scriptHash": "1a61b3d7b3eb78d678c2e0da",
+      "spokenTextHash": "1a61b3d7b3eb78d678c2e0da",
+      "provider": "gemini-tts",
+      "voice": "gemini-3.8-flash-tts:Charon",
+      "model": "gemini-3.8-flash-tts",
+      "language": "ur",
+      "rate": "-8%",
+      "pitch": "+0Hz",
+      "format": "wav",
+      "audioFile": "cache/87e4e5a1d14bea53a8e26ab3.wav",
+      "durationMs": 42280,
+      "words": [
+        {
+          "word": "میں",
+          "startMs": 0,
+          "endMs": 254
+        },
+        {
+          "word": "نے",
+          "startMs": 296,
+          "endMs": 465
+        },
+        {
+          "word": "وصولی",
+          "startMs": 507,
+          "endMs": 930
+        },
+        {
+          "word": "آخر",
+          "startMs": 972,
+          "endMs": 1226
+        },
+        {
+          "word": "کیوں",
+          "startMs": 1268,
+          "endMs": 1606
+        },
+        {
+          "word": "بنایا",
+          "startMs": 1648,
+          "endMs": 2071
+        },
+        {
+          "word": "روزمرہ",
+          "startMs": 2341,
+          "endMs": 2848
+        },
+        {
+          "word": "کے",
+          "startMs": 2890,
+          "endMs": 3059
+        },
+        {
+          "word": "اس",
+          "startMs": 3101,
+          "endMs": 3270
+        },
+        {
+          "word": "کام",
+          "startMs": 3312,
+          "endMs": 3566
+        },
+        {
+          "word": "میں",
+          "startMs": 3608,
+          "endMs": 3862
+        },
+        {
+          "word": "دستی",
+          "startMs": 3904,
+          "endMs": 4242
+        },
+        {
+          "word": "محنت",
+          "startMs": 4284,
+          "endMs": 4622
+        },
+        {
+          "word": "اور",
+          "startMs": 4664,
+          "endMs": 4918
+        },
+        {
+          "word": "وقت",
+          "startMs": 4960,
+          "endMs": 5214
+        },
+        {
+          "word": "دونوں",
+          "startMs": 5256,
+          "endMs": 5679
+        },
+        {
+          "word": "ضائع",
+          "startMs": 5721,
+          "endMs": 6059
+        },
+        {
+          "word": "ہوتے",
+          "startMs": 6101,
+          "endMs": 6439
+        },
+        {
+          "word": "ہیں",
+          "startMs": 6481,
+          "endMs": 6735
+        },
+        {
+          "word": "میں",
+          "startMs": 7005,
+          "endMs": 7259
+        },
+        {
+          "word": "چاہتا",
+          "startMs": 7301,
+          "endMs": 7724
+        },
+        {
+          "word": "تھا",
+          "startMs": 7766,
+          "endMs": 8020
+        },
+        {
+          "word": "کہ",
+          "startMs": 8062,
+          "endMs": 8231
+        },
+        {
+          "word": "یہ",
+          "startMs": 8273,
+          "endMs": 8442
+        },
+        {
+          "word": "پورا",
+          "startMs": 8484,
+          "endMs": 8822
+        },
+        {
+          "word": "عمل",
+          "startMs": 8864,
+          "endMs": 9118
+        },
+        {
+          "word": "سادہ",
+          "startMs": 9160,
+          "endMs": 9498
+        },
+        {
+          "word": "اور",
+          "startMs": 9540,
+          "endMs": 9794
+        },
+        {
+          "word": "تیز",
+          "startMs": 9836,
+          "endMs": 10090
+        },
+        {
+          "word": "ہو",
+          "startMs": 10132,
+          "endMs": 10301
+        },
+        {
+          "word": "جائے",
+          "startMs": 10343,
+          "endMs": 10681
+        },
+        {
+          "word": "اسی",
+          "startMs": 10952,
+          "endMs": 11206
+        },
+        {
+          "word": "لیے",
+          "startMs": 11248,
+          "endMs": 11502
+        },
+        {
+          "word": "میں",
+          "startMs": 11544,
+          "endMs": 11798
+        },
+        {
+          "word": "نے",
+          "startMs": 11840,
+          "endMs": 12009
+        },
+        {
+          "word": "وصولی",
+          "startMs": 12051,
+          "endMs": 12474
+        },
+        {
+          "word": "تیار",
+          "startMs": 12516,
+          "endMs": 12854
+        },
+        {
+          "word": "کیا",
+          "startMs": 12896,
+          "endMs": 13150
+        },
+        {
+          "word": "یہ",
+          "startMs": 13420,
+          "endMs": 13589
+        },
+        {
+          "word": "پروجیکٹ",
+          "startMs": 13631,
+          "endMs": 14223
+        },
+        {
+          "word": "ٹائپ",
+          "startMs": 14265,
+          "endMs": 14603
+        },
+        {
+          "word": "اسکرپٹ",
+          "startMs": 14645,
+          "endMs": 15152
+        },
+        {
+          "word": "سوپا",
+          "startMs": 15304,
+          "endMs": 15642
+        },
+        {
+          "word": "بیس",
+          "startMs": 15684,
+          "endMs": 15938
+        },
+        {
+          "word": "ٹین",
+          "startMs": 16090,
+          "endMs": 16344
+        },
+        {
+          "word": "اسٹیک",
+          "startMs": 16386,
+          "endMs": 16809
+        },
+        {
+          "word": "کوئری",
+          "startMs": 16851,
+          "endMs": 17274
+        },
+        {
+          "word": "پر",
+          "startMs": 17316,
+          "endMs": 17485
+        },
+        {
+          "word": "بنایا",
+          "startMs": 17527,
+          "endMs": 17950
+        },
+        {
+          "word": "گیا",
+          "startMs": 17992,
+          "endMs": 18246
+        },
+        {
+          "word": "ہے",
+          "startMs": 18288,
+          "endMs": 18457
+        },
+        {
+          "word": "میں",
+          "startMs": 18728,
+          "endMs": 18982
+        },
+        {
+          "word": "نے",
+          "startMs": 19024,
+          "endMs": 19193
+        },
+        {
+          "word": "اسے",
+          "startMs": 19235,
+          "endMs": 19489
+        },
+        {
+          "word": "نسٹ",
+          "startMs": 19531,
+          "endMs": 19785
+        },
+        {
+          "word": "سیکس",
+          "startMs": 19827,
+          "endMs": 20165
+        },
+        {
+          "word": "میں",
+          "startMs": 20207,
+          "endMs": 20461
+        },
+        {
+          "word": "اپنی",
+          "startMs": 20503,
+          "endMs": 20841
+        },
+        {
+          "word": "فل",
+          "startMs": 20883,
+          "endMs": 21052
+        },
+        {
+          "word": "اسٹیک",
+          "startMs": 21094,
+          "endMs": 21517
+        },
+        {
+          "word": "ڈویلپمنٹ",
+          "startMs": 21559,
+          "endMs": 22235
+        },
+        {
+          "word": "کے",
+          "startMs": 22277,
+          "endMs": 22446
+        },
+        {
+          "word": "دوران",
+          "startMs": 22488,
+          "endMs": 22911
+        },
+        {
+          "word": "بالکل",
+          "startMs": 22953,
+          "endMs": 23376
+        },
+        {
+          "word": "صاف",
+          "startMs": 23418,
+          "endMs": 23672
+        },
+        {
+          "word": "اور",
+          "startMs": 23714,
+          "endMs": 23968
+        },
+        {
+          "word": "عملی",
+          "startMs": 24010,
+          "endMs": 24348
+        },
+        {
+          "word": "انداز",
+          "startMs": 24390,
+          "endMs": 24813
+        },
+        {
+          "word": "میں",
+          "startMs": 24855,
+          "endMs": 25109
+        },
+        {
+          "word": "بنایا",
+          "startMs": 25151,
+          "endMs": 25574
+        },
+        {
+          "word": "تاکہ",
+          "startMs": 25616,
+          "endMs": 25954
+        },
+        {
+          "word": "کوئی",
+          "startMs": 25996,
+          "endMs": 26334
+        },
+        {
+          "word": "بھی",
+          "startMs": 26376,
+          "endMs": 26630
+        },
+        {
+          "word": "اسے",
+          "startMs": 26672,
+          "endMs": 26926
+        },
+        {
+          "word": "آسانی",
+          "startMs": 26968,
+          "endMs": 27391
+        },
+        {
+          "word": "سے",
+          "startMs": 27433,
+          "endMs": 27602
+        },
+        {
+          "word": "استعمال",
+          "startMs": 27644,
+          "endMs": 28236
+        },
+        {
+          "word": "کر",
+          "startMs": 28278,
+          "endMs": 28447
+        },
+        {
+          "word": "سکے",
+          "startMs": 28489,
+          "endMs": 28743
+        },
+        {
+          "word": "اگر",
+          "startMs": 29013,
+          "endMs": 29267
+        },
+        {
+          "word": "کوڈ",
+          "startMs": 29309,
+          "endMs": 29563
+        },
+        {
+          "word": "بیس",
+          "startMs": 29605,
+          "endMs": 29859
+        },
+        {
+          "word": "کی",
+          "startMs": 29901,
+          "endMs": 30070
+        },
+        {
+          "word": "بات",
+          "startMs": 30112,
+          "endMs": 30366
+        },
+        {
+          "word": "کریں",
+          "startMs": 30408,
+          "endMs": 30746
+        },
+        {
+          "word": "تو",
+          "startMs": 30788,
+          "endMs": 30957
+        },
+        {
+          "word": "اس",
+          "startMs": 30999,
+          "endMs": 31168
+        },
+        {
+          "word": "ریپوزٹری",
+          "startMs": 31210,
+          "endMs": 31886
+        },
+        {
+          "word": "میں",
+          "startMs": 31928,
+          "endMs": 32182
+        },
+        {
+          "word": "169",
+          "startMs": 32224,
+          "endMs": 32478
+        },
+        {
+          "word": "فائلز",
+          "startMs": 32520,
+          "endMs": 32943
+        },
+        {
+          "word": "موجود",
+          "startMs": 32985,
+          "endMs": 33408
+        },
+        {
+          "word": "ہیں",
+          "startMs": 33450,
+          "endMs": 33704
+        },
+        {
+          "word": "پورا",
+          "startMs": 33974,
+          "endMs": 34312
+        },
+        {
+          "word": "سورس",
+          "startMs": 34354,
+          "endMs": 34692
+        },
+        {
+          "word": "کوڈ",
+          "startMs": 34734,
+          "endMs": 34988
+        },
+        {
+          "word": "گٹ",
+          "startMs": 35030,
+          "endMs": 35199
+        },
+        {
+          "word": "ہب",
+          "startMs": 35241,
+          "endMs": 35410
+        },
+        {
+          "word": "پر",
+          "startMs": 35452,
+          "endMs": 35621
+        },
+        {
+          "word": "کھلا",
+          "startMs": 35663,
+          "endMs": 36001
+        },
+        {
+          "word": "ہے",
+          "startMs": 36043,
+          "endMs": 36212
+        },
+        {
+          "word": "مکمل",
+          "startMs": 36483,
+          "endMs": 36821
+        },
+        {
+          "word": "پروجیکٹ",
+          "startMs": 36863,
+          "endMs": 37455
+        },
+        {
+          "word": "اور",
+          "startMs": 37497,
+          "endMs": 37751
+        },
+        {
+          "word": "میرا",
+          "startMs": 37793,
+          "endMs": 38131
+        },
+        {
+          "word": "باقی",
+          "startMs": 38173,
+          "endMs": 38511
+        },
+        {
+          "word": "کام",
+          "startMs": 38553,
+          "endMs": 38807
+        },
+        {
+          "word": "دیکھنے",
+          "startMs": 38849,
+          "endMs": 39356
+        },
+        {
+          "word": "کے",
+          "startMs": 39398,
+          "endMs": 39567
+        },
+        {
+          "word": "لیے",
+          "startMs": 39609,
+          "endMs": 39863
+        },
+        {
+          "word": "ایم",
+          "startMs": 39905,
+          "endMs": 40159
+        },
+        {
+          "word": "ڈیش",
+          "startMs": 40201,
+          "endMs": 40455
+        },
+        {
+          "word": "عبداللہ",
+          "startMs": 40497,
+          "endMs": 41089
+        },
+        {
+          "word": "ڈاٹ",
+          "startMs": 41131,
+          "endMs": 41385
+        },
+        {
+          "word": "می",
+          "startMs": 41427,
+          "endMs": 41596
+        },
+        {
+          "word": "وزٹ",
+          "startMs": 41638,
+          "endMs": 41892
+        },
+        {
+          "word": "کریں",
+          "startMs": 41934,
+          "endMs": 42280
+        }
+      ],
+      "rawProviderWordCount": 0,
+      "timingSource": "estimated",
+      "timingNote": "Gemini TTS does not emit word-level timestamps; timings are estimated proportionally from WAV duration.",
+      "createdAt": "2026-11-30T09:26:28.639Z"
+    }
+  },
+  "geminiScriptLedger": {}
+}

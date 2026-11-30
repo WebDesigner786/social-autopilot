@@ -1,10 +1,14 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectBrief } from '../src/brief.js';
+import { deriveProjectPalette } from '../src/card.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
+  assertNoEllipsis,
+  assertSlideBoundsClearOfCaptions,
   buildKenBurnsSlideshowArgs,
   buildMainCompositionArgs,
   buildTeaserCutArgs,
@@ -13,15 +17,27 @@ import {
   escapeAssText,
   escapeFfmpegFilterPath,
   formatAssTimestamp,
+  formatSlideUrlNoEllipsis,
   generateAssCaptions,
+  getVideoSlideSafeZones,
   groupWordsForCaptions,
   hexToAssColor,
   isCookieDismissLabel,
   isSafeInteractiveElement,
+  MAX_KEN_BURNS_ZOOM,
+  projectRectUnderCenterZoom,
+  rectsIntersect,
   REELS_SAFE_MARGINS,
+  renderDedicatedFallbackSlides,
   renderRepoVideos,
   resolveBundledMusicTrack,
+  shortenCopyNoEllipsis,
 } from '../src/video.js';
+import {
+  buildFrameExtractArgs,
+  discoverRepoVideoCuts,
+  generateVideoPreviewContactSheets,
+} from '../src/video-preview.js';
 import { estimateWordTimestamps, type CommandRunner, type WordTimestamp } from '../src/voice.js';
 
 const tempDirs: string[] = [];
@@ -205,19 +221,25 @@ describe('ffmpeg argument building (strict argv array, no shell concatenation)',
     expect(escapeFfmpegFilterPath("/tmp/work/it's [1].ass")).toBe("/tmp/work/it\\'s \\[1\\].ass");
   });
 
-  it('builds Ken Burns carousel slideshow argv cleanly', () => {
+  it('builds Ken Burns slideshow argv with zoom capped at 1.00 -> 1.06 and zero aspect crop', () => {
     const args = buildKenBurnsSlideshowArgs({
-      slidePaths: ['/tmp/s1.jpg', '/tmp/s2.jpg', '/tmp/s3.jpg'],
+      slidePaths: ['/tmp/s1.png', '/tmp/s2.png', '/tmp/s3.png'],
       outputPath: '/tmp/kb.mp4',
       width: 1080,
       height: 1920,
       totalDurationSec: 28,
+      maxZoom: 1.25, // Must clamp down to MAX_KEN_BURNS_ZOOM (1.06)
     });
 
     expect(Array.isArray(args)).toBe(true);
     expect(args).toContain('-filter_complex');
     const fc = args[args.indexOf('-filter_complex') + 1]!;
     expect(fc).toContain('zoompan=');
+    expect(fc).toContain('1.06');
+    expect(fc).not.toContain('1.10');
+    expect(fc).not.toContain('1.25');
+    expect(fc).not.toContain('force_original_aspect_ratio=increase');
+    expect(fc).not.toContain(',crop=');
     expect(fc).toContain('xfade=transition=fade');
     expect(args).toContain('libx264');
     expect(args).toContain('yuv420p');
@@ -444,5 +466,231 @@ describe('bundled CC0 music resolution & full renderRepoVideos pipeline', () => 
     expect(res.vertical.bytes).toBeGreaterThan(0);
     expect(res.landscape.bytes).toBeGreaterThan(0);
     expect(res.teaser.bytes).toBeGreaterThan(0);
+  });
+});
+
+describe('dedicated 1080x1920 & 1920x1080 fallback slides, caption-zone guard & zero ellipsis', () => {
+  it('shortens verbose copy cleanly at sentence/clause/word boundaries with zero ellipsis', () => {
+    const longCopy =
+      'Freelancers waste hours manually chasing unpaid PKR invoices across WhatsApp chats. They also lose track of Raast IBAN receipts and follow-up schedules every single week.';
+    const shortened = shortenCopyNoEllipsis(longCopy, 95);
+    expect(shortened.length).toBeLessThanOrEqual(95);
+    expect(shortened).not.toMatch(/\u2026|\.{3}/);
+    // Keeps the full first sentence cleanly instead of cutting mid-sentence
+    expect(shortened).toBe('Freelancers waste hours manually chasing unpaid PKR invoices across WhatsApp chats.');
+
+    const singleLongSentence =
+      'Wasooli generates branded PKR invoices with Raast QR codes, IBAN banking details, and automated WhatsApp follow-up reminders for Pakistani freelancers';
+    const clauseShort = shortenCopyNoEllipsis(singleLongSentence, 78);
+    expect(clauseShort.length).toBeLessThanOrEqual(78);
+    expect(clauseShort).not.toMatch(/\u2026|\.{3}/);
+    expect(clauseShort).not.toMatch(/\b(?:and|with|for|to|of|the)$/i);
+
+    // Strips pre-existing ellipses and URL formatting never adds ellipsis
+    expect(shortenCopyNoEllipsis('Already truncated... text… here', 40)).not.toMatch(/\u2026|\.{3}/);
+    expect(
+      formatSlideUrlNoEllipsis(
+        'https://very-long-deployment-preview-subdomain.vercel.app/extremely/long/nested/path/that/exceeds/limit',
+        'wasooli',
+      ),
+    ).not.toMatch(/\u2026|\.{3}/);
+
+    expect(() => assertNoEllipsis(['Clean sentence.'], 'test')).not.toThrow();
+    expect(() => assertNoEllipsis(['Bad cut…'], 'test')).toThrow(/Ellipsis detected/i);
+    expect(() => assertNoEllipsis(['Bad cut...'], 'test')).toThrow(/Ellipsis detected/i);
+  });
+
+  it('fails the render whenever slide bounds intersect the reserved caption zone or leave the frame at 1.06x zoom', () => {
+    const vZones = getVideoSlideSafeZones('vertical');
+    const lZones = getVideoSlideSafeZones('landscape');
+
+    expect(rectsIntersect({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50, width: 100, height: 100 })).toBe(
+      true,
+    );
+    expect(rectsIntersect({ x: 0, y: 0, width: 100, height: 100 }, { x: 100, y: 0, width: 100, height: 100 })).toBe(
+      false,
+    );
+
+    // Safe vertical content box passes both 1.00x and 1.06x zoom checks
+    const okV = assertSlideBoundsClearOfCaptions({
+      slideId: 'v-ok',
+      orientation: 'vertical',
+      contentBounds: vZones.contentSafeZone,
+      maxZoom: MAX_KEN_BURNS_ZOOM,
+    });
+    expect(okV.captionClearancePx).toBeGreaterThan(40);
+    expect(okV.minEdgeMarginAtMaxZoomPx).toBeGreaterThan(40);
+
+    // Direct vertical caption zone intersection MUST throw
+    expect(() =>
+      assertSlideBoundsClearOfCaptions({
+        slideId: 'v-overlap',
+        orientation: 'vertical',
+        contentBounds: { x: 84, y: 150, width: 912, height: 1200 }, // bottom y=1350 > captionZone.y=1290
+      }),
+    ).toThrow(/Caption zone overlap/i);
+
+    // Landscape content entering lower-third caption zone at 1.06x zoom MUST throw
+    expect(() =>
+      assertSlideBoundsClearOfCaptions({
+        slideId: 'l-zoom-overlap',
+        orientation: 'landscape',
+        contentBounds: { x: 110, y: 68, width: 1700, height: 705 }, // bottom=773 -> zoomed=786.98 > 780!
+      }),
+    ).toThrow(/Caption zone overlap at 1\.06x zoom/i);
+
+    // Content too close to frame edge that leaves frame at 1.06x zoom MUST throw
+    const edgeZoomed = projectRectUnderCenterZoom(
+      { x: 10, y: 100, width: 1060, height: 500 },
+      lZones.canvasWidth,
+      lZones.canvasHeight,
+      MAX_KEN_BURNS_ZOOM,
+    );
+    expect(edgeZoomed.x).toBeLessThan(0);
+    expect(() =>
+      assertSlideBoundsClearOfCaptions({
+        slideId: 'v-edge-clip',
+        orientation: 'vertical',
+        contentBounds: { x: 10, y: 200, width: 1060, height: 800 },
+      }),
+    ).toThrow(/leave canvas/i);
+  });
+
+  it('renders dedicated 1080x1920 and 1920x1080 slide decks with verified pixel bounds clear of captions even on verbose briefs', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-dedicated-slides-'));
+    tempDirs.push(dir);
+
+    const verboseBrief: ProjectBrief = {
+      ...SAMPLE_BRIEF,
+      oneLiner:
+        'Generate bilingual PKR invoices in sixty seconds with Raast QR codes, IBAN payment blocks, JazzCash options, and scheduled WhatsApp reminders for Pakistani freelancers and agencies.',
+      problem:
+        'Pakistani freelancers and small agencies lose hours every week manually creating PDFs, re-typing IBAN numbers, and chasing overdue PKR payments across scattered WhatsApp threads.',
+      solution:
+        'Wasooli creates clean PKR invoices with embedded Raast QR codes and automates polite scheduled WhatsApp reminders with zero spreadsheet friction.',
+      features: [
+        'Generate branded PKR invoices in under sixty seconds with live PDF preview and client history tracking.',
+        'Attach Raast QR codes, IBAN bank transfers, JazzCash, and EasyPaisa details automatically on every invoice.',
+        'Schedule polite WhatsApp follow-up reminders and track paid versus overdue balances cleanly in Supabase.',
+      ],
+      techStack: ['TypeScript', 'Next.js', 'Supabase', 'Tailwind CSS', 'PostgreSQL', 'Vercel'],
+    };
+
+    const palette = await deriveProjectPalette({ repoName: 'wasooli', language: 'TypeScript' });
+    const slideInput = {
+      repoName: 'wasooli',
+      title: 'Wasooli Invoice Studio Pro',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: verboseBrief,
+      palette,
+      brand: {
+        authorName: 'Muhammad Abdullah',
+        portfolioDomain: 'm-abdullah.me',
+        avatarDataUri: null,
+        authorInitials: 'MA',
+      },
+      monogram: 'W',
+    };
+
+    const [vDeck, lDeck] = await Promise.all([
+      renderDedicatedFallbackSlides(slideInput, { orientation: 'vertical', outputDir: dir }),
+      renderDedicatedFallbackSlides(slideInput, { orientation: 'landscape', outputDir: dir }),
+    ]);
+
+    expect(vDeck.slidePaths).toHaveLength(5);
+    expect(lDeck.slidePaths).toHaveLength(5);
+
+    for (let i = 0; i < 5; i += 1) {
+      const vMeta = await sharp(vDeck.slidePaths[i]!).metadata();
+      expect(vMeta.width).toBe(1080);
+      expect(vMeta.height).toBe(1920);
+      expect(vDeck.measurements[i]!.captionClearancePx).toBeGreaterThan(0);
+      expect(vDeck.measurements[i]!.minEdgeMarginAtMaxZoomPx).toBeGreaterThan(0);
+
+      const lMeta = await sharp(lDeck.slidePaths[i]!).metadata();
+      expect(lMeta.width).toBe(1920);
+      expect(lMeta.height).toBe(1080);
+      expect(lDeck.measurements[i]!.captionClearancePx).toBeGreaterThan(0);
+      expect(lDeck.measurements[i]!.minEdgeMarginAtMaxZoomPx).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('video:preview 3-second frame extraction & contact sheet generator (src/video-preview.ts)', () => {
+  it('builds fps=1/3 extraction args, discovers cuts, and writes contact sheets into media/<repo>/preview/', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-video-preview-'));
+    tempDirs.push(dir);
+    const mediaDir = path.join(dir, 'media');
+    const enDir = path.join(mediaDir, 'wasooli', 'en');
+    await mkdir(enDir, { recursive: true });
+    await Promise.all([
+      writeFile(path.join(enDir, 'vertical.mp4'), Buffer.from('mp4-v')),
+      writeFile(path.join(enDir, 'landscape.mp4'), Buffer.from('mp4-l')),
+      writeFile(path.join(enDir, 'teaser-15s.mp4'), Buffer.from('mp4-t')),
+    ]);
+
+    const extractArgs = buildFrameExtractArgs('/tmp/vertical.mp4', '/tmp/frame-%03d.png', 3);
+    expect(extractArgs).toContain('fps=1/3');
+    expect(extractArgs).toContain('/tmp/vertical.mp4');
+    expect(extractArgs[extractArgs.length - 1]).toBe('/tmp/frame-%03d.png');
+
+    const cuts = await discoverRepoVideoCuts(mediaDir, 'wasooli');
+    expect(cuts.map((c) => c.label)).toEqual(['en-vertical', 'en-landscape', 'en-teaser']);
+
+    // Dry-run plans all 3 contact sheets without spawning ffmpeg or writing files
+    const dryRes = await generateVideoPreviewContactSheets('wasooli', {
+      mediaDir,
+      dryRun: true,
+    });
+    expect(dryRes.dryRun).toBe(true);
+    expect(dryRes.sheets).toHaveLength(3);
+    expect(dryRes.previewDir).toBe(path.join(mediaDir, 'wasooli', 'preview'));
+
+    // Live run with mocked ffmpeg emitting real PNG frames at exact aspect ratios
+    const verticalFramePng = await sharp({
+      create: { width: 108, height: 192, channels: 3, background: { r: 15, g: 23, b: 42 } },
+    })
+      .png()
+      .toBuffer();
+    const landscapeFramePng = await sharp({
+      create: { width: 192, height: 108, channels: 3, background: { r: 15, g: 23, b: 42 } },
+    })
+      .png()
+      .toBuffer();
+
+    const mockExtract: CommandRunner = vi.fn(async (_cmd, args) => {
+      const inPath = args[args.indexOf('-i') + 1]!;
+      const outPattern = args[args.length - 1]!;
+      const isLandscape = path.basename(inPath) === 'landscape.mp4';
+      const frameCount = path.basename(inPath) === 'teaser-15s.mp4' ? 5 : 6;
+      const frameBuf = isLandscape ? landscapeFramePng : verticalFramePng;
+      for (let i = 1; i <= frameCount; i += 1) {
+        const framePath = outPattern.replace('%03d', String(i).padStart(3, '0'));
+        await writeFile(framePath, frameBuf);
+      }
+      return { stdout: '', stderr: '' };
+    });
+
+    const liveRes = await generateVideoPreviewContactSheets('wasooli', {
+      mediaDir,
+      intervalSec: 3,
+      runCommand: mockExtract,
+    });
+
+    expect(liveRes.dryRun).toBe(false);
+    expect(liveRes.sheets).toHaveLength(3);
+    expect(mockExtract).toHaveBeenCalledTimes(3);
+
+    for (const sheet of liveRes.sheets) {
+      expect(path.dirname(sheet.contactSheetPath)).toBe(path.join(mediaDir, 'wasooli', 'preview'));
+      const meta = await sharp(sheet.contactSheetPath).metadata();
+      expect(meta.format).toBe('jpeg');
+      expect(meta.width).toBe(sheet.width);
+      expect(meta.height).toBe(sheet.height);
+      expect(sheet.bytes).toBeGreaterThan(1000);
+    }
+    expect(liveRes.sheets.find((s) => s.kind === 'teaser')?.frameCount).toBe(5);
+    const previewManifest = JSON.parse(await readFile(liveRes.manifestPath, 'utf8'));
+    expect(previewManifest.sheets).toHaveLength(3);
   });
 });

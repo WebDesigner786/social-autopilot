@@ -145,7 +145,7 @@ async function main(): Promise<void> {
     if (cached) {
       fullName = cached.fullName;
       repoUrl = `https://github.com/${cached.fullName}`;
-      homepageUrl = extractHomepageFromBrief(cached.brief);
+      homepageUrl = cached.homepageUrl ?? extractHomepageFromBrief(cached.brief);
       brief = cached.brief;
       console.error(`Using cached project brief for "${cached.fullName}" from ${briefsDir}.`);
     } else {

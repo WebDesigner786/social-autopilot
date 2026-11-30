@@ -37,6 +37,7 @@ export interface LiveSiteMetadata {
   url: string;
   title: string | null;
   metaDescription: string | null;
+  headings?: string[];
 }
 
 export interface RepoTreeSummary {
@@ -50,6 +51,7 @@ export interface ProjectBriefInput {
   fullName: string;
   repoUrl: string;
   description: string | null;
+  packageDescription?: string | null;
   homepageUrl: string | null;
   language: string | null;
   languages: Record<string, number>;
@@ -87,56 +89,232 @@ export function countSentences(text: string): number {
   return segments.length;
 }
 
-export const projectBriefSchema = z.object({
-  oneLiner: z.string().trim().min(15, 'oneLiner is too short').max(220, 'oneLiner is too long'),
-  problem: z.string().trim().min(20, 'problem is too short').max(500, 'problem is too long'),
-  solution: z.string().trim().min(20, 'solution is too short').max(600, 'solution is too long'),
-  features: z
-    .array(z.string().trim().min(6).max(220))
-    .min(3, 'features must contain 3 to 5 items')
-    .max(5, 'features must contain 3 to 5 items'),
-  techStack: z
-    .array(z.string().trim().min(1).max(48))
-    .min(1, 'techStack must contain at least 1 item')
-    .max(12, 'techStack must contain at most 12 items'),
-  targetAudience: z
-    .string()
-    .trim()
-    .min(10, 'targetAudience is too short')
-    .max(260, 'targetAudience is too long'),
-  buildStory: z
-    .string()
-    .trim()
-    .min(40, 'buildStory is too short')
-    .max(700, 'buildStory is too long')
-    .refine((val) => {
-      const count = countSentences(val);
-      return count >= 2 && count <= 3;
-    }, 'buildStory must be 2-3 sentences'),
-  keyNumbers: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(3)
-        .max(140)
-        .refine((val) => /\d/.test(val), 'each keyNumbers item must contain an explicit number from repo data'),
-    )
-    .max(8, 'keyNumbers must contain at most 8 items'),
-  contentAngles: z
-    .array(contentAngleSchema)
-    .min(5, 'contentAngles must include all 5 required angle types')
-    .max(5, 'contentAngles must include exactly the 5 required angle types')
-    .refine((angles) => {
-      const seen = new Set(angles.map((a) => a.type));
-      return CONTENT_ANGLE_TYPES.every((required) => seen.has(required));
-    }, `contentAngles must include one entry each for: ${CONTENT_ANGLE_TYPES.join(', ')}`),
-  confidenceNote: z
-    .string()
-    .trim()
-    .min(15, 'confidenceNote must state what is verified vs uncertain')
-    .max(500, 'confidenceNote is too long'),
-});
+export interface BriefContentViolation {
+  field: string;
+  rule:
+    | 'file-name'
+    | 'dotfile'
+    | 'repo-layout'
+    | 'manifest'
+    | 'commit-or-quote'
+    | 'raw-url'
+    | 'trailing-ellipsis'
+    | 'language-percentage';
+  message: string;
+}
+
+const ALLOWED_DOTTED_TERMS_RE =
+  /\b(?:Node|Next|React|Vue|Nuxt|Express|Nest|Svelte|Three|D3|Socket|Chart|Alpine|Solid|Hono|Bun|Deno|ASP)\.(?:js|io|NET)\b|(?:\B|^)\.NET\b/gi;
+
+const FILE_EXTENSION_RE =
+  /\b[a-z0-9_/-]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|mdx|yml|yaml|toml|py|sql|css|scss|sass|less|html|htm|xml|svg|png|jpg|jpeg|webp|gif|env|lock|txt|sh|bash|ps1|bat|cmd|go|rs|java|kt|swift|rb|php|c|cpp|h|hpp|cs|prisma|graphql|gql|csv|ini|cfg|conf|log|map|wasm|example|sample|local|prod|dev)\b/i;
+
+const REPO_SPECIAL_FILENAME_RE =
+  /\b(?:Dockerfile|Makefile|Procfile|Jenkinsfile|Vagrantfile|README|CHANGELOG|LICENSE)\b/;
+
+const REPO_DIR_PATH_RE =
+  /(?:^|[\s(,`'"])(?:src|tests?|__tests__|app|pages|components|lib|utils|config|scripts|public|assets|docs|prisma|supabase|migrations|workflows)\/[\w./-]*/i;
+
+const DOTFILE_RE =
+  /(?:^|[\s(,`'"])(\.[a-z][a-z0-9._-]*\/?)(?=$|[\s),.;:`'"])/i;
+
+const REPO_LAYOUT_RE =
+  /\b(?:repository\s+layout|repo(?:sitory)?\s+(?:structure|organization|tree)|tracked\s+files?\s+in\s+the\s+repo(?:sitory)?|codebase\s+spans\s+\d+\s+files?|structured\s+codebase)\b/i;
+
+const MANIFEST_RE = /\bmanifests?\b/i;
+
+const COMMIT_REF_RE =
+  /\b(?:recent\s+)?commits?\b|\bcommit\s+(?:messages?|titles?|history|logs?)\b/i;
+
+const CONVENTIONAL_COMMIT_RE =
+  /(?:^|[\s"'`])(?:feat|fix|chore|checkpoint|refactor|docs|test|ci|build|style|perf)(?:\([^)]+\))?:\s/i;
+
+const QUOTED_SNIPPET_RE = /"[^"]+"|[\u201C\u201D]/;
+
+const RAW_URL_RE =
+  /https?:\/\/\S+|\bwww\.[a-z0-9-]+\.[a-z]{2,}|\bgithub\.com\/\S+|\b[a-z0-9-]+\.(?:vercel\.app|netlify\.app|github\.io|pages\.dev|herokuapp\.com|railway\.app|render\.com|fly\.dev)\b/i;
+
+const TRAILING_ELLIPSIS_RE = /(?:\.{3}|…)\s*$/;
+
+const LANGUAGE_PERCENTAGE_RE =
+  /\b(?:TypeScript|JavaScript|Python|PLpgSQL|CSS|HTML|Go|Rust|Java|SQL|Shell|Dockerfile)\s*\(\d{1,3}%\)|\b\d{1,3}%\s+(?:TypeScript|JavaScript|Python|PLpgSQL|CSS|HTML|Go|Rust|Java|SQL|Shell)\b|\blanguage\s+(?:breakdown|metadata|percentages?)\b/i;
+
+function maskAllowedDottedTerms(text: string): string {
+  return text.replace(ALLOWED_DOTTED_TERMS_RE, 'FrameworkTerm');
+}
+
+export function validateProductBriefText(text: string, field: string): BriefContentViolation[] {
+  const violations: BriefContentViolation[] = [];
+  const trimmed = text.trim();
+  if (!trimmed) return violations;
+
+  const rawUrlMatch = trimmed.match(RAW_URL_RE);
+  if (rawUrlMatch) {
+    violations.push({
+      field,
+      rule: 'raw-url',
+      message: `must not contain raw URLs ("${rawUrlMatch[0]}")`,
+    });
+  }
+
+  // Mask raw URLs and allowed framework names before checking file names/dotfiles so URLs don't double-trigger
+  const withoutUrls = maskAllowedDottedTerms(trimmed.replace(RAW_URL_RE, 'URL'));
+
+  const dotfileMatch = withoutUrls.match(DOTFILE_RE);
+  if (dotfileMatch?.[1]) {
+    violations.push({
+      field,
+      rule: 'dotfile',
+      message: `must not mention dotfiles ("${dotfileMatch[1]}")`,
+    });
+  }
+
+  const fileExtMatch = withoutUrls.match(FILE_EXTENSION_RE);
+  const specialFileMatch = withoutUrls.match(REPO_SPECIAL_FILENAME_RE);
+  const dirPathMatch = withoutUrls.match(REPO_DIR_PATH_RE);
+  if (fileExtMatch || specialFileMatch || dirPathMatch) {
+    const matched = (fileExtMatch?.[0] ?? specialFileMatch?.[0] ?? dirPathMatch?.[0] ?? '').trim();
+    violations.push({
+      field,
+      rule: 'file-name',
+      message: `must not mention file names, extensions, or repo paths ("${matched}")`,
+    });
+  }
+
+  const repoLayoutMatch = trimmed.match(REPO_LAYOUT_RE);
+  if (repoLayoutMatch) {
+    violations.push({
+      field,
+      rule: 'repo-layout',
+      message: `must not mention repository layout or structure ("${repoLayoutMatch[0]}")`,
+    });
+  }
+
+  const manifestMatch = trimmed.match(MANIFEST_RE);
+  if (manifestMatch) {
+    violations.push({
+      field,
+      rule: 'manifest',
+      message: `must not mention repository manifests ("${manifestMatch[0]}")`,
+    });
+  }
+
+  const commitMatch = trimmed.match(COMMIT_REF_RE) ?? trimmed.match(CONVENTIONAL_COMMIT_RE);
+  const quoteMatch = trimmed.match(QUOTED_SNIPPET_RE);
+  if (commitMatch || quoteMatch) {
+    const matched = (commitMatch?.[0] ?? quoteMatch?.[0] ?? '').trim();
+    violations.push({
+      field,
+      rule: 'commit-or-quote',
+      message: `must not mention commit messages or quoted snippets ("${matched.slice(0, 60)}")`,
+    });
+  }
+
+  if (TRAILING_ELLIPSIS_RE.test(trimmed)) {
+    violations.push({
+      field,
+      rule: 'trailing-ellipsis',
+      message: 'must not end with an ellipsis ("..." or "…")',
+    });
+  }
+
+  const langPctMatch = trimmed.match(LANGUAGE_PERCENTAGE_RE);
+  if (langPctMatch) {
+    violations.push({
+      field,
+      rule: 'language-percentage',
+      message: `must not mention language percentages or metadata ("${langPctMatch[0]}")`,
+    });
+  }
+
+  return violations;
+}
+
+export function validateBriefProductQuality(brief: {
+  oneLiner: string;
+  problem: string;
+  solution: string;
+  features: string[];
+  targetAudience: string;
+  buildStory: string;
+}): BriefContentViolation[] {
+  const violations: BriefContentViolation[] = [
+    ...validateProductBriefText(brief.oneLiner, 'oneLiner'),
+    ...validateProductBriefText(brief.problem, 'problem'),
+    ...validateProductBriefText(brief.solution, 'solution'),
+    ...validateProductBriefText(brief.targetAudience, 'targetAudience'),
+    ...validateProductBriefText(brief.buildStory, 'buildStory'),
+  ];
+
+  brief.features.forEach((feature, index) => {
+    violations.push(...validateProductBriefText(feature, `features.${index}`));
+  });
+
+  return violations;
+}
+
+export const projectBriefSchema = z
+  .object({
+    oneLiner: z.string().trim().min(15, 'oneLiner is too short').max(220, 'oneLiner is too long'),
+    problem: z.string().trim().min(20, 'problem is too short').max(500, 'problem is too long'),
+    solution: z.string().trim().min(20, 'solution is too short').max(600, 'solution is too long'),
+    features: z
+      .array(z.string().trim().min(6).max(220))
+      .min(3, 'features must contain 3 to 5 items')
+      .max(5, 'features must contain 3 to 5 items'),
+    techStack: z
+      .array(z.string().trim().min(1).max(48))
+      .min(1, 'techStack must contain at least 1 item')
+      .max(12, 'techStack must contain at most 12 items'),
+    targetAudience: z
+      .string()
+      .trim()
+      .min(10, 'targetAudience is too short')
+      .max(260, 'targetAudience is too long'),
+    buildStory: z
+      .string()
+      .trim()
+      .min(40, 'buildStory is too short')
+      .max(700, 'buildStory is too long')
+      .refine((val) => {
+        const count = countSentences(val);
+        return count >= 2 && count <= 3;
+      }, 'buildStory must be 2-3 sentences'),
+    keyNumbers: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(3)
+          .max(140)
+          .refine((val) => /\d/.test(val), 'each keyNumbers item must contain an explicit number from repo data'),
+      )
+      .max(8, 'keyNumbers must contain at most 8 items'),
+    contentAngles: z
+      .array(contentAngleSchema)
+      .min(5, 'contentAngles must include all 5 required angle types')
+      .max(5, 'contentAngles must include exactly the 5 required angle types')
+      .refine((angles) => {
+        const seen = new Set(angles.map((a) => a.type));
+        return CONTENT_ANGLE_TYPES.every((required) => seen.has(required));
+      }, `contentAngles must include one entry each for: ${CONTENT_ANGLE_TYPES.join(', ')}`),
+    confidenceNote: z
+      .string()
+      .trim()
+      .min(15, 'confidenceNote must state what is verified vs uncertain')
+      .max(500, 'confidenceNote is too long'),
+  })
+  .superRefine((data, ctx) => {
+    const violations = validateBriefProductQuality(data);
+    for (const v of violations) {
+      const pathSegments = v.field.split('.').map((seg) => (/^\d+$/.test(seg) ? Number(seg) : seg));
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: pathSegments,
+        message: v.message,
+      });
+    }
+  });
 
 export type ProjectBrief = z.infer<typeof projectBriefSchema>;
 
@@ -144,6 +322,7 @@ export const cachedProjectBriefSchema = z.object({
   version: z.literal(1),
   repoName: z.string().min(1),
   fullName: z.string().min(1),
+  homepageUrl: z.string().nullable().optional(),
   generatedAt: z.string().min(1),
   source: z.enum(['gemini', 'fallback']),
   model: z.string().min(1),
@@ -298,6 +477,23 @@ export function parsePackageJsonStack(rawJson: string): string[] {
   }
 }
 
+export function parsePackageJsonDescription(rawJson: string): string | null {
+  try {
+    const parsed = JSON.parse(rawJson) as { description?: unknown };
+    if (typeof parsed.description !== 'string') return null;
+    const trimmed = parsed.description.replace(/\s+/g, ' ').trim();
+    return trimmed.length > 0 ? trimmed.slice(0, 320) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parsePyprojectTomlDescription(rawToml: string): string | null {
+  const match = rawToml.match(/^\s*description\s*=\s*["']([^"'\r\n]+)["']/im);
+  const trimmed = match?.[1]?.replace(/\s+/g, ' ').trim();
+  return trimmed && trimmed.length > 0 ? trimmed.slice(0, 320) : null;
+}
+
 export function parseRequirementsTxtStack(rawText: string): string[] {
   const detected: string[] = [];
   const seen = new Set<string>();
@@ -402,6 +598,32 @@ export function extractHtmlTitleAndDescription(html: string): {
   return { title, metaDescription };
 }
 
+export function extractHtmlHeadings(html: string): string[] {
+  const cleaned = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ');
+
+  const headings: string[] = [];
+  const seen = new Set<string>();
+
+  for (const match of cleaned.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)) {
+    const rawInner = match[1] ?? '';
+    const stripped = decodeHtmlEntities(rawInner.replace(/<[^>]+>/g, ' '));
+    if (stripped.length < 4 || !/[a-zA-Z]/.test(stripped)) continue;
+    const trimmed = stripped.slice(0, 160).trim();
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      headings.push(trimmed);
+    }
+    if (headings.length >= 12) break;
+  }
+
+  return headings;
+}
+
 function isDisallowedLiveHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
   if (
@@ -466,7 +688,8 @@ export async function fetchLiveSiteMetadata(
 
     const html = (await response.text()).slice(0, LIVE_SITE_MAX_BYTES);
     const { title, metaDescription } = extractHtmlTitleAndDescription(html);
-    if (!title && !metaDescription) {
+    const headings = extractHtmlHeadings(html);
+    if (!title && !metaDescription && headings.length === 0) {
       return null;
     }
 
@@ -474,6 +697,7 @@ export async function fetchLiveSiteMetadata(
       url: parsed.toString(),
       title,
       metaDescription,
+      ...(headings.length > 0 ? { headings } : {}),
     };
   } catch {
     return null;
@@ -542,15 +766,23 @@ export async function collectProjectBriefInput(
     }
   };
 
+  let packageDescription: string | null = null;
+
   for (const manifest of manifestContents) {
     if (!manifest.content) continue;
     const lower = manifest.filePath.toLowerCase();
     if (lower.endsWith('package.json')) {
       pushStack(parsePackageJsonStack(manifest.content));
+      if (!packageDescription) {
+        packageDescription = parsePackageJsonDescription(manifest.content);
+      }
     } else if (lower.endsWith('requirements.txt')) {
       pushStack(parseRequirementsTxtStack(manifest.content));
     } else if (lower.endsWith('pyproject.toml')) {
       pushStack(parsePyprojectTomlStack(manifest.content));
+      if (!packageDescription) {
+        packageDescription = parsePyprojectTomlDescription(manifest.content);
+      }
     }
   }
 
@@ -559,6 +791,7 @@ export async function collectProjectBriefInput(
     fullName: repo.full_name,
     repoUrl: repo.html_url,
     description: repo.description?.trim() || null,
+    packageDescription,
     homepageUrl,
     language: repo.language,
     languages,
@@ -575,50 +808,331 @@ export async function collectProjectBriefInput(
   };
 }
 
+export interface ReadmeProductSections {
+  summary: string | null;
+  problemOrWhy: string | null;
+  solution: string | null;
+  features: string[];
+  audience: string | null;
+}
+
+const SKIP_README_SECTION_RE =
+  /\b(?:install(?:ation)?|setup|getting\s+started|quick\s*start|local\s+dev|development|contributing|license|acknowledg|env(?:ironment)?|config(?:uration)?|scripts?|commands?|cli|folder|directory|project\s+structure|repo(?:sitory)?\s+(?:structure|layout)|architecture|tech\s*stack|stack|built\s+with|dependencies|deployment|deploy|testing|tests|roadmap|changelog|migration|api\s+reference|database\s+schema|schema|troubleshooting|security|credits|author|contact|prerequisites|requirements)\b/i;
+
+const PROBLEM_SECTION_RE =
+  /\b(?:why|problem|motivation|background|story|why\s+i\s+built|why\s+we\s+built|pain\s+points?|challenge)\b/i;
+
+const FEATURES_SECTION_RE =
+  /\b(?:features?|what\s+it\s+does|capabilities|highlights|key\s+features?|core\s+features?|functionality|what['’]?s\s+included|modules|workflow)\b/i;
+
+const SOLUTION_SECTION_RE =
+  /\b(?:solution|how\s+it\s+works|overview|about|what\s+is|introduction|summary)\b/i;
+
+const AUDIENCE_SECTION_RE =
+  /\b(?:who\s+(?:it(?:'s|’s|s|\s+is)|this\s+is)\s+for|who\s+is\s+(?:this|it)\s+for|target\s+audience|audience|built\s+for|made\s+for|for\s+whom|users|use\s+cases?)\b/i;
+
+function cleanMarkdownInline(text: string): string {
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/["\u201C\u201D]/g, '')
+    .replace(RAW_URL_RE, '')
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/, '')
+    .replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\s]+/u, '')
+    .replace(/\s+/g, ' ')
+    .replace(/(?:\.{3}|…)\s*$/, '')
+    .trim();
+}
+
+function trimCleanNoEllipsis(text: string, maxLen: number): string {
+  const cleaned = text.replace(/\s+/g, ' ').replace(/(?:\.{3}|…)\s*$/, '').trim();
+  if (cleaned.length <= maxLen) return cleaned;
+
+  // Prefer cutting at a sentence boundary within maxLen
+  const within = cleaned.slice(0, maxLen);
+  const lastSentenceEnd = Math.max(within.lastIndexOf('. '), within.lastIndexOf('! '), within.lastIndexOf('? '));
+  if (lastSentenceEnd >= Math.floor(maxLen * 0.45)) {
+    return within.slice(0, lastSentenceEnd + 1).trim();
+  }
+
+  // Otherwise cut at last word boundary without adding ellipsis
+  const lastSpace = within.lastIndexOf(' ');
+  const cut = (lastSpace >= Math.floor(maxLen * 0.5) ? within.slice(0, lastSpace) : within)
+    .replace(/[,;:\-–—]+$/, '')
+    .trim();
+  return cut;
+}
+
+function isValidProductCandidate(text: string, minLen = 12): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < minLen) return false;
+  if (!/[a-zA-Z]/.test(trimmed)) return false;
+  return validateProductBriefText(trimmed, 'candidate').length === 0;
+}
+
+function extractCleanProseParagraph(lines: readonly string[], maxLen = 420): string | null {
+  const proseParts: string[] = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (proseParts.length > 0) break;
+      continue;
+    }
+    // Skip badges, images, tables, horizontal rules, list items, and pure link bars
+    if (
+      /^[-*_]{3,}$/.test(line) ||
+      /^!\[/.test(line) ||
+      /^\[!\[/.test(line) ||
+      /^\|/.test(line) ||
+      /^[-*+]\s+/.test(line) ||
+      /^\d+\.\s+/.test(line)
+    ) {
+      continue;
+    }
+    const cleaned = cleanMarkdownInline(line.replace(/^>\s*/, ''));
+    if (cleaned.length >= 10 && isValidProductCandidate(cleaned, 10)) {
+      proseParts.push(cleaned);
+    }
+  }
+
+  if (proseParts.length === 0) return null;
+  const joined = trimCleanNoEllipsis(proseParts.join(' '), maxLen);
+  return isValidProductCandidate(joined, 15) ? joined : null;
+}
+
+function extractCleanBullets(lines: readonly string[], maxItems = 8): string[] {
+  const results: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!/^(?:[-*+]|\d+\.)\s+/.test(trimmed)) continue;
+    const cleaned = trimCleanNoEllipsis(cleanMarkdownInline(trimmed), 200);
+    if (!isValidProductCandidate(cleaned, 12)) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      results.push(cleaned);
+    }
+    if (results.length >= maxItems) break;
+  }
+
+  return results;
+}
+
+export function extractReadmeProductSections(readme: string): ReadmeProductSections {
+  if (!readme.trim()) {
+    return { summary: null, problemOrWhy: null, solution: null, features: [], audience: null };
+  }
+
+  // Strip fenced code blocks and HTML comments so code/trees never leak into product text
+  const stripped = readme
+    .replace(/```[\s\S]*?```/g, '\n')
+    .replace(/~~~[\s\S]*?~~~/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '\n');
+
+  interface Section {
+    level: number;
+    heading: string;
+    parentCategory: 'intro' | 'skip' | 'problem' | 'features' | 'solution' | 'audience' | 'other';
+    lines: string[];
+  }
+
+  const classifyHeading = (
+    heading: string,
+  ): 'skip' | 'problem' | 'features' | 'solution' | 'audience' | 'other' => {
+    if (SKIP_README_SECTION_RE.test(heading)) return 'skip';
+    if (PROBLEM_SECTION_RE.test(heading)) return 'problem';
+    if (AUDIENCE_SECTION_RE.test(heading)) return 'audience';
+    if (FEATURES_SECTION_RE.test(heading)) return 'features';
+    if (SOLUTION_SECTION_RE.test(heading)) return 'solution';
+    return 'other';
+  };
+
+  const sections: Section[] = [{ level: 0, heading: '', parentCategory: 'intro', lines: [] }];
+  let currentTopCategory: Section['parentCategory'] = 'intro';
+
+  for (const line of stripped.split(/\r?\n/)) {
+    const headingMatch = line.match(/^(#{1,4})\s+(.+?)\s*#*$/);
+    if (headingMatch) {
+      const level = headingMatch[1]?.length ?? 2;
+      const headingText = cleanMarkdownInline(headingMatch[2] ?? '');
+      let category: Section['parentCategory'];
+      if (level === 1 && sections.length === 1 && sections[0]!.lines.every((l) => !l.trim())) {
+        category = 'intro';
+      } else if (level <= 2) {
+        category = classifyHeading(headingText);
+        currentTopCategory = category;
+      } else {
+        // Subheading (### / ####): inherit parent category if parent is skip or features
+        const own = classifyHeading(headingText);
+        if (currentTopCategory === 'skip') {
+          category = 'skip';
+        } else if (own !== 'other') {
+          category = own;
+        } else {
+          category = currentTopCategory;
+        }
+      }
+      sections.push({ level, heading: headingText, parentCategory: category, lines: [] });
+    } else {
+      sections[sections.length - 1]!.lines.push(line);
+    }
+  }
+
+  let summary: string | null = null;
+  let problemOrWhy: string | null = null;
+  let solution: string | null = null;
+  let audience: string | null = null;
+  const features: string[] = [];
+  const seenFeatures = new Set<string>();
+
+  const addFeature = (candidate: string) => {
+    const cleaned = trimCleanNoEllipsis(candidate, 200);
+    if (!isValidProductCandidate(cleaned, 12)) return;
+    const key = cleaned.toLowerCase();
+    if (!seenFeatures.has(key) && features.length < 8) {
+      seenFeatures.add(key);
+      features.push(cleaned);
+    }
+  };
+
+  for (const sec of sections) {
+    if (sec.parentCategory === 'skip') continue;
+
+    if (sec.parentCategory === 'intro') {
+      if (!summary) {
+        summary = extractCleanProseParagraph(sec.lines, 320);
+      }
+      // Capture intro bullets only as secondary feature candidates later if needed
+      continue;
+    }
+
+    if (sec.parentCategory === 'problem') {
+      if (!problemOrWhy) {
+        problemOrWhy = extractCleanProseParagraph(sec.lines, 420);
+        if (!problemOrWhy) {
+          const bullets = extractCleanBullets(sec.lines, 2);
+          if (bullets.length > 0) {
+            problemOrWhy = trimCleanNoEllipsis(bullets.join('. '), 420);
+          }
+        }
+      }
+    } else if (sec.parentCategory === 'audience') {
+      if (!audience) {
+        audience = extractCleanProseParagraph(sec.lines, 240);
+        if (!audience) {
+          const bullets = extractCleanBullets(sec.lines, 3);
+          if (bullets.length > 0) {
+            audience = trimCleanNoEllipsis(bullets.join('; '), 240);
+          }
+        }
+      }
+    } else if (sec.parentCategory === 'features') {
+      const bullets = extractCleanBullets(sec.lines, 8);
+      for (const b of bullets) addFeature(b);
+
+      // Handle ### Feature Subheading + prose paragraph under ## Features
+      if (sec.level >= 3 && sec.heading && bullets.length === 0) {
+        const para = extractCleanProseParagraph(sec.lines, 160);
+        if (para) {
+          addFeature(`${sec.heading}: ${para}`);
+        } else if (isValidProductCandidate(sec.heading, 12)) {
+          addFeature(sec.heading);
+        }
+      }
+    } else if (sec.parentCategory === 'solution') {
+      if (!solution) {
+        solution = extractCleanProseParagraph(sec.lines, 420);
+      }
+      const bullets = extractCleanBullets(sec.lines, 5);
+      for (const b of bullets) addFeature(b);
+    }
+  }
+
+  // Fallback to intro bullets if no dedicated features section produced items
+  if (features.length < 3) {
+    for (const sec of sections) {
+      if (sec.parentCategory === 'intro') {
+        for (const b of extractCleanBullets(sec.lines, 5)) addFeature(b);
+      }
+    }
+  }
+
+  return { summary, problemOrWhy, solution, features, audience };
+}
+
 export function buildBriefSystemPrompt(voiceGuide: string): string {
   return [
-    'You generate grounded, reusable project briefs for Muhammad Abdullah (BSCS student at NUST SEECS, full-stack developer) that downstream posts, cards, scripts, and videos will draw from.',
+    'You generate grounded, product-focused project briefs for Muhammad Abdullah that downstream slides, captions, scripts, and videos will draw from.',
+    'Slides and captions MUST be about the PRODUCT (what it does, who it helps, and why it exists) — NEVER about the GitHub repository itself.',
     '',
     'Brand Voice Reference:',
     voiceGuide,
     '',
-    'Strict Brief Rules:',
-    '- ONLY use facts explicitly supported by the repository metadata, README, manifests, tree summary, languages, recent commit titles, and optional live site metadata.',
+    'Source Priority Order (strictly follow this order for product fields):',
+    '1. Live homepage <title>, meta description, and page headings.',
+    '2. README sections about what the product does, who it is for, and why it was built.',
+    '3. Package description (and GitHub repository description).',
+    '',
+    'Strict Separation Rules:',
+    '- Repo structure, dotfiles, config files, file names or extensions, "repository layout", "repository manifests" / "manifest", language percentages, and commit messages may ONLY be used for the `techStack` field.',
+    '- NEVER mention file names or extensions (e.g. package.json, README.md, index.ts, schema.sql), dotfiles (e.g. .env.example, .eslintrc.json, .github/, .gitignore, .prettierrc), repo paths (e.g. src/, tests/), "repository layout", "manifest", commit messages or quoted snippets, raw URLs (http://, https://, www., *.vercel.app, github.com/...), or language percentages in `oneLiner`, `problem`, `solution`, `features`, `targetAudience`, or `buildStory`.',
+    '- NEVER end `oneLiner`, `problem`, `solution`, `features`, `targetAudience`, or `buildStory` with an ellipsis ("..." or "…").',
     '- NEVER invent metrics, user counts, speedups, testimonials, features, or "live" deployment status not supported by the input.',
-    '- features: 3 to 5 concise, factual features strictly supported by the repository data.',
-    '- buildStory: strictly 2 to 3 sentences in first person describing what was built and how.',
-    '- keyNumbers: ONLY numbers explicitly present in the provided data (e.g., file count, language percentages, commit count, or numbers explicitly stated in the README). Return an empty array [] if no meaningful numbers exist in the data.',
-    `- contentAngles: MUST contain exactly 5 entries covering each type once: ${CONTENT_ANGLE_TYPES.join(', ')}.`,
-    '- confidenceNote: explicitly call out anything uncertain, sparse, or missing from the repository data.',
+    '- `problem` (displayed under "Why I Built This"): MUST be grounded in the README or live site text. If the provided data does not state a specific reason or pain point, write a neutral, factual one-liner about what the product does instead of a generic filler sentence.',
+    '- `features`: 3 to 5 concise, user-facing product capabilities strictly supported by the live site, README, or package description.',
+    '- `buildStory`: strictly 2 to 3 sentences grounded in the README or live site text explaining the product and why it was built (or a neutral product summary if no build motivation is stated).',
+    '- `keyNumbers`: ONLY concrete product numbers explicitly present in the live site or README (e.g., "60 seconds" for invoice creation). Return an empty array [] if no product numbers exist in the data. Do NOT use file counts, commit counts, or language percentages.',
+    `- ` + `contentAngles: MUST contain exactly 5 entries covering each type once: ${CONTENT_ANGLE_TYPES.join(', ')}.`,
+    '- `confidenceNote`: explicitly call out what came from live site / README / package description vs what was missing or sparse.',
   ].join('\n');
 }
 
 export function buildBriefUserPrompt(input: ProjectBriefInput): string {
   const languageBreakdown = formatLanguageBreakdown(input.languages);
   const readmeSnippet = truncateReadme(input.readme, MAX_BRIEF_README_CHARS);
+  const readmeSections = extractReadmeProductSections(input.readme);
+  const headings = input.liveSiteMeta?.headings ?? [];
 
   return [
-    'Create a structured JSON project brief strictly grounded in the following repository data:',
+    'Create a structured JSON project brief strictly about the PRODUCT, prioritizing the product sources below in order:',
     '',
-    `Repository: ${input.fullName}`,
-    `Repo URL: ${input.repoUrl}`,
-    `Homepage URL: ${input.homepageUrl ?? 'None (do NOT claim the project is live)'}`,
-    `Description: ${input.description ?? 'None provided'}`,
-    `Primary Language: ${input.language ?? 'Not specified'}`,
-    `Language Breakdown: ${languageBreakdown.length > 0 ? languageBreakdown.join(', ') : 'Not available'}`,
-    `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
-    `Detected Stack (package.json / requirements): ${input.detectedStack.length > 0 ? input.detectedStack.join(', ') : 'None detected'}`,
-    `Repo Tree Summary: ${input.treeSummary.totalFiles} files; top-level: ${input.treeSummary.topLevelEntries.join(', ') || 'none'}`,
-    `Sample Paths: ${input.treeSummary.samplePaths.slice(0, 25).join(', ') || 'none'}`,
-    `Recent Commit Titles (${input.recentCommitTitles.length}): ${input.recentCommitTitles.length > 0 ? input.recentCommitTitles.join(' | ') : 'None'}`,
+    '=== PRIORITY 1: LIVE HOMEPAGE (title, meta description, headings) ===',
     input.liveSiteMeta
-      ? `Live Site HTTPS Metadata: title="${input.liveSiteMeta.title ?? ''}", metaDescription="${input.liveSiteMeta.metaDescription ?? ''}"`
-      : 'Live Site HTTPS Metadata: Not fetched / unavailable',
+      ? [
+          `Title: ${input.liveSiteMeta.title ?? 'None'}`,
+          `Meta Description: ${input.liveSiteMeta.metaDescription ?? 'None'}`,
+          `Headings: ${headings.length > 0 ? headings.join(' | ') : 'None'}`,
+        ].join('\n')
+      : 'Not available (do NOT claim the project is live)',
     '',
-    `README (up to ${MAX_BRIEF_README_CHARS} chars):`,
+    '=== PRIORITY 2: README PRODUCT SECTIONS (what it does, who it is for, why it was built) ===',
+    `Extracted Summary: ${readmeSections.summary ?? 'None'}`,
+    `Extracted Problem / Why: ${readmeSections.problemOrWhy ?? 'None explicitly stated — use a neutral one-liner about the product for "Why I built this"'}`,
+    `Extracted Solution / How It Works: ${readmeSections.solution ?? 'None'}`,
+    `Extracted Target Audience: ${readmeSections.audience ?? 'None'}`,
+    `Extracted Product Features (${readmeSections.features.length}): ${readmeSections.features.length > 0 ? readmeSections.features.join(' | ') : 'None'}`,
+    '',
+    `Full README (up to ${MAX_BRIEF_README_CHARS} chars — ignore setup, dotfiles, folder trees, and config snippets for product fields):`,
     '```markdown',
     readmeSnippet || '(No README content provided)',
     '```',
+    '',
+    '=== PRIORITY 3: PACKAGE & REPO DESCRIPTION ===',
+    `Product Name: ${formatRepoTitle(input.repoName)}`,
+    `Package Description: ${input.packageDescription ?? 'None provided'}`,
+    `GitHub Description: ${input.description ?? 'None provided'}`,
+    '',
+    '=== TECH STACK ONLY (use ONLY for the techStack field — NEVER mention in features, problem, solution, or buildStory) ===',
+    `Primary Language: ${input.language ?? 'Not specified'}`,
+    `Language Breakdown: ${languageBreakdown.length > 0 ? languageBreakdown.join(', ') : 'Not available'}`,
+    `Detected Stack Dependencies: ${input.detectedStack.length > 0 ? input.detectedStack.join(', ') : 'None detected'}`,
+    `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
   ].join('\n');
 }
 
@@ -656,77 +1170,175 @@ function deriveFallbackStack(input: ProjectBriefInput): string[] {
   return stack;
 }
 
+function ensureSentenceEnd(text: string): string {
+  const trimmed = text.trim().replace(/(?:\.{3}|…)\s*$/, '').trim();
+  if (!trimmed) return trimmed;
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+function firstValidProductText(candidates: ReadonlyArray<string | null | undefined>, maxLen: number, minLen = 15): string | null {
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const cleaned = trimCleanNoEllipsis(cleanMarkdownInline(raw), maxLen);
+    if (isValidProductCandidate(cleaned, minLen)) {
+      return cleaned;
+    }
+  }
+  return null;
+}
+
 export function buildFallbackBrief(input: ProjectBriefInput): ProjectBrief {
   const title = formatRepoTitle(input.repoName);
   const techStack = deriveFallbackStack(input);
   const stackList = techStack.slice(0, 5).join(', ');
-  const langBreakdown = formatLanguageBreakdown(input.languages);
+  const readmeSections = extractReadmeProductSections(input.readme);
+  const liveHeadings = (input.liveSiteMeta?.headings ?? [])
+    .map((h) => trimCleanNoEllipsis(cleanMarkdownInline(h), 180))
+    .filter((h) => isValidProductCandidate(h, 12) && h.toLowerCase() !== title.toLowerCase());
 
-  const summaryBase =
-    input.description ||
-    input.liveSiteMeta?.metaDescription ||
-    `${title} is a ${input.language ?? 'software'} repository published at ${input.fullName}.`;
+  // Priority order:
+  // 1. Live homepage <title> / meta description / headings
+  // 2. README sections about what it does and who it is for
+  // 3. Package description (and GitHub description)
+  const liveTitleLine =
+    input.liveSiteMeta?.title && input.liveSiteMeta.title.trim().length >= 15
+      ? input.liveSiteMeta.title
+      : input.liveSiteMeta?.title
+        ? `${title} — ${input.liveSiteMeta.title}`
+        : null;
 
   const oneLiner =
-    summaryBase.length > 200 ? `${summaryBase.slice(0, 197).trimEnd()}...` : summaryBase;
+    firstValidProductText(
+      [
+        input.liveSiteMeta?.metaDescription,
+        readmeSections.summary,
+        input.packageDescription,
+        input.description,
+        liveTitleLine,
+        liveHeadings[0],
+      ],
+      200,
+      15,
+    ) ?? `${title} is a software product focused on its core user workflow.`;
 
-  const problem = input.description
-    ? `Addresses the workflow covered by ${title}: ${oneLiner}`
-    : `Provides a structured codebase for ${title} without relying on manual setup.`;
+  // "Why I built this" (problem): MUST be grounded in README/site text;
+  // if the data doesn't support a reason, use the neutral product one-liner instead of a generic sentence.
+  const problem =
+    firstValidProductText([readmeSections.problemOrWhy], 450, 20) ??
+    (oneLiner.length >= 20 ? oneLiner : `${title}: ${oneLiner}`);
 
-  const solution = input.homepageUrl
-    ? `Implements ${title} using ${stackList}, with source code on GitHub and a linked site at ${input.homepageUrl}.`
-    : `Implements ${title} using ${stackList}, with the source code published on GitHub at ${input.repoUrl}.`;
+  const solution =
+    firstValidProductText(
+      [
+        readmeSections.solution,
+        input.liveSiteMeta?.metaDescription,
+        readmeSections.summary,
+        input.packageDescription,
+        input.description,
+        liveHeadings[0],
+      ],
+      550,
+      20,
+    ) ?? `${title} brings its core product workflow together in a single interface.`;
 
+  // Features strictly about the PRODUCT: live homepage headings + README features + descriptions
   const features: string[] = [];
-  if (input.description) {
-    features.push(`Core focus: ${input.description.slice(0, 180)}`);
+  const seenFeatures = new Set<string>();
+  const pushFeature = (candidate: string | null | undefined) => {
+    if (!candidate || features.length >= 5) return;
+    const cleaned = trimCleanNoEllipsis(cleanMarkdownInline(candidate), 200);
+    if (!isValidProductCandidate(cleaned, 12)) return;
+    const key = cleaned.toLowerCase();
+    if (!seenFeatures.has(key)) {
+      seenFeatures.add(key);
+      features.push(cleaned);
+    }
+  };
+
+  for (const feature of readmeSections.features) {
+    pushFeature(feature);
   }
-  if (techStack.length > 0) {
-    features.push(`Built with ${stackList} based on repository manifests and language metadata.`);
+  for (const heading of liveHeadings) {
+    pushFeature(heading);
   }
-  if (input.treeSummary.topLevelEntries.length > 0) {
-    features.push(
-      `Organized repository layout including ${input.treeSummary.topLevelEntries.slice(0, 5).join(', ')}.`,
-    );
-  }
-  if (input.homepageUrl) {
-    features.push(`Includes a linked deployment at ${input.homepageUrl}.`);
-  }
-  if (input.recentCommitTitles.length > 0 && features.length < 5) {
-    features.push(`Recent development milestones reflected in commits such as "${input.recentCommitTitles[0]}".`);
-  }
-  while (features.length < 3) {
-    features.push(`Open-source codebase hosted publicly at ${input.repoUrl}.`);
+  if (features.length < 3) {
+    pushFeature(input.liveSiteMeta?.metaDescription);
+    pushFeature(readmeSections.summary);
+    pushFeature(input.packageDescription);
+    pushFeature(input.description);
   }
 
+  // Clearly-labelled minimal fallback items only when product sources are genuinely sparse
+  const minimalFillers = [
+    oneLiner,
+    `${title} focuses on a streamlined workflow for its target users`,
+    `Minimal fallback feature summary for ${title} pending richer product details`,
+  ];
+  for (const filler of minimalFillers) {
+    if (features.length >= 3) break;
+    pushFeature(filler);
+  }
+
+  const targetAudience =
+    firstValidProductText([readmeSections.audience], 240, 10) ??
+    `Users looking for ${title} to handle this workflow cleanly.`;
+
+  // Grounded 2-sentence buildStory (no dotfiles, file names, repo paths, manifests, commits, raw URLs, or generic filler)
+  const storyFirst = ensureSentenceEnd(
+    firstValidProductText([readmeSections.problemOrWhy], 280, 20) ?? oneLiner,
+  );
+  const storySecondCandidate = firstValidProductText(
+    [
+      readmeSections.solution && readmeSections.solution.toLowerCase() !== storyFirst.toLowerCase().replace(/[.!?]$/, '')
+        ? readmeSections.solution
+        : null,
+      readmeSections.summary && readmeSections.summary.toLowerCase() !== storyFirst.toLowerCase().replace(/[.!?]$/, '')
+        ? readmeSections.summary
+        : null,
+      features[0] && features[0].toLowerCase() !== storyFirst.toLowerCase().replace(/[.!?]$/, '')
+        ? `${title} supports ${features[0].charAt(0).toLowerCase()}${features[0].slice(1)}`
+        : null,
+    ],
+    280,
+    20,
+  );
+  const storySecond = ensureSentenceEnd(
+    storySecondCandidate ?? `${title} focuses on keeping the core workflow direct and usable.`,
+  );
+  let buildStory = `${storyFirst} ${storySecond}`;
+  if (countSentences(buildStory) > 3) {
+    const firstSingle = ensureSentenceEnd(storyFirst.split(/(?<=[.!?])\s+/)[0] ?? oneLiner);
+    const secondSingle = ensureSentenceEnd(storySecond.split(/(?<=[.!?])\s+/)[0] ?? `${title} keeps the workflow direct and usable.`);
+    buildStory = `${firstSingle} ${secondSingle}`;
+  }
+
+  // Do not populate keyNumbers with repo file counts, commit counts, or language percentages
   const keyNumbers: string[] = [];
-  if (input.treeSummary.totalFiles > 0) {
-    keyNumbers.push(`${input.treeSummary.totalFiles} tracked files in the repository`);
-  }
-  if (langBreakdown.length > 0) {
-    keyNumbers.push(`Language breakdown: ${langBreakdown.slice(0, 3).join(', ')}`);
-  }
-  if (input.recentCommitTitles.length > 0) {
-    keyNumbers.push(`${input.recentCommitTitles.length} recent commit titles inspected`);
-  }
 
-  const buildStory = [
-    `I put together ${title} using ${stackList} as part of my full-stack work while studying BSCS at NUST SEECS.`,
-    input.homepageUrl
-      ? `The codebase is tracked in ${input.fullName} and connected to a live site at ${input.homepageUrl}.`
-      : `The codebase is tracked publicly in ${input.fullName} on GitHub for review and iteration.`,
-  ].join(' ');
+  const sourcesUsed: string[] = [];
+  if (input.liveSiteMeta?.title || input.liveSiteMeta?.metaDescription || liveHeadings.length > 0) {
+    sourcesUsed.push('live homepage metadata');
+  }
+  if (input.readme.trim()) {
+    sourcesUsed.push('README product sections');
+  }
+  if (input.packageDescription) {
+    sourcesUsed.push('package description');
+  }
+  if (input.description) {
+    sourcesUsed.push('GitHub description');
+  }
 
   const uncertainties: string[] = [];
-  if (!input.description) uncertainties.push('no GitHub description provided');
+  if (!input.liveSiteMeta) uncertainties.push('no live homepage metadata available');
   if (!input.readme.trim()) uncertainties.push('no README content found');
-  if (!input.homepageUrl) uncertainties.push('no live homepage URL detected');
-  if (input.detectedStack.length === 0) uncertainties.push('no package.json/requirements manifest detected');
+  if (!readmeSections.problemOrWhy) uncertainties.push('no explicit why/problem section found');
+  if (!input.packageDescription && !input.description) uncertainties.push('no package or repository description provided');
+
   const confidenceNote =
     uncertainties.length > 0
-      ? `Fallback brief generated strictly from available repo data; missing or sparse signals: ${uncertainties.join(', ')}.`
-      : 'Fallback brief generated deterministically from repo metadata, README, manifests, and live site metadata; no external user metrics are claimed.';
+      ? `Minimal fallback brief generated from ${sourcesUsed.length > 0 ? sourcesUsed.join(', ') : 'minimal product metadata'}; missing or sparse signals: ${uncertainties.join(', ')}.`
+      : `Minimal fallback brief generated deterministically from ${sourcesUsed.join(', ')}; no external user metrics are claimed.`;
 
   return {
     oneLiner,
@@ -734,36 +1346,34 @@ export function buildFallbackBrief(input: ProjectBriefInput): ProjectBrief {
     solution,
     features: features.slice(0, 5),
     techStack,
-    targetAudience: `Developers and users looking for ${title} or inspecting practical ${input.language ?? 'full-stack'} implementations.`,
+    targetAudience,
     buildStory,
     keyNumbers,
     contentAngles: [
       {
         type: 'launch',
         hook: `Introducing ${title}`,
-        angle: `Share what ${title} does (${oneLiner}) and point readers to ${input.homepageUrl ?? input.repoUrl}.`,
+        angle: `Share what ${title} does: ${oneLiner}`,
       },
       {
         type: 'behind-the-scenes',
-        hook: `How ${title} is structured under the hood`,
-        angle: `Walk through the repository organization (${input.treeSummary.topLevelEntries.slice(0, 4).join(', ') || input.repoName}) and recent commits.`,
+        hook: `Why ${title} works the way it does`,
+        angle: `Walk through the core product decisions behind ${title} and how it simplifies the workflow.`,
       },
       {
         type: 'tech-deep-dive',
         hook: `Stack choices behind ${title}`,
-        angle: `Break down how ${stackList} fit together in ${input.fullName} based on the codebase manifests.`,
+        angle: `Break down how ${stackList} power ${title} for its end users.`,
       },
       {
         type: 'lesson-learned',
         hook: `Practical lessons from shipping ${title}`,
-        angle: `Reflect on scoping and documenting ${title} cleanly while balancing BSCS coursework at NUST SEECS.`,
+        angle: `Reflect on scoping ${title} around the core user workflow and keeping the product focused.`,
       },
       {
         type: 'demo',
         hook: `Quick walkthrough of ${title}`,
-        angle: input.homepageUrl
-          ? `Show the main flow live on ${input.homepageUrl} alongside the repository structure.`
-          : `Walk through the source code and setup steps directly in ${input.repoUrl}.`,
+        angle: `Show the main user flow in ${title} from start to finish.`,
       },
     ],
     confidenceNote,
@@ -891,7 +1501,7 @@ export async function generateBrief(
       source: 'fallback',
       model,
       attempts: 0,
-      fallbackReason: 'GEMINI_API_KEY is not set; using deterministic fallback brief.',
+      fallbackReason: 'GEMINI_API_KEY is not set; using minimal product fallback brief.',
     };
   }
 
@@ -928,9 +1538,9 @@ export async function generateBrief(
     };
   }
 
-  // Retry once with exact Zod validation feedback
+  // Retry once with exact Zod + product-quality validation feedback
   const retryFeedback = [
-    'Your previous JSON brief failed validation. Fix ONLY these errors while staying strictly grounded in the repo data:',
+    'Your previous JSON brief failed product-quality validation. Rewrite ONLY the offending fields to describe the PRODUCT (never repository files, dotfiles, layouts, manifests, commits, quotes, raw URLs, or trailing ellipses) while staying strictly grounded in the live site, README, and package description:',
     ...firstValidation.errors.map((e) => `- ${e}`),
   ].join('\n');
 
@@ -972,7 +1582,7 @@ export async function generateBrief(
     source: 'fallback',
     model,
     attempts: 2,
-    fallbackReason: `Gemini brief failed validation after retry: ${retryValidation.errors.join('; ')}`,
+    fallbackReason: `Gemini brief failed product-quality validation after retry (${retryValidation.errors.join('; ')}); using minimal product fallback brief.`,
   };
 }
 
@@ -1044,6 +1654,7 @@ export async function getOrGenerateBrief(
     version: 1,
     repoName: sanitizeRepoSlug(input.repoName),
     fullName: input.fullName,
+    homepageUrl: input.homepageUrl,
     generatedAt: new Date().toISOString(),
     source: generated.source,
     model: generated.model,

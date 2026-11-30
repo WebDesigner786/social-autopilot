@@ -23,7 +23,7 @@ function parseBriefCli(argv: readonly string[], defaultOwner: string): ParsedBri
   let includeLiveSite = true;
 
   for (const token of argv) {
-    if (token === '--refresh') {
+    if (token === '--refresh' || token === '--refresh-brief') {
       refresh = true;
     } else if (token === '--no-live-site') {
       includeLiveSite = false;
@@ -35,7 +35,7 @@ function parseBriefCli(argv: readonly string[], defaultOwner: string): ParsedBri
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run brief -- <repo-name> [--refresh] [--no-live-site]',
+      'Missing repository name. Usage: npm run brief -- <repo-name> [--refresh|--refresh-brief] [--no-live-site]',
     );
   }
 

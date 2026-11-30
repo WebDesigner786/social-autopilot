@@ -127,7 +127,7 @@ Environment variables (see `.env.example`):
   ```bash
   npm run brief -- <repo-name>
   ```
-  (Subsequent runs reuse `briefs/<repo-name>.json` without re-calling Gemini; pass `--refresh` to regenerate or `DRY_RUN=true` to preview without writing.)
+  (Subsequent runs reuse `briefs/<repo-name>.json` without re-calling Gemini; pass `--refresh-brief` or `--refresh` to regenerate, or `DRY_RUN=true` to preview without writing. Product fields prioritize live homepage metadata/headings, README product sections, and package description, and are validated to exclude repo-internal jargon, dotfiles, file names, commit messages, raw URLs, and trailing ellipses.)
 
 ### 2c. Render Branded Social Cards & Contact Sheet (JPEG Only)
 
@@ -231,17 +231,20 @@ Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (
   - `captions-vertical.ass`, `captions-landscape.ass`, and `video.json` manifest
 - **Safe Live Capture + Automatic Fallback:**
   - Captures owned deployments only (`GITHUB_USERNAME` + `robots.txt` check) across both desktop (`1440×900`) and mobile (`390×844`) Playwright runs with read-only HTTP blocking (`POST`/`PUT`/`PATCH`/`DELETE` aborted), form-submission locks, cookie-banner dismissal, zero text entry, and hard timeouts.
-  - Automatically falls back to a **carousel-slide Ken Burns animation** (`zoompan` + crossfade) if capture fails, times out, or no live site exists.
+  - Automatically falls back to **dedicated native-aspect-ratio slides (`1080×1920` vertical and `1920×1080` landscape)** rendered from the same `ProjectBrief` via the card template system (never stretching or cropping 4:5 carousel slides), with Ken Burns zoom capped at **`1.00 → 1.06`**, zero ellipsis truncation, and a measured foreground-pixel check that fails the render if slide text/cards/brand strip intersect the reserved caption zone.
 - **Composition & CC0 Music:**
   - Studio animated intro (project title + one-liner), live screen recordings inside rounded browser/phone frames with gentle smooth zoom, large high-contrast word-by-word ASS captions, `-16 LUFS` voiceover, sidechain-ducked **CC0 1.0** background music ([assets/LICENSES.md](assets/LICENSES.md)), and branded outro with `m-abdullah.me` and your avatar.
-- **Render locally or via GitHub Actions:**
+- **Render & Preview locally or via GitHub Actions:**
   ```bash
   # Render all 3 cuts locally (reuses cached brief + voiceover if present)
   npm run video -- wasooli
 
-  # Force carousel Ken Burns fallback or preview ffmpeg plan without encoding
+  # Force dedicated slideshow fallback or preview ffmpeg plan without encoding
   npm run video -- wasooli --no-capture
   DRY_RUN=true npm run video -- wasooli --no-ai
+
+  # Extract frames every 3 seconds from vertical/landscape/teaser cuts into media/<repo>/preview/ contact sheets
+  npm run video:preview -- wasooli
   ```
   - On GitHub Actions, trigger **Actions → Render Project Video → Run workflow** (`.github/workflows/video.yml`), which installs `ffmpeg`, `fonts-dejavu-core`, and Playwright Chromium, renders all 3 cuts in ~2–4 minutes (`timeout-minutes: 20` safety cap), and uploads them as downloadable workflow artifacts (7-day retention).
 - **Honest Limit — Talking-Head AI Avatars:**

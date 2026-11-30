@@ -1,0 +1,1699 @@
+{
+  "version": 1,
+  "repoName": "wasooli",
+  "variantSubdir": "ur",
+  "generatedAt": "2026-11-30T09:26:31.238Z",
+  "audioPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\ur\\voice.mp3",
+  "srtPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\ur\\captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "ur",
+  "rate": "-8%",
+  "pitch": "+0Hz",
+  "spokenTextHash": "1a61b3d7b3eb78d678c2e0da",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 42280,
+  "timingSource": "silencedetect",
+  "timingNote": "Anchored 7 caption sentence blocks to 14 ffmpeg silencedetect speech segments (14 silences detected) and distributed words by character weight.",
+  "cacheHit": false,
+  "cacheKey": "87e4e5a1d14bea53a8e26ab3",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "speechSegmentCount": 14,
+  "ttsSpokenText": "میں نے وصولی آخر کیوں بنایا؟\nروزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔\nمیں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔\nاسی لیے میں نے وصولی تیار کیا۔\nیہ پروجیکٹ ٹائپ اسکرپٹ، سوپا بیس، ٹین اسٹیک کوئری پر بنایا گیا ہے۔\nمیں نے اسے نسٹ سیکس میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔\nاگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں 169 فائلز موجود ہیں۔\nپورا سورس کوڈ گٹ ہب پر کھلا ہے۔\nمکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے ایم ڈیش عبداللہ ڈاٹ می وزٹ کریں۔",
+  "script": {
+    "language": "ur",
+    "hook": "Maine Wasooli kyun build kiya?",
+    "problem": "Aksar is workflow mein manual kaam aur setup time waste hota hai: Provides a structured codebase for Wasooli without relying on manual setup.",
+    "whatItDoes": "Is liye maine Wasooli banaya. Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled. Stack mein.",
+    "proofDetail": "Repo data ke mutabiq is mein 169 tracked files in the repository aur poora code GitHub par open hai.",
+    "callToAction": "Poora project aur mere baaki builds dekhne ke liye m-abdullah.me visit karein.",
+    "fullScript": "Maine Wasooli kyun build kiya? Aksar is workflow mein manual kaam aur setup time waste hota hai: Provides a structured codebase for Wasooli without relying on manual setup. Is liye maine Wasooli banaya. Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled. Stack mein. Repo data ke mutabiq is mein 169 tracked files in the repository aur poora code GitHub par open hai. Poora project aur mere baaki builds dekhne ke liye m-abdullah.me visit karein.",
+    "spokenScript": "میں نے Wasooli آخر کیوں بنایا؟ روزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔ میں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔ اسی لیے میں نے Wasooli تیار کیا۔ یہ پروجیکٹ TypeScript، Supabase، TanStack Query پر بنایا گیا ہے۔ میں نے اسے NUST SEECS میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔ اگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں 169 فائلز موجود ہیں۔ پورا سورس کوڈ GitHub پر کھلا ہے۔ مکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "captionScript": "Maine Wasooli kyun build kiya? Aksar is workflow mein manual kaam aur setup time waste hota hai: Provides a structured codebase for Wasooli without relying on manual setup. Is liye maine Wasooli banaya. Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled. Stack mein. Repo data ke mutabiq is mein 169 tracked files in the repository aur poora code GitHub par open hai. Poora project aur mere baaki builds dekhne ke liye m-abdullah.me visit karein.",
+    "estimatedDurationSec": 48.4,
+    "shots": [
+      {
+        "text": "Maine Wasooli kyun build kiya?",
+        "spokenText": "میں نے Wasooli آخر کیوں بنایا؟",
+        "startHint": 0,
+        "screenAction": "Open on Wasooli live hero screen with bold title kinetic caption"
+      },
+      {
+        "text": "Aksar is workflow mein manual kaam aur setup time waste hota hai: Provides a structured codebase for Wasooli without relying on manual setup.",
+        "spokenText": "روزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔ میں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔",
+        "startHint": 3,
+        "screenAction": "Highlight the workflow friction described in the brief with subtle callout text"
+      },
+      {
+        "text": "Is liye maine Wasooli banaya. Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled. Stack mein.",
+        "spokenText": "اسی لیے میں نے Wasooli تیار کیا۔ یہ پروجیکٹ TypeScript، Supabase، TanStack Query پر بنایا گیا ہے۔ میں نے اسے NUST SEECS میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔",
+        "startHint": 14,
+        "screenAction": "Walk through the primary user flow live on Wasooli showing core features"
+      },
+      {
+        "text": "Repo data ke mutabiq is mein 169 tracked files in the repository aur poora code GitHub par open hai.",
+        "spokenText": "اگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں 169 فائلز موجود ہیں۔ پورا سورس کوڈ GitHub پر کھلا ہے۔",
+        "startHint": 34,
+        "screenAction": "Overlay repo stats (169 tracked files in the repository) and stack badges (TypeScript, Supabase, TanStack Query)"
+      },
+      {
+        "text": "Poora project aur mere baaki builds dekhne ke liye m-abdullah.me visit karein.",
+        "spokenText": "مکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+        "startHint": 43,
+        "screenAction": "Show closing end card with Muhammad Abdullah branding and m-abdullah.me"
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Maine Wasooli kyun build kiya?",
+      "spokenText": "میں نے Wasooli آخر کیوں بنایا؟",
+      "startHint": 0,
+      "screenAction": "Open on Wasooli live hero screen with bold title kinetic caption",
+      "startMs": 0,
+      "endMs": 2129,
+      "startSec": 0,
+      "endSec": 2.13
+    },
+    {
+      "text": "Aksar is workflow mein manual kaam aur setup time waste hota hai: Provides a structured codebase for Wasooli without relying on manual setup.",
+      "spokenText": "روزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔ میں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔",
+      "startHint": 3,
+      "screenAction": "Highlight the workflow friction described in the brief with subtle callout text",
+      "startMs": 3091,
+      "endMs": 11111,
+      "startSec": 3.09,
+      "endSec": 11.11
+    },
+    {
+      "text": "Is liye maine Wasooli banaya. Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled. Stack mein.",
+      "spokenText": "اسی لیے میں نے Wasooli تیار کیا۔ یہ پروجیکٹ TypeScript، Supabase، TanStack Query پر بنایا گیا ہے۔ میں نے اسے NUST SEECS میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔",
+      "startHint": 14,
+      "screenAction": "Walk through the primary user flow live on Wasooli showing core features",
+      "startMs": 11853,
+      "endMs": 28649,
+      "startSec": 11.85,
+      "endSec": 28.65
+    },
+    {
+      "text": "Repo data ke mutabiq is mein 169 tracked files in the repository aur poora code GitHub par open hai.",
+      "spokenText": "اگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں 169 فائلز موجود ہیں۔ پورا سورس کوڈ GitHub پر کھلا ہے۔",
+      "startHint": 34,
+      "screenAction": "Overlay repo stats (169 tracked files in the repository) and stack badges (TypeScript, Supabase, TanStack Query)",
+      "startMs": 29463,
+      "endMs": 36574,
+      "startSec": 29.46,
+      "endSec": 36.57
+    },
+    {
+      "text": "Poora project aur mere baaki builds dekhne ke liye m-abdullah.me visit karein.",
+      "spokenText": "مکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+      "startHint": 43,
+      "screenAction": "Show closing end card with Muhammad Abdullah branding and m-abdullah.me",
+      "startMs": 37170,
+      "endMs": 42020,
+      "startSec": 37.17,
+      "endSec": 42.02
+    }
+  ],
+  "words": [
+    {
+      "word": "Maine",
+      "startMs": 0,
+      "endMs": 400
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 432,
+      "endMs": 992
+    },
+    {
+      "word": "kyun",
+      "startMs": 1024,
+      "endMs": 1344
+    },
+    {
+      "word": "build",
+      "startMs": 1376,
+      "endMs": 1776
+    },
+    {
+      "word": "kiya",
+      "startMs": 1808,
+      "endMs": 2129
+    },
+    {
+      "word": "Aksar",
+      "startMs": 3091,
+      "endMs": 3405
+    },
+    {
+      "word": "is",
+      "startMs": 3430,
+      "endMs": 3556
+    },
+    {
+      "word": "workflow",
+      "startMs": 3581,
+      "endMs": 4084
+    },
+    {
+      "word": "mein",
+      "startMs": 4109,
+      "endMs": 4360
+    },
+    {
+      "word": "manual",
+      "startMs": 4385,
+      "endMs": 4762
+    },
+    {
+      "word": "kaam",
+      "startMs": 4787,
+      "endMs": 5038
+    },
+    {
+      "word": "aur",
+      "startMs": 5063,
+      "endMs": 5252
+    },
+    {
+      "word": "setup",
+      "startMs": 5277,
+      "endMs": 5591
+    },
+    {
+      "word": "time",
+      "startMs": 5616,
+      "endMs": 5867
+    },
+    {
+      "word": "waste",
+      "startMs": 5892,
+      "endMs": 6206
+    },
+    {
+      "word": "hota",
+      "startMs": 6231,
+      "endMs": 6482
+    },
+    {
+      "word": "hai",
+      "startMs": 6507,
+      "endMs": 6696
+    },
+    {
+      "word": "Provides",
+      "startMs": 6771,
+      "endMs": 7274
+    },
+    {
+      "word": "a",
+      "startMs": 7299,
+      "endMs": 7425
+    },
+    {
+      "word": "structured",
+      "startMs": 7450,
+      "endMs": 8079
+    },
+    {
+      "word": "codebase",
+      "startMs": 8104,
+      "endMs": 8607
+    },
+    {
+      "word": "for",
+      "startMs": 8632,
+      "endMs": 8821
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 8846,
+      "endMs": 9286
+    },
+    {
+      "word": "without",
+      "startMs": 9311,
+      "endMs": 9751
+    },
+    {
+      "word": "relying",
+      "startMs": 9776,
+      "endMs": 10216
+    },
+    {
+      "word": "on",
+      "startMs": 10241,
+      "endMs": 10367
+    },
+    {
+      "word": "manual",
+      "startMs": 10392,
+      "endMs": 10769
+    },
+    {
+      "word": "setup",
+      "startMs": 10794,
+      "endMs": 11111
+    },
+    {
+      "word": "Is",
+      "startMs": 11853,
+      "endMs": 11972
+    },
+    {
+      "word": "liye",
+      "startMs": 11996,
+      "endMs": 12233
+    },
+    {
+      "word": "maine",
+      "startMs": 12257,
+      "endMs": 12554
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 12578,
+      "endMs": 12993
+    },
+    {
+      "word": "banaya",
+      "startMs": 13017,
+      "endMs": 13372
+    },
+    {
+      "word": "Create",
+      "startMs": 13944,
+      "endMs": 14205
+    },
+    {
+      "word": "PKR",
+      "startMs": 14222,
+      "endMs": 14352
+    },
+    {
+      "word": "invoices",
+      "startMs": 14369,
+      "endMs": 14717
+    },
+    {
+      "word": "in",
+      "startMs": 14734,
+      "endMs": 14821
+    },
+    {
+      "word": "60",
+      "startMs": 14838,
+      "endMs": 14925
+    },
+    {
+      "word": "seconds",
+      "startMs": 14942,
+      "endMs": 15246
+    },
+    {
+      "word": "attach",
+      "startMs": 15298,
+      "endMs": 15559
+    },
+    {
+      "word": "your",
+      "startMs": 15576,
+      "endMs": 15750
+    },
+    {
+      "word": "Raast",
+      "startMs": 15767,
+      "endMs": 15984
+    },
+    {
+      "word": "QR",
+      "startMs": 16001,
+      "endMs": 16088
+    },
+    {
+      "word": "IBAN",
+      "startMs": 16140,
+      "endMs": 16314
+    },
+    {
+      "word": "JazzCash",
+      "startMs": 16366,
+      "endMs": 16714
+    },
+    {
+      "word": "or",
+      "startMs": 16766,
+      "endMs": 16853
+    },
+    {
+      "word": "EasyPaisa",
+      "startMs": 16870,
+      "endMs": 17261
+    },
+    {
+      "word": "details",
+      "startMs": 17278,
+      "endMs": 17582
+    },
+    {
+      "word": "and",
+      "startMs": 17634,
+      "endMs": 17764
+    },
+    {
+      "word": "get",
+      "startMs": 17781,
+      "endMs": 17911
+    },
+    {
+      "word": "paid",
+      "startMs": 17928,
+      "endMs": 18102
+    },
+    {
+      "word": "faster",
+      "startMs": 18119,
+      "endMs": 18380
+    },
+    {
+      "word": "with",
+      "startMs": 18397,
+      "endMs": 18571
+    },
+    {
+      "word": "polite",
+      "startMs": 18588,
+      "endMs": 18849
+    },
+    {
+      "word": "scheduled",
+      "startMs": 18901,
+      "endMs": 19302
+    },
+    {
+      "word": "Stack",
+      "startMs": 19935,
+      "endMs": 24570
+    },
+    {
+      "word": "mein",
+      "startMs": 24941,
+      "endMs": 28649
+    },
+    {
+      "word": "Repo",
+      "startMs": 29463,
+      "endMs": 29785
+    },
+    {
+      "word": "data",
+      "startMs": 29817,
+      "endMs": 30139
+    },
+    {
+      "word": "ke",
+      "startMs": 30171,
+      "endMs": 30332
+    },
+    {
+      "word": "mutabiq",
+      "startMs": 30364,
+      "endMs": 30928
+    },
+    {
+      "word": "is",
+      "startMs": 30960,
+      "endMs": 31121
+    },
+    {
+      "word": "mein",
+      "startMs": 31153,
+      "endMs": 31475
+    },
+    {
+      "word": "169",
+      "startMs": 31507,
+      "endMs": 31749
+    },
+    {
+      "word": "tracked",
+      "startMs": 31781,
+      "endMs": 32345
+    },
+    {
+      "word": "files",
+      "startMs": 32377,
+      "endMs": 32780
+    },
+    {
+      "word": "in",
+      "startMs": 32812,
+      "endMs": 32973
+    },
+    {
+      "word": "the",
+      "startMs": 33005,
+      "endMs": 33247
+    },
+    {
+      "word": "repository",
+      "startMs": 33279,
+      "endMs": 34085
+    },
+    {
+      "word": "aur",
+      "startMs": 34117,
+      "endMs": 34359
+    },
+    {
+      "word": "poora",
+      "startMs": 34391,
+      "endMs": 34794
+    },
+    {
+      "word": "code",
+      "startMs": 34826,
+      "endMs": 35148
+    },
+    {
+      "word": "GitHub",
+      "startMs": 35180,
+      "endMs": 35664
+    },
+    {
+      "word": "par",
+      "startMs": 35696,
+      "endMs": 35938
+    },
+    {
+      "word": "open",
+      "startMs": 35970,
+      "endMs": 36292
+    },
+    {
+      "word": "hai",
+      "startMs": 36324,
+      "endMs": 36574
+    },
+    {
+      "word": "Poora",
+      "startMs": 37170,
+      "endMs": 37514
+    },
+    {
+      "word": "project",
+      "startMs": 37542,
+      "endMs": 38024
+    },
+    {
+      "word": "aur",
+      "startMs": 38052,
+      "endMs": 38259
+    },
+    {
+      "word": "mere",
+      "startMs": 38287,
+      "endMs": 38563
+    },
+    {
+      "word": "baaki",
+      "startMs": 38591,
+      "endMs": 38935
+    },
+    {
+      "word": "builds",
+      "startMs": 38963,
+      "endMs": 39376
+    },
+    {
+      "word": "dekhne",
+      "startMs": 39404,
+      "endMs": 39817
+    },
+    {
+      "word": "ke",
+      "startMs": 39845,
+      "endMs": 39983
+    },
+    {
+      "word": "liye",
+      "startMs": 40011,
+      "endMs": 40287
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 40315,
+      "endMs": 41211
+    },
+    {
+      "word": "visit",
+      "startMs": 41239,
+      "endMs": 41583
+    },
+    {
+      "word": "karein",
+      "startMs": 41611,
+      "endMs": 42020
+    }
+  ],
+  "urduCaptionWords": [
+    {
+      "word": "میں",
+      "startMs": 0,
+      "endMs": 241
+    },
+    {
+      "word": "نے",
+      "startMs": 281,
+      "endMs": 442
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 482,
+      "endMs": 1044
+    },
+    {
+      "word": "آخر",
+      "startMs": 1085,
+      "endMs": 1326
+    },
+    {
+      "word": "کیوں",
+      "startMs": 1366,
+      "endMs": 1687
+    },
+    {
+      "word": "بنایا",
+      "startMs": 1728,
+      "endMs": 2129
+    },
+    {
+      "word": "روزمرہ",
+      "startMs": 3091,
+      "endMs": 3579
+    },
+    {
+      "word": "کے",
+      "startMs": 3619,
+      "endMs": 3782
+    },
+    {
+      "word": "اس",
+      "startMs": 3822,
+      "endMs": 3985
+    },
+    {
+      "word": "کام",
+      "startMs": 4025,
+      "endMs": 4269
+    },
+    {
+      "word": "میں",
+      "startMs": 4309,
+      "endMs": 4553
+    },
+    {
+      "word": "دستی",
+      "startMs": 4593,
+      "endMs": 4918
+    },
+    {
+      "word": "محنت",
+      "startMs": 4959,
+      "endMs": 5284
+    },
+    {
+      "word": "اور",
+      "startMs": 5325,
+      "endMs": 5569
+    },
+    {
+      "word": "وقت",
+      "startMs": 5609,
+      "endMs": 5853
+    },
+    {
+      "word": "دونوں",
+      "startMs": 5893,
+      "endMs": 6299
+    },
+    {
+      "word": "ضائع",
+      "startMs": 6340,
+      "endMs": 6665
+    },
+    {
+      "word": "ہوتے",
+      "startMs": 6706,
+      "endMs": 7031
+    },
+    {
+      "word": "ہیں",
+      "startMs": 7072,
+      "endMs": 7316
+    },
+    {
+      "word": "میں",
+      "startMs": 7576,
+      "endMs": 7820
+    },
+    {
+      "word": "چاہتا",
+      "startMs": 7860,
+      "endMs": 8266
+    },
+    {
+      "word": "تھا",
+      "startMs": 8307,
+      "endMs": 8551
+    },
+    {
+      "word": "کہ",
+      "startMs": 8591,
+      "endMs": 8754
+    },
+    {
+      "word": "یہ",
+      "startMs": 8794,
+      "endMs": 8957
+    },
+    {
+      "word": "پورا",
+      "startMs": 8997,
+      "endMs": 9322
+    },
+    {
+      "word": "عمل",
+      "startMs": 9363,
+      "endMs": 9607
+    },
+    {
+      "word": "سادہ",
+      "startMs": 9647,
+      "endMs": 9972
+    },
+    {
+      "word": "اور",
+      "startMs": 10013,
+      "endMs": 10257
+    },
+    {
+      "word": "تیز",
+      "startMs": 10297,
+      "endMs": 10541
+    },
+    {
+      "word": "ہو",
+      "startMs": 10581,
+      "endMs": 10744
+    },
+    {
+      "word": "جائے",
+      "startMs": 10784,
+      "endMs": 11111
+    },
+    {
+      "word": "اسی",
+      "startMs": 11853,
+      "endMs": 12088
+    },
+    {
+      "word": "لیے",
+      "startMs": 12128,
+      "endMs": 12363
+    },
+    {
+      "word": "میں",
+      "startMs": 12403,
+      "endMs": 12638
+    },
+    {
+      "word": "نے",
+      "startMs": 12678,
+      "endMs": 12835
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 12874,
+      "endMs": 13423
+    },
+    {
+      "word": "تیار",
+      "startMs": 13463,
+      "endMs": 13777
+    },
+    {
+      "word": "کیا",
+      "startMs": 13816,
+      "endMs": 14051
+    },
+    {
+      "word": "یہ",
+      "startMs": 14303,
+      "endMs": 14460
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 14499,
+      "endMs": 15048
+    },
+    {
+      "word": "TypeScript",
+      "startMs": 15088,
+      "endMs": 15873
+    },
+    {
+      "word": "Supabase",
+      "startMs": 16014,
+      "endMs": 16642
+    },
+    {
+      "word": "TanStack",
+      "startMs": 16783,
+      "endMs": 17411
+    },
+    {
+      "word": "Query",
+      "startMs": 17450,
+      "endMs": 17842
+    },
+    {
+      "word": "پر",
+      "startMs": 17882,
+      "endMs": 18039
+    },
+    {
+      "word": "بنایا",
+      "startMs": 18078,
+      "endMs": 18470
+    },
+    {
+      "word": "گیا",
+      "startMs": 18510,
+      "endMs": 18745
+    },
+    {
+      "word": "ہے",
+      "startMs": 18785,
+      "endMs": 18942
+    },
+    {
+      "word": "میں",
+      "startMs": 19193,
+      "endMs": 19428
+    },
+    {
+      "word": "نے",
+      "startMs": 19468,
+      "endMs": 19625
+    },
+    {
+      "word": "اسے",
+      "startMs": 19664,
+      "endMs": 19899
+    },
+    {
+      "word": "NUST",
+      "startMs": 19939,
+      "endMs": 20253
+    },
+    {
+      "word": "SEECS",
+      "startMs": 20292,
+      "endMs": 20684
+    },
+    {
+      "word": "میں",
+      "startMs": 20724,
+      "endMs": 20959
+    },
+    {
+      "word": "اپنی",
+      "startMs": 20999,
+      "endMs": 21313
+    },
+    {
+      "word": "فل",
+      "startMs": 21352,
+      "endMs": 21509
+    },
+    {
+      "word": "اسٹیک",
+      "startMs": 21548,
+      "endMs": 21940
+    },
+    {
+      "word": "ڈویلپمنٹ",
+      "startMs": 21980,
+      "endMs": 22608
+    },
+    {
+      "word": "کے",
+      "startMs": 22647,
+      "endMs": 22804
+    },
+    {
+      "word": "دوران",
+      "startMs": 22843,
+      "endMs": 23235
+    },
+    {
+      "word": "بالکل",
+      "startMs": 23275,
+      "endMs": 23667
+    },
+    {
+      "word": "صاف",
+      "startMs": 23707,
+      "endMs": 23942
+    },
+    {
+      "word": "اور",
+      "startMs": 23982,
+      "endMs": 24217
+    },
+    {
+      "word": "عملی",
+      "startMs": 24257,
+      "endMs": 24571
+    },
+    {
+      "word": "انداز",
+      "startMs": 24610,
+      "endMs": 25002
+    },
+    {
+      "word": "میں",
+      "startMs": 25042,
+      "endMs": 25277
+    },
+    {
+      "word": "بنایا",
+      "startMs": 25317,
+      "endMs": 25709
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 25749,
+      "endMs": 26063
+    },
+    {
+      "word": "کوئی",
+      "startMs": 26102,
+      "endMs": 26416
+    },
+    {
+      "word": "بھی",
+      "startMs": 26455,
+      "endMs": 26690
+    },
+    {
+      "word": "اسے",
+      "startMs": 26730,
+      "endMs": 26965
+    },
+    {
+      "word": "آسانی",
+      "startMs": 27005,
+      "endMs": 27397
+    },
+    {
+      "word": "سے",
+      "startMs": 27437,
+      "endMs": 27594
+    },
+    {
+      "word": "استعمال",
+      "startMs": 27633,
+      "endMs": 28182
+    },
+    {
+      "word": "کر",
+      "startMs": 28222,
+      "endMs": 28379
+    },
+    {
+      "word": "سکے",
+      "startMs": 28418,
+      "endMs": 28649
+    },
+    {
+      "word": "اگر",
+      "startMs": 29463,
+      "endMs": 29709
+    },
+    {
+      "word": "کوڈ",
+      "startMs": 29750,
+      "endMs": 29996
+    },
+    {
+      "word": "بیس",
+      "startMs": 30037,
+      "endMs": 30283
+    },
+    {
+      "word": "کی",
+      "startMs": 30324,
+      "endMs": 30488
+    },
+    {
+      "word": "بات",
+      "startMs": 30529,
+      "endMs": 30775
+    },
+    {
+      "word": "کریں",
+      "startMs": 30816,
+      "endMs": 31144
+    },
+    {
+      "word": "تو",
+      "startMs": 31185,
+      "endMs": 31349
+    },
+    {
+      "word": "اس",
+      "startMs": 31390,
+      "endMs": 31554
+    },
+    {
+      "word": "ریپوزٹری",
+      "startMs": 31595,
+      "endMs": 32251
+    },
+    {
+      "word": "میں",
+      "startMs": 32292,
+      "endMs": 32538
+    },
+    {
+      "word": "169",
+      "startMs": 32579,
+      "endMs": 32825
+    },
+    {
+      "word": "فائلز",
+      "startMs": 32866,
+      "endMs": 33276
+    },
+    {
+      "word": "موجود",
+      "startMs": 33317,
+      "endMs": 33727
+    },
+    {
+      "word": "ہیں",
+      "startMs": 33768,
+      "endMs": 34014
+    },
+    {
+      "word": "پورا",
+      "startMs": 34277,
+      "endMs": 34605
+    },
+    {
+      "word": "سورس",
+      "startMs": 34646,
+      "endMs": 34974
+    },
+    {
+      "word": "کوڈ",
+      "startMs": 35015,
+      "endMs": 35261
+    },
+    {
+      "word": "GitHub",
+      "startMs": 35302,
+      "endMs": 35794
+    },
+    {
+      "word": "پر",
+      "startMs": 35835,
+      "endMs": 35999
+    },
+    {
+      "word": "کھلا",
+      "startMs": 36040,
+      "endMs": 36368
+    },
+    {
+      "word": "ہے",
+      "startMs": 36409,
+      "endMs": 36574
+    },
+    {
+      "word": "مکمل",
+      "startMs": 37170,
+      "endMs": 37485
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 37525,
+      "endMs": 38077
+    },
+    {
+      "word": "اور",
+      "startMs": 38116,
+      "endMs": 38353
+    },
+    {
+      "word": "میرا",
+      "startMs": 38392,
+      "endMs": 38707
+    },
+    {
+      "word": "باقی",
+      "startMs": 38747,
+      "endMs": 39062
+    },
+    {
+      "word": "کام",
+      "startMs": 39102,
+      "endMs": 39339
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 39378,
+      "endMs": 39851
+    },
+    {
+      "word": "کے",
+      "startMs": 39891,
+      "endMs": 40049
+    },
+    {
+      "word": "لیے",
+      "startMs": 40088,
+      "endMs": 40325
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 40364,
+      "endMs": 41389
+    },
+    {
+      "word": "وزٹ",
+      "startMs": 41429,
+      "endMs": 41666
+    },
+    {
+      "word": "کریں",
+      "startMs": 41705,
+      "endMs": 42020
+    }
+  ],
+  "spokenWords": [
+    {
+      "word": "میں",
+      "startMs": 0,
+      "endMs": 254
+    },
+    {
+      "word": "نے",
+      "startMs": 296,
+      "endMs": 465
+    },
+    {
+      "word": "وصولی",
+      "startMs": 507,
+      "endMs": 930
+    },
+    {
+      "word": "آخر",
+      "startMs": 972,
+      "endMs": 1226
+    },
+    {
+      "word": "کیوں",
+      "startMs": 1268,
+      "endMs": 1606
+    },
+    {
+      "word": "بنایا",
+      "startMs": 1648,
+      "endMs": 2071
+    },
+    {
+      "word": "روزمرہ",
+      "startMs": 2341,
+      "endMs": 2848
+    },
+    {
+      "word": "کے",
+      "startMs": 2890,
+      "endMs": 3059
+    },
+    {
+      "word": "اس",
+      "startMs": 3101,
+      "endMs": 3270
+    },
+    {
+      "word": "کام",
+      "startMs": 3312,
+      "endMs": 3566
+    },
+    {
+      "word": "میں",
+      "startMs": 3608,
+      "endMs": 3862
+    },
+    {
+      "word": "دستی",
+      "startMs": 3904,
+      "endMs": 4242
+    },
+    {
+      "word": "محنت",
+      "startMs": 4284,
+      "endMs": 4622
+    },
+    {
+      "word": "اور",
+      "startMs": 4664,
+      "endMs": 4918
+    },
+    {
+      "word": "وقت",
+      "startMs": 4960,
+      "endMs": 5214
+    },
+    {
+      "word": "دونوں",
+      "startMs": 5256,
+      "endMs": 5679
+    },
+    {
+      "word": "ضائع",
+      "startMs": 5721,
+      "endMs": 6059
+    },
+    {
+      "word": "ہوتے",
+      "startMs": 6101,
+      "endMs": 6439
+    },
+    {
+      "word": "ہیں",
+      "startMs": 6481,
+      "endMs": 6735
+    },
+    {
+      "word": "میں",
+      "startMs": 7005,
+      "endMs": 7259
+    },
+    {
+      "word": "چاہتا",
+      "startMs": 7301,
+      "endMs": 7724
+    },
+    {
+      "word": "تھا",
+      "startMs": 7766,
+      "endMs": 8020
+    },
+    {
+      "word": "کہ",
+      "startMs": 8062,
+      "endMs": 8231
+    },
+    {
+      "word": "یہ",
+      "startMs": 8273,
+      "endMs": 8442
+    },
+    {
+      "word": "پورا",
+      "startMs": 8484,
+      "endMs": 8822
+    },
+    {
+      "word": "عمل",
+      "startMs": 8864,
+      "endMs": 9118
+    },
+    {
+      "word": "سادہ",
+      "startMs": 9160,
+      "endMs": 9498
+    },
+    {
+      "word": "اور",
+      "startMs": 9540,
+      "endMs": 9794
+    },
+    {
+      "word": "تیز",
+      "startMs": 9836,
+      "endMs": 10090
+    },
+    {
+      "word": "ہو",
+      "startMs": 10132,
+      "endMs": 10301
+    },
+    {
+      "word": "جائے",
+      "startMs": 10343,
+      "endMs": 10681
+    },
+    {
+      "word": "اسی",
+      "startMs": 10952,
+      "endMs": 11206
+    },
+    {
+      "word": "لیے",
+      "startMs": 11248,
+      "endMs": 11502
+    },
+    {
+      "word": "میں",
+      "startMs": 11544,
+      "endMs": 11798
+    },
+    {
+      "word": "نے",
+      "startMs": 11840,
+      "endMs": 12009
+    },
+    {
+      "word": "وصولی",
+      "startMs": 12051,
+      "endMs": 12474
+    },
+    {
+      "word": "تیار",
+      "startMs": 12516,
+      "endMs": 12854
+    },
+    {
+      "word": "کیا",
+      "startMs": 12896,
+      "endMs": 13150
+    },
+    {
+      "word": "یہ",
+      "startMs": 13420,
+      "endMs": 13589
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 13631,
+      "endMs": 14223
+    },
+    {
+      "word": "ٹائپ",
+      "startMs": 14265,
+      "endMs": 14603
+    },
+    {
+      "word": "اسکرپٹ",
+      "startMs": 14645,
+      "endMs": 15152
+    },
+    {
+      "word": "سوپا",
+      "startMs": 15304,
+      "endMs": 15642
+    },
+    {
+      "word": "بیس",
+      "startMs": 15684,
+      "endMs": 15938
+    },
+    {
+      "word": "ٹین",
+      "startMs": 16090,
+      "endMs": 16344
+    },
+    {
+      "word": "اسٹیک",
+      "startMs": 16386,
+      "endMs": 16809
+    },
+    {
+      "word": "کوئری",
+      "startMs": 16851,
+      "endMs": 17274
+    },
+    {
+      "word": "پر",
+      "startMs": 17316,
+      "endMs": 17485
+    },
+    {
+      "word": "بنایا",
+      "startMs": 17527,
+      "endMs": 17950
+    },
+    {
+      "word": "گیا",
+      "startMs": 17992,
+      "endMs": 18246
+    },
+    {
+      "word": "ہے",
+      "startMs": 18288,
+      "endMs": 18457
+    },
+    {
+      "word": "میں",
+      "startMs": 18728,
+      "endMs": 18982
+    },
+    {
+      "word": "نے",
+      "startMs": 19024,
+      "endMs": 19193
+    },
+    {
+      "word": "اسے",
+      "startMs": 19235,
+      "endMs": 19489
+    },
+    {
+      "word": "نسٹ",
+      "startMs": 19531,
+      "endMs": 19785
+    },
+    {
+      "word": "سیکس",
+      "startMs": 19827,
+      "endMs": 20165
+    },
+    {
+      "word": "میں",
+      "startMs": 20207,
+      "endMs": 20461
+    },
+    {
+      "word": "اپنی",
+      "startMs": 20503,
+      "endMs": 20841
+    },
+    {
+      "word": "فل",
+      "startMs": 20883,
+      "endMs": 21052
+    },
+    {
+      "word": "اسٹیک",
+      "startMs": 21094,
+      "endMs": 21517
+    },
+    {
+      "word": "ڈویلپمنٹ",
+      "startMs": 21559,
+      "endMs": 22235
+    },
+    {
+      "word": "کے",
+      "startMs": 22277,
+      "endMs": 22446
+    },
+    {
+      "word": "دوران",
+      "startMs": 22488,
+      "endMs": 22911
+    },
+    {
+      "word": "بالکل",
+      "startMs": 22953,
+      "endMs": 23376
+    },
+    {
+      "word": "صاف",
+      "startMs": 23418,
+      "endMs": 23672
+    },
+    {
+      "word": "اور",
+      "startMs": 23714,
+      "endMs": 23968
+    },
+    {
+      "word": "عملی",
+      "startMs": 24010,
+      "endMs": 24348
+    },
+    {
+      "word": "انداز",
+      "startMs": 24390,
+      "endMs": 24813
+    },
+    {
+      "word": "میں",
+      "startMs": 24855,
+      "endMs": 25109
+    },
+    {
+      "word": "بنایا",
+      "startMs": 25151,
+      "endMs": 25574
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 25616,
+      "endMs": 25954
+    },
+    {
+      "word": "کوئی",
+      "startMs": 25996,
+      "endMs": 26334
+    },
+    {
+      "word": "بھی",
+      "startMs": 26376,
+      "endMs": 26630
+    },
+    {
+      "word": "اسے",
+      "startMs": 26672,
+      "endMs": 26926
+    },
+    {
+      "word": "آسانی",
+      "startMs": 26968,
+      "endMs": 27391
+    },
+    {
+      "word": "سے",
+      "startMs": 27433,
+      "endMs": 27602
+    },
+    {
+      "word": "استعمال",
+      "startMs": 27644,
+      "endMs": 28236
+    },
+    {
+      "word": "کر",
+      "startMs": 28278,
+      "endMs": 28447
+    },
+    {
+      "word": "سکے",
+      "startMs": 28489,
+      "endMs": 28743
+    },
+    {
+      "word": "اگر",
+      "startMs": 29013,
+      "endMs": 29267
+    },
+    {
+      "word": "کوڈ",
+      "startMs": 29309,
+      "endMs": 29563
+    },
+    {
+      "word": "بیس",
+      "startMs": 29605,
+      "endMs": 29859
+    },
+    {
+      "word": "کی",
+      "startMs": 29901,
+      "endMs": 30070
+    },
+    {
+      "word": "بات",
+      "startMs": 30112,
+      "endMs": 30366
+    },
+    {
+      "word": "کریں",
+      "startMs": 30408,
+      "endMs": 30746
+    },
+    {
+      "word": "تو",
+      "startMs": 30788,
+      "endMs": 30957
+    },
+    {
+      "word": "اس",
+      "startMs": 30999,
+      "endMs": 31168
+    },
+    {
+      "word": "ریپوزٹری",
+      "startMs": 31210,
+      "endMs": 31886
+    },
+    {
+      "word": "میں",
+      "startMs": 31928,
+      "endMs": 32182
+    },
+    {
+      "word": "169",
+      "startMs": 32224,
+      "endMs": 32478
+    },
+    {
+      "word": "فائلز",
+      "startMs": 32520,
+      "endMs": 32943
+    },
+    {
+      "word": "موجود",
+      "startMs": 32985,
+      "endMs": 33408
+    },
+    {
+      "word": "ہیں",
+      "startMs": 33450,
+      "endMs": 33704
+    },
+    {
+      "word": "پورا",
+      "startMs": 33974,
+      "endMs": 34312
+    },
+    {
+      "word": "سورس",
+      "startMs": 34354,
+      "endMs": 34692
+    },
+    {
+      "word": "کوڈ",
+      "startMs": 34734,
+      "endMs": 34988
+    },
+    {
+      "word": "گٹ",
+      "startMs": 35030,
+      "endMs": 35199
+    },
+    {
+      "word": "ہب",
+      "startMs": 35241,
+      "endMs": 35410
+    },
+    {
+      "word": "پر",
+      "startMs": 35452,
+      "endMs": 35621
+    },
+    {
+      "word": "کھلا",
+      "startMs": 35663,
+      "endMs": 36001
+    },
+    {
+      "word": "ہے",
+      "startMs": 36043,
+      "endMs": 36212
+    },
+    {
+      "word": "مکمل",
+      "startMs": 36483,
+      "endMs": 36821
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 36863,
+      "endMs": 37455
+    },
+    {
+      "word": "اور",
+      "startMs": 37497,
+      "endMs": 37751
+    },
+    {
+      "word": "میرا",
+      "startMs": 37793,
+      "endMs": 38131
+    },
+    {
+      "word": "باقی",
+      "startMs": 38173,
+      "endMs": 38511
+    },
+    {
+      "word": "کام",
+      "startMs": 38553,
+      "endMs": 38807
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 38849,
+      "endMs": 39356
+    },
+    {
+      "word": "کے",
+      "startMs": 39398,
+      "endMs": 39567
+    },
+    {
+      "word": "لیے",
+      "startMs": 39609,
+      "endMs": 39863
+    },
+    {
+      "word": "ایم",
+      "startMs": 39905,
+      "endMs": 40159
+    },
+    {
+      "word": "ڈیش",
+      "startMs": 40201,
+      "endMs": 40455
+    },
+    {
+      "word": "عبداللہ",
+      "startMs": 40497,
+      "endMs": 41089
+    },
+    {
+      "word": "ڈاٹ",
+      "startMs": 41131,
+      "endMs": 41385
+    },
+    {
+      "word": "می",
+      "startMs": 41427,
+      "endMs": 41596
+    },
+    {
+      "word": "وزٹ",
+      "startMs": 41638,
+      "endMs": 41892
+    },
+    {
+      "word": "کریں",
+      "startMs": 41934,
+      "endMs": 42280
+    }
+  ]
+}

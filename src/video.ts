@@ -8,20 +8,18 @@ import satori from 'satori';
 import sharp from 'sharp';
 import type { ProjectBrief } from './brief.js';
 import {
-  CAROUSEL_SLIDE_SPECS,
   DEFAULT_AUTHOR_NAME,
   DEFAULT_AUTHOR_SUBTITLE,
   DEFAULT_PORTFOLIO_DOMAIN,
   deriveProjectPalette,
   generateMonogram,
-  generateProjectCards,
   loadGeistFonts,
   prepareAvatarDataUri,
   sanitizeRepoSlug,
   type CardPalette,
 } from './card.js';
 import { hashStringFnv1a } from './card-palette.js';
-import { clampText, h } from './card-templates.js';
+import { h } from './card-templates.js';
 import { redactErrorMessage } from './redact.js';
 import {
   checkRobotsTxtAllowed,
@@ -33,6 +31,25 @@ import {
 import type { FetchLike } from './github.js';
 import type { NarrationScript, VoiceLanguage } from './script.js';
 import {
+  assertNoEllipsis,
+  assertSlideBoundsClearOfCaptions,
+  formatSlideUrlNoEllipsis,
+  getVideoSlideSafeZones,
+  MAX_KEN_BURNS_ZOOM,
+  measureForegroundInkBounds,
+  projectRectUnderCenterZoom,
+  rectsIntersect,
+  renderCaptionSafeIntroPlate,
+  renderCaptionSafeOutroPlate,
+  renderDedicatedFallbackSlides,
+  shortenCopyNoEllipsis,
+  VIDEO_SLIDE_SAFE_ZONES,
+  type DedicatedSlideDeckResult,
+  type LayoutRect,
+  type MeasuredSlideLayout,
+  type VideoSlideSafeZones,
+} from './video-slides.js';
+import {
   buildVoiceProvenance,
   DEFAULT_MEDIA_DIR,
   estimateWordTimestamps,
@@ -42,6 +59,26 @@ import {
   type VoiceProvenance,
   type WordTimestamp,
 } from './voice.js';
+
+export {
+  assertNoEllipsis,
+  assertSlideBoundsClearOfCaptions,
+  formatSlideUrlNoEllipsis,
+  getVideoSlideSafeZones,
+  MAX_KEN_BURNS_ZOOM,
+  measureForegroundInkBounds,
+  projectRectUnderCenterZoom,
+  rectsIntersect,
+  renderCaptionSafeIntroPlate,
+  renderCaptionSafeOutroPlate,
+  renderDedicatedFallbackSlides,
+  shortenCopyNoEllipsis,
+  VIDEO_SLIDE_SAFE_ZONES,
+  type DedicatedSlideDeckResult,
+  type LayoutRect,
+  type MeasuredSlideLayout,
+  type VideoSlideSafeZones,
+};
 
 const execFileAsync = promisify(execFileCallback);
 
@@ -957,11 +994,14 @@ export interface KenBurnsSlideshowOptions {
   totalDurationSec: number;
   fps?: number;
   transitionSec?: number;
+  /** Maximum zoom factor, clamped strictly to [1.00, 1.06] so no content ever leaves the frame. */
+  maxZoom?: number;
 }
 
 /**
- * Builds strict ffmpeg argv for animating carousel slides with gentle Ken Burns zoom + crossfade
- * as a clean fallback whenever live site capture is unavailable.
+ * Builds strict ffmpeg argv for animating dedicated native-aspect-ratio slides (1080x1920 or 1920x1080)
+ * with gentle Ken Burns zoom (strictly limited to 1.00 -> 1.06) + crossfade.
+ * Never stretches or crops 4:5 slides into other aspect ratios.
  */
 export function buildKenBurnsSlideshowArgs(options: KenBurnsSlideshowOptions): string[] {
   if (options.slidePaths.length === 0) {
@@ -976,6 +1016,11 @@ export function buildKenBurnsSlideshowArgs(options: KenBurnsSlideshowOptions): s
     (options.totalDurationSec + fade * (count - 1)) / count,
   );
   const perSlideFrames = Math.max(fps * 2, Math.round(perSlideSec * fps));
+  const clampedMaxZoom = Number(
+    Math.min(MAX_KEN_BURNS_ZOOM, Math.max(1.0, options.maxZoom ?? MAX_KEN_BURNS_ZOOM)).toFixed(2),
+  );
+  const zoomDelta = Number((clampedMaxZoom - 1.0).toFixed(4));
+  const denom = Math.max(1, perSlideFrames - 1);
 
   const args: string[] = ['-hide_banner', '-y'];
   for (const slidePath of options.slidePaths) {
@@ -984,14 +1029,16 @@ export function buildKenBurnsSlideshowArgs(options: KenBurnsSlideshowOptions): s
 
   const filterParts: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    // Alternate subtle zoom-in and gentle zoom-out across slides for kinetic motion
+    // Smooth 1.00 -> 1.06 (or 1.06 -> 1.00) zoom ramp across exact slide duration so no content leaves frame
     const zoomExpr =
-      i % 2 === 0
-        ? `min(1.0+0.0007*on,1.10)`
-        : `max(1.10-0.0007*on,1.0)`;
+      zoomDelta <= 0
+        ? '1.00'
+        : i % 2 === 0
+          ? `min(1.00+${zoomDelta}*on/${denom},${clampedMaxZoom.toFixed(2)})`
+          : `max(${clampedMaxZoom.toFixed(2)}-${zoomDelta}*on/${denom},1.00)`;
+    // Dedicated native-aspect slides: uniform 2x supersample (no aspect-distorting crop)
     filterParts.push(
-      `[${i}:v]scale=${options.width * 2}:${options.height * 2}:force_original_aspect_ratio=increase,` +
-        `crop=${options.width * 2}:${options.height * 2},` +
+      `[${i}:v]scale=${options.width * 2}:${options.height * 2},setsar=1,` +
         `zoompan=z='${zoomExpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${perSlideFrames}:s=${options.width}x${options.height}:fps=${fps},` +
         `setsar=1,format=yuv420p[s${i}]`,
     );
@@ -1174,7 +1221,7 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
     );
   } else {
     filters.push(
-      `[${primaryVidIdx}:v]fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,trim=duration=${primaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_primary]`,
+      `[${primaryVidIdx}:v]fps=${fps},scale=${W}:${H},setsar=1,trim=duration=${primaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_primary]`,
     );
   }
 
@@ -1442,140 +1489,6 @@ async function renderSatoriPng(
   return Buffer.from(resvg.render().asPng());
 }
 
-async function renderIntroPlatePng(
-  orientation: VideoOrientation,
-  palette: CardPalette,
-  info: {
-    title: string;
-    oneLiner: string;
-    techStack: readonly string[];
-    authorName: string;
-    portfolioDomain: string;
-  },
-): Promise<Buffer> {
-  const isVertical = orientation === 'vertical';
-  const width = isVertical ? VERTICAL_VIDEO_SPEC.width : LANDSCAPE_VIDEO_SPEC.width;
-  const height = isVertical ? VERTICAL_VIDEO_SPEC.height : LANDSCAPE_VIDEO_SPEC.height;
-  const pills = info.techStack.slice(0, 4);
-
-  const tree = h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        padding: isVertical ? '180px 84px 360px 84px' : '96px 128px',
-        background: `linear-gradient(155deg, ${palette.bg} 0%, ${palette.bgAlt} 100%)`,
-        fontFamily: 'Geist',
-        color: palette.textPrimary,
-        position: 'relative',
-      },
-    },
-    h(
-      'div',
-      { style: { display: 'flex', alignItems: 'center', gap: 14 } },
-      h('div', {
-        style: {
-          width: 14,
-          height: 14,
-          borderRadius: 999,
-          backgroundColor: palette.accent,
-        },
-      }),
-      h(
-        'div',
-        {
-          style: {
-            fontSize: isVertical ? 28 : 24,
-            fontWeight: 600,
-            color: palette.accentText,
-            letterSpacing: '0.08em',
-          },
-        },
-        'PROJECT SHOWCASE',
-      ),
-    ),
-    h(
-      'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: isVertical ? 32 : 24 } },
-      h(
-        'div',
-        {
-          style: {
-            fontSize: isVertical ? 96 : 88,
-            fontWeight: 700,
-            lineHeight: 1.06,
-            letterSpacing: '-0.03em',
-            color: palette.textPrimary,
-          },
-        },
-        clampText(info.title, 34),
-      ),
-      h(
-        'div',
-        {
-          style: {
-            fontSize: isVertical ? 40 : 34,
-            fontWeight: 400,
-            lineHeight: 1.38,
-            color: palette.textSecondary,
-            maxWidth: isVertical ? 900 : 1280,
-          },
-        },
-        clampText(info.oneLiner, 150),
-      ),
-      h(
-        'div',
-        { style: { display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 12 } },
-        ...pills.map((tech) =>
-          h(
-            'div',
-            {
-              style: {
-                padding: '12px 24px',
-                borderRadius: 999,
-                backgroundColor: palette.surfaceElevated,
-                border: `2px solid ${palette.borderStrong}`,
-                fontSize: isVertical ? 26 : 22,
-                fontWeight: 600,
-                color: palette.accentText,
-              },
-            },
-            clampText(tech, 22),
-          ),
-        ),
-      ),
-    ),
-    h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          borderTop: `2px solid ${palette.border}`,
-          paddingTop: 28,
-        },
-      },
-      h(
-        'div',
-        { style: { fontSize: isVertical ? 28 : 24, fontWeight: 600, color: palette.textPrimary } },
-        info.authorName,
-      ),
-      h(
-        'div',
-        { style: { fontSize: isVertical ? 26 : 22, fontWeight: 500, color: palette.textMuted } },
-        info.portfolioDomain,
-      ),
-    ),
-  );
-
-  return renderSatoriPng(tree, width, height);
-}
-
 /**
  * Renders a studio frame overlay PNG with an exact rounded-rectangle transparent cutout
  * (`sharp` `dest-out`) so the live Playwright recording shows cleanly inside a browser/phone bezel.
@@ -1644,7 +1557,7 @@ async function renderDeviceFrameOverlayPng(
                 backgroundColor: palette.accent,
               },
             }),
-            clampText(info.title, 26),
+            shortenCopyNoEllipsis(info.title, 26),
           ),
           h(
             'div',
@@ -1707,7 +1620,7 @@ async function renderDeviceFrameOverlayPng(
                   color: palette.textMuted,
                 },
               },
-              clampText(info.urlLabel, 42),
+              formatSlideUrlNoEllipsis(info.urlLabel, info.title),
             ),
             h('div', { style: { width: 48 } }),
           )
@@ -1729,129 +1642,6 @@ async function renderDeviceFrameOverlayPng(
     .composite([{ input: cutoutSvg, blend: 'dest-out' }])
     .png()
     .toBuffer();
-}
-
-async function renderOutroPlatePng(
-  orientation: VideoOrientation,
-  palette: CardPalette,
-  info: {
-    title: string;
-    authorName: string;
-    authorSubtitle: string;
-    portfolioDomain: string;
-    avatarDataUri: string | null;
-    monogram: string;
-  },
-): Promise<Buffer> {
-  const isVertical = orientation === 'vertical';
-  const width = isVertical ? VERTICAL_VIDEO_SPEC.width : LANDSCAPE_VIDEO_SPEC.width;
-  const height = isVertical ? VERTICAL_VIDEO_SPEC.height : LANDSCAPE_VIDEO_SPEC.height;
-  const avatarSize = isVertical ? 200 : 176;
-
-  const avatarNode = info.avatarDataUri
-    ? h('img', {
-        src: info.avatarDataUri,
-        width: avatarSize,
-        height: avatarSize,
-        style: {
-          width: avatarSize,
-          height: avatarSize,
-          borderRadius: 999,
-          border: `6px solid ${palette.accent}`,
-          objectFit: 'cover',
-        },
-      })
-    : h(
-        'div',
-        {
-          style: {
-            width: avatarSize,
-            height: avatarSize,
-            borderRadius: 999,
-            backgroundColor: palette.accent,
-            color: palette.onAccent,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: isVertical ? 74 : 64,
-            fontWeight: 700,
-          },
-        },
-        info.monogram,
-      );
-
-  const tree = h(
-    'div',
-    {
-      style: {
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: isVertical ? 36 : 26,
-        padding: isVertical ? '160px 84px 320px 84px' : '80px 120px',
-        background: `linear-gradient(155deg, ${palette.bg} 0%, ${palette.bgAlt} 100%)`,
-        fontFamily: 'Geist',
-        textAlign: 'center',
-      },
-    },
-    avatarNode,
-    h(
-      'div',
-      {
-        style: {
-          fontSize: isVertical ? 64 : 58,
-          fontWeight: 700,
-          color: palette.textPrimary,
-          letterSpacing: '-0.02em',
-        },
-      },
-      info.authorName,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          fontSize: isVertical ? 32 : 28,
-          fontWeight: 500,
-          color: palette.textSecondary,
-        },
-      },
-      info.authorSubtitle,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          marginTop: 18,
-          padding: isVertical ? '26px 56px' : '22px 52px',
-          borderRadius: 999,
-          backgroundColor: palette.accent,
-          color: palette.onAccent,
-          fontSize: isVertical ? 48 : 42,
-          fontWeight: 700,
-          letterSpacing: '-0.01em',
-        },
-      },
-      info.portfolioDomain,
-    ),
-    h(
-      'div',
-      {
-        style: {
-          marginTop: 12,
-          fontSize: isVertical ? 28 : 24,
-          fontWeight: 500,
-          color: palette.textMuted,
-        },
-      },
-      `Explore ${clampText(info.title, 30)} & more projects`,
-    ),
-  );
-
-  return renderSatoriPng(tree, width, height);
 }
 
 // ============================================================================
@@ -1929,60 +1719,6 @@ async function runFfmpegChecked(
   }
 }
 
-async function ensureCarouselSlides(
-  repoName: string,
-  repoOwner: string | undefined,
-  brief: ProjectBrief,
-  homepageUrl: string | null | undefined,
-  cardsDir: string,
-  avatarPath?: string,
-): Promise<string[]> {
-  const slug = sanitizeRepoSlug(repoName);
-  const repoCardsDir = path.join(path.resolve(cardsDir), slug);
-  const existing: string[] = [];
-
-  for (const spec of CAROUSEL_SLIDE_SPECS) {
-    const slidePath = path.join(repoCardsDir, spec.fileName);
-    try {
-      await access(slidePath);
-      existing.push(slidePath);
-    } catch {
-      // Missing slide
-    }
-  }
-
-  if (existing.length >= 3) {
-    return existing;
-  }
-
-  // Generate carousel slides cleanly without screenshots (fast, deterministic)
-  const generated = await generateProjectCards(
-    {
-      repoName: slug,
-      repoOwner,
-      cardTitle: slug
-        .replace(/[-_]+/g, ' ')
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' '),
-      cardTagline: brief.oneLiner,
-      techStack: brief.techStack,
-      language: brief.techStack[0] ?? null,
-      homepageUrl,
-      brief,
-    },
-    {
-      outputRootDir: cardsDir,
-      captureScreenshots: false,
-      skipStory: true,
-      avatarPath,
-    },
-  );
-
-  return generated.carousel.map((slide) => slide.filePath);
-}
-
 // ============================================================================
 // High-Level Video Render Pipeline
 // ============================================================================
@@ -2052,6 +1788,11 @@ export interface RenderRepoVideosResult {
   captureFallbackReason?: string;
   /** Provenance of the voiceover audio used for this video (stored in video.json, secret-free) */
   voice?: VoiceProvenance;
+  /** Measured layout & caption-zone clearance telemetry for intro/outro and dedicated fallback slides */
+  slideLayouts?: {
+    vertical: MeasuredSlideLayout[];
+    landscape: MeasuredSlideLayout[];
+  };
   musicTrack?: string;
   avatarClipUsed: boolean;
   vertical: RenderedVideoArtifact;
@@ -2396,8 +2137,8 @@ export async function renderRepoVideos(
     const avatarDataUri = await prepareAvatarDataUri(avatarBytes);
     const monogram = generateMonogram(DEFAULT_AUTHOR_NAME);
 
-    // 3. Render branded intro, outro, and device frame overlays via Satori + Sharp
-    options.onProgress?.('Rendering studio intro, outro, and device frame graphics...');
+    // 3. Render caption-safe, zero-ellipsis intro & outro plates via Satori + Sharp
+    options.onProgress?.('Rendering caption-safe intro, outro, and slide graphics...');
     const urlLabel = (capture.capturedUrl ?? input.homepageUrl ?? DEFAULT_PORTFOLIO_DOMAIN).replace(/^https?:\/\//i, '');
     const introVerticalPath = path.join(workDir, 'intro-vertical.png');
     const introLandscapePath = path.join(workDir, 'intro-landscape.png');
@@ -2405,21 +2146,27 @@ export async function renderRepoVideos(
     const outroLandscapePath = path.join(workDir, 'outro-landscape.png');
 
     const [introV, introL, outroV, outroL] = await Promise.all([
-      renderIntroPlatePng('vertical', palette, {
+      renderCaptionSafeIntroPlate({
+        orientation: 'vertical',
+        palette,
         title,
         oneLiner: input.brief.oneLiner,
         techStack: input.brief.techStack,
         authorName: DEFAULT_AUTHOR_NAME,
         portfolioDomain: DEFAULT_PORTFOLIO_DOMAIN,
       }),
-      renderIntroPlatePng('landscape', palette, {
+      renderCaptionSafeIntroPlate({
+        orientation: 'landscape',
+        palette,
         title,
         oneLiner: input.brief.oneLiner,
         techStack: input.brief.techStack,
         authorName: DEFAULT_AUTHOR_NAME,
         portfolioDomain: DEFAULT_PORTFOLIO_DOMAIN,
       }),
-      renderOutroPlatePng('vertical', palette, {
+      renderCaptionSafeOutroPlate({
+        orientation: 'vertical',
+        palette,
         title,
         authorName: DEFAULT_AUTHOR_NAME,
         authorSubtitle: DEFAULT_AUTHOR_SUBTITLE,
@@ -2427,7 +2174,9 @@ export async function renderRepoVideos(
         avatarDataUri,
         monogram,
       }),
-      renderOutroPlatePng('landscape', palette, {
+      renderCaptionSafeOutroPlate({
+        orientation: 'landscape',
+        palette,
         title,
         authorName: DEFAULT_AUTHOR_NAME,
         authorSubtitle: DEFAULT_AUTHOR_SUBTITLE,
@@ -2438,11 +2187,14 @@ export async function renderRepoVideos(
     ]);
 
     await Promise.all([
-      writeFile(introVerticalPath, introV),
-      writeFile(introLandscapePath, introL),
-      writeFile(outroVerticalPath, outroV),
-      writeFile(outroLandscapePath, outroL),
+      writeFile(introVerticalPath, introV.png),
+      writeFile(introLandscapePath, introL.png),
+      writeFile(outroVerticalPath, outroV.png),
+      writeFile(outroLandscapePath, outroL.png),
     ]);
+
+    const verticalSlideMeasurements: MeasuredSlideLayout[] = [introV.measurement, outroV.measurement];
+    const landscapeSlideMeasurements: MeasuredSlideLayout[] = [introL.measurement, outroL.measurement];
 
     let primaryVerticalVideo: string;
     let primaryVerticalFrame: string | undefined;
@@ -2498,18 +2250,39 @@ export async function renderRepoVideos(
         primaryLandscapeDevice = 'phone';
       }
     } else {
-      // Fallback: Carousel-slide Ken Burns animation
+      // Fallback: dedicated native-aspect-ratio slides (1080x1920 + 1920x1080) with caption-safe zones
+      // and limited 1.00 -> 1.06 Ken Burns zoom (never stretching/cropping 4:5 carousel slides)
       options.onProgress?.(
-        `Live capture unavailable (${capture.fallbackReason ?? 'fallback'}); rendering carousel Ken Burns montage...`,
+        `Live capture unavailable (${capture.fallbackReason ?? 'fallback'}); rendering dedicated 1080x1920 and 1920x1080 fallback slides...`,
       );
-      const slides = await ensureCarouselSlides(
-        slug,
-        input.repoOwner,
-        input.brief,
-        input.homepageUrl,
-        options.cardsDir ?? 'cards',
-        options.avatarPath,
-      );
+      const slideInput = {
+        repoName: slug,
+        title,
+        homepageUrl: input.homepageUrl,
+        brief: input.brief,
+        palette,
+        brand: {
+          authorName: DEFAULT_AUTHOR_NAME,
+          portfolioDomain: DEFAULT_PORTFOLIO_DOMAIN,
+          avatarDataUri,
+          authorInitials: monogram,
+          subtitle: DEFAULT_AUTHOR_SUBTITLE,
+        },
+        monogram,
+      };
+      const [verticalDeck, landscapeDeck] = await Promise.all([
+        renderDedicatedFallbackSlides(slideInput, {
+          orientation: 'vertical',
+          outputDir: workDir,
+        }),
+        renderDedicatedFallbackSlides(slideInput, {
+          orientation: 'landscape',
+          outputDir: workDir,
+        }),
+      ]);
+      verticalSlideMeasurements.push(...verticalDeck.measurements);
+      landscapeSlideMeasurements.push(...landscapeDeck.measurements);
+
       const bodyDur = Math.max(
         6,
         totalDurationSec - DEFAULT_INTRO_DURATION_SEC - DEFAULT_OUTRO_DURATION_SEC + DEFAULT_TRANSITION_SEC * 2,
@@ -2520,11 +2293,12 @@ export async function renderRepoVideos(
       await runFfmpegChecked(
         ffmpegBin,
         buildKenBurnsSlideshowArgs({
-          slidePaths: slides,
+          slidePaths: verticalDeck.slidePaths,
           outputPath: kbVertical,
           width: VERTICAL_VIDEO_SPEC.width,
           height: VERTICAL_VIDEO_SPEC.height,
           totalDurationSec: bodyDur,
+          maxZoom: MAX_KEN_BURNS_ZOOM,
         }),
         'Ken Burns vertical fallback',
         runCommand,
@@ -2532,11 +2306,12 @@ export async function renderRepoVideos(
       await runFfmpegChecked(
         ffmpegBin,
         buildKenBurnsSlideshowArgs({
-          slidePaths: slides,
+          slidePaths: landscapeDeck.slidePaths,
           outputPath: kbLandscape,
           width: LANDSCAPE_VIDEO_SPEC.width,
           height: LANDSCAPE_VIDEO_SPEC.height,
           totalDurationSec: bodyDur,
+          maxZoom: MAX_KEN_BURNS_ZOOM,
         }),
         'Ken Burns landscape fallback',
         runCommand,
@@ -2626,6 +2401,10 @@ export async function renderRepoVideos(
       captureMode: capture.usedFallback ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: capture.fallbackReason,
       ...(voiceProvenance ? { voice: voiceProvenance } : {}),
+      slideLayouts: {
+        vertical: verticalSlideMeasurements,
+        landscape: landscapeSlideMeasurements,
+      },
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
       avatarClipUsed: Boolean(avatarClipPath),
       vertical: {

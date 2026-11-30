@@ -2,66 +2,61 @@
   "version": 1,
   "repoName": "wasooli",
   "fullName": "WebDesigner786/wasooli",
-  "generatedAt": "2026-11-29T13:01:38.222Z",
-  "source": "fallback",
+  "homepageUrl": "https://wasooli-gold.vercel.app",
+  "generatedAt": "2026-11-30T10:02:51.014Z",
+  "source": "gemini",
   "model": "gemini-3.5-flash-lite",
-  "fallbackReason": "GEMINI_API_KEY is not set; using deterministic fallback brief.",
   "brief": {
-    "oneLiner": "Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled WhatsApp reminders.",
-    "problem": "Provides a structured codebase for Wasooli without relying on manual setup.",
-    "solution": "Implements Wasooli using TypeScript, Supabase, TanStack Query, Lucide Icons, Next.js, with source code on GitHub and a linked site at https://wasooli-gold.vercel.app.",
+    "oneLiner": "Wasooli is a WhatsApp-first receivables copilot built for Pakistani freelancers, consultants, and micro-agencies to create PKR invoices in 60 seconds and collect payments faster with polite, scheduled reminders.",
+    "problem": "Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow.",
+    "solution": "Wasooli simplifies receivables by combining 60-second PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders.",
     "features": [
-      "Built with TypeScript, Supabase, TanStack Query, Lucide Icons, Next.js based on repository manifests and language metadata.",
-      "Organized repository layout including .env.example, .eslintrc.json, .github/, .gitignore, .prettierrc.",
-      "Includes a linked deployment at https://wasooli-gold.vercel.app.",
-      "Recent development milestones reflected in commits such as \"checkpoint: T-8.8 end-to-end dry run with seeded demo workspace\"."
+      "Create professional PKR invoices in 60 seconds",
+      "Share clean payment links featuring Raast QR, IBAN, JazzCash, and EasyPaisa details",
+      "Manage scheduled WhatsApp payment reminders in English, Roman Urdu, and Urdu",
+      "Track payment collections and send instant thank-you receipts with one tap",
+      "Utilize per-invoice pause and auto-stop controls for flexible reminder management"
     ],
     "techStack": [
-      "TypeScript",
-      "Supabase",
-      "TanStack Query",
-      "Lucide Icons",
       "Next.js",
-      "React",
-      "Zod",
+      "TypeScript",
       "Tailwind CSS",
-      "Vitest",
-      "PLpgSQL"
+      "Supabase",
+      "Zod",
+      "Vitest"
     ],
-    "targetAudience": "Developers and users looking for Wasooli or inspecting practical TypeScript implementations.",
-    "buildStory": "I put together Wasooli using TypeScript, Supabase, TanStack Query, Lucide Icons, Next.js as part of my full-stack work while studying BSCS at NUST SEECS. The codebase is tracked in WebDesigner786/wasooli and connected to a live site at https://wasooli-gold.vercel.app.",
+    "targetAudience": "Pakistani freelancers, consultants, and micro-agencies",
+    "buildStory": "I built Wasooli to solve the friction of tracking late payments and managing follow-ups on WhatsApp. The tool streamlines the entire billing lifecycle into a single workflow from invoice generation to payment confirmation.",
     "keyNumbers": [
-      "169 tracked files in the repository",
-      "Language breakdown: TypeScript (93%), PLpgSQL (6%), JavaScript (1%)",
-      "15 recent commit titles inspected"
+      "60 seconds"
     ],
     "contentAngles": [
       {
         "type": "launch",
-        "hook": "Introducing Wasooli",
-        "angle": "Share what Wasooli does (Create PKR invoices in 60 seconds, attach your Raast QR, IBAN, JazzCash, or EasyPaisa details, and get paid faster with polite, scheduled WhatsApp reminders.) and point readers to https://wasooli-gold.vercel.app."
+        "hook": "I just shipped Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to get paid faster.",
+        "angle": "Introduce the core value proposition of turning late payments around with 60-second invoices and scheduled WhatsApp reminders."
       },
       {
         "type": "behind-the-scenes",
-        "hook": "How Wasooli is structured under the hood",
-        "angle": "Walk through the repository organization (.env.example, .eslintrc.json, .github/, .gitignore) and recent commits."
+        "hook": "Here is how I designed Wasooli to handle localized payment flows like Raast and EasyPaisa.",
+        "angle": "Discuss the design choices behind building a frictionless receivables workflow tailored to the Pakistani freelance market."
       },
       {
         "type": "tech-deep-dive",
-        "hook": "Stack choices behind Wasooli",
-        "angle": "Break down how TypeScript, Supabase, TanStack Query, Lucide Icons, Next.js fit together in WebDesigner786/wasooli based on the codebase manifests."
+        "hook": "How Wasooli powers scheduled WhatsApp reminders and secure data handling using Next.js and Supabase.",
+        "angle": "Explore the backend architecture, strict RLS policies, and reminder queuing mechanism that power the application."
       },
       {
         "type": "lesson-learned",
-        "hook": "Practical lessons from shipping Wasooli",
-        "angle": "Reflect on scoping and documenting Wasooli cleanly while balancing BSCS coursework at NUST SEECS."
+        "hook": "Building Wasooli taught me why localization matters just as much as clean code in SaaS development.",
+        "angle": "Reflect on tailoring user experience and multi-language template support for regional business needs."
       },
       {
         "type": "demo",
-        "hook": "Quick walkthrough of Wasooli",
-        "angle": "Show the main flow live on https://wasooli-gold.vercel.app alongside the repository structure."
+        "hook": "Watch how quickly you can create a PKR invoice and queue a polite reminder with Wasooli.",
+        "angle": "Walk through the core user journey from invoice creation to marking a payment as paid and sending a receipt."
       }
     ],
-    "confidenceNote": "Fallback brief generated strictly from available repo data; missing or sparse signals: no GitHub description provided."
+    "confidenceNote": "Product fields were derived directly from the live homepage title, meta description, headings, and README summary. Technical details and stack items were extracted from the README tech stack section."
   }
 }

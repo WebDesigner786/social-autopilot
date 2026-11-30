@@ -260,7 +260,7 @@ function buildLanguagePill(
   );
 }
 
-function buildBadgeList(
+export function buildBadgeList(
   badges: readonly string[],
   palette: CardPalette,
   options: { compact?: boolean; maxItems?: number } = {},
@@ -2481,12 +2481,10 @@ export function buildCarouselSlideElement(ctx: CarouselRenderContext): SatoriEle
   let bodyNode: SatoriElement;
 
   if (slideKey === 'problem') {
-    const problemText =
-      ctx.brief?.problem ||
-      `Solving the workflow gap behind ${ctx.displayTitle}: ${ctx.displayTagline}`;
+    const problemText = ctx.brief?.problem || ctx.displayTagline;
     const audienceText =
       ctx.brief?.targetAudience ||
-      `Built for developers and users looking for a clean, practical ${ctx.language ?? 'software'} solution.`;
+      `Users looking for ${ctx.displayTitle} to handle this workflow cleanly.`;
 
     bodyNode = h(
       'div',

@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "repoName": "wasooli",
+  "variantSubdir": "en",
+  "generatedAt": "2026-11-30T10:45:00.544Z",
+  "audioPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\voice.mp3",
+  "srtPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "en",
+  "rate": "default",
+  "pitch": "default",
+  "spokenTextHash": "53c6babc4b189edc566a6db0",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 34580,
+  "timingSource": "silencedetect",
+  "timingNote": "Anchored 5 caption sentence blocks to 10 ffmpeg silencedetect speech segments (10 silences detected) and distributed words by character weight.",
+  "cacheHit": false,
+  "cacheKey": "4e9819edd6d529895d517abb",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "speechSegmentCount": 10,
+  "ttsSpokenText": "Chasing late client payments manually is exhausting. As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow. I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups. The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links. Check out the live app and my portfolio at m-abdullah.me.",
+  "script": {
+    "language": "en",
+    "hook": "Chasing late client payments manually is exhausting.",
+    "problem": "As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow.",
+    "whatItDoes": "I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups.",
+    "proofDetail": "The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links.",
+    "callToAction": "Check out the live app and my portfolio at m-abdullah.me.",
+    "fullScript": "Chasing late client payments manually is exhausting. I spent too much time following up on WhatsApp without a structured workflow. I built Wasooli to create invoices in 60 seconds and manage scheduled follow-ups. The app uses Next.js, TypeScript, Supabase, and Vitest with Raast QR links. Check out the live app and my portfolio at m-abdullah.me.",
+    "spokenScript": "Chasing late client payments manually is exhausting. As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow. I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups. The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links. Check out the live app and my portfolio at m-abdullah.me.",
+    "captionScript": "Chasing late client payments manually is exhausting. I spent too much time following up on WhatsApp without a structured workflow. I built Wasooli to create invoices in 60 seconds and manage scheduled follow-ups. The app uses Next.js, TypeScript, Supabase, and Vitest with Raast QR links. Check out the live app and my portfolio at m-abdullah.me.",
+    "estimatedDurationSec": 34.2,
+    "shots": [
+      {
+        "text": "Chasing late client payments manually is exhausting.",
+        "spokenText": "Chasing late client payments manually is exhausting.",
+        "startHint": 0,
+        "screenAction": "Show author at desk looking at an unpaid invoice notification."
+      },
+      {
+        "text": "I spent too much time following up on WhatsApp without a structured workflow.",
+        "spokenText": "As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow.",
+        "startHint": 5,
+        "screenAction": "Zoom in on messy chat threads with clients."
+      },
+      {
+        "text": "I built Wasooli to create invoices in 60 seconds and manage scheduled follow-ups.",
+        "spokenText": "I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups.",
+        "startHint": 12,
+        "screenAction": "Display the Wasooli dashboard and invoice creation interface."
+      },
+      {
+        "text": "The app uses Next.js, TypeScript, Supabase, and Vitest with Raast QR links.",
+        "spokenText": "The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links.",
+        "startHint": 22,
+        "screenAction": "Scroll through the code structure and tech stack in the editor."
+      },
+      {
+        "text": "Check out the live app and my portfolio at m-abdullah.me.",
+        "spokenText": "Check out the live app and my portfolio at m-abdullah.me.",
+        "startHint": 32,
+        "screenAction": "Show browser visiting m-abdullah.me and the live app URL."
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Chasing late client payments manually is exhausting.",
+      "spokenText": "Chasing late client payments manually is exhausting.",
+      "startHint": 0,
+      "screenAction": "Show author at desk looking at an unpaid invoice notification.",
+      "startMs": 0,
+      "endMs": 3311,
+      "startSec": 0,
+      "endSec": 3.31
+    },
+    {
+      "text": "I spent too much time following up on WhatsApp without a structured workflow.",
+      "spokenText": "As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow.",
+      "startHint": 5,
+      "screenAction": "Zoom in on messy chat threads with clients.",
+      "startMs": 3844,
+      "endMs": 10772,
+      "startSec": 3.84,
+      "endSec": 10.77
+    },
+    {
+      "text": "I built Wasooli to create invoices in 60 seconds and manage scheduled follow-ups.",
+      "spokenText": "I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups.",
+      "startHint": 12,
+      "screenAction": "Display the Wasooli dashboard and invoice creation interface.",
+      "startMs": 11522,
+      "endMs": 20123,
+      "startSec": 11.52,
+      "endSec": 20.12
+    },
+    {
+      "text": "The app uses Next.js, TypeScript, Supabase, and Vitest with Raast QR links.",
+      "spokenText": "The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links.",
+      "startHint": 22,
+      "screenAction": "Scroll through the code structure and tech stack in the editor.",
+      "startMs": 20773,
+      "endMs": 29675,
+      "startSec": 20.77,
+      "endSec": 29.68
+    },
+    {
+      "text": "Check out the live app and my portfolio at m-abdullah.me.",
+      "spokenText": "Check out the live app and my portfolio at m-abdullah.me.",
+      "startHint": 32,
+      "screenAction": "Show browser visiting m-abdullah.me and the live app URL.",
+      "startMs": 30223,
+      "endMs": 34251,
+      "startSec": 30.22,
+      "endSec": 34.25
+    }
+  ],
+  "words": [
+    {
+      "word": "Chasing",
+      "startMs": 0,
+      "endMs": 489
+    },
+    {
+      "word": "late",
+      "startMs": 517,
+      "endMs": 796
+    },
+    {
+      "word": "client",
+      "startMs": 824,
+      "endMs": 1243
+    },
+    {
+      "word": "payments",
+      "startMs": 1271,
+      "endMs": 1830
+    },
+    {
+      "word": "manually",
+      "startMs": 1858,
+      "endMs": 2417
+    },
+    {
+      "word": "is",
+      "startMs": 2445,
+      "endMs": 2585
+    },
+    {
+      "word": "exhausting",
+      "startMs": 2613,
+      "endMs": 3311
+    },
+    {
+      "word": "I",
+      "startMs": 3844,
+      "endMs": 4040
+    },
+    {
+      "word": "spent",
+      "startMs": 4079,
+      "endMs": 4568
+    },
+    {
+      "word": "too",
+      "startMs": 4607,
+      "endMs": 4901
+    },
+    {
+      "word": "much",
+      "startMs": 4940,
+      "endMs": 5331
+    },
+    {
+      "word": "time",
+      "startMs": 5370,
+      "endMs": 5761
+    },
+    {
+      "word": "following",
+      "startMs": 5800,
+      "endMs": 6681
+    },
+    {
+      "word": "up",
+      "startMs": 6720,
+      "endMs": 6916
+    },
+    {
+      "word": "on",
+      "startMs": 6955,
+      "endMs": 7151
+    },
+    {
+      "word": "WhatsApp",
+      "startMs": 7190,
+      "endMs": 7973
+    },
+    {
+      "word": "without",
+      "startMs": 8012,
+      "endMs": 8697
+    },
+    {
+      "word": "a",
+      "startMs": 8736,
+      "endMs": 8932
+    },
+    {
+      "word": "structured",
+      "startMs": 8971,
+      "endMs": 9950
+    },
+    {
+      "word": "workflow",
+      "startMs": 9989,
+      "endMs": 10772
+    },
+    {
+      "word": "I",
+      "startMs": 11522,
+      "endMs": 11755
+    },
+    {
+      "word": "built",
+      "startMs": 11802,
+      "endMs": 12385
+    },
+    {
+      "word": "Wasooli",
+      "startMs": 12432,
+      "endMs": 13248
+    },
+    {
+      "word": "to",
+      "startMs": 13295,
+      "endMs": 13528
+    },
+    {
+      "word": "create",
+      "startMs": 13575,
+      "endMs": 14274
+    },
+    {
+      "word": "invoices",
+      "startMs": 14321,
+      "endMs": 15253
+    },
+    {
+      "word": "in",
+      "startMs": 15300,
+      "endMs": 15533
+    },
+    {
+      "word": "60",
+      "startMs": 15580,
+      "endMs": 15813
+    },
+    {
+      "word": "seconds",
+      "startMs": 15860,
+      "endMs": 16676
+    },
+    {
+      "word": "and",
+      "startMs": 16723,
+      "endMs": 17073
+    },
+    {
+      "word": "manage",
+      "startMs": 17120,
+      "endMs": 17819
+    },
+    {
+      "word": "scheduled",
+      "startMs": 17866,
+      "endMs": 18915
+    },
+    {
+      "word": "follow-ups",
+      "startMs": 18962,
+      "endMs": 20123
+    },
+    {
+      "word": "The",
+      "startMs": 20773,
+      "endMs": 21173
+    },
+    {
+      "word": "app",
+      "startMs": 21226,
+      "endMs": 21626
+    },
+    {
+      "word": "uses",
+      "startMs": 21679,
+      "endMs": 22212
+    },
+    {
+      "word": "Next.js",
+      "startMs": 22265,
+      "endMs": 23198
+    },
+    {
+      "word": "TypeScript",
+      "startMs": 23358,
+      "endMs": 24691
+    },
+    {
+      "word": "Supabase",
+      "startMs": 24851,
+      "endMs": 25917
+    },
+    {
+      "word": "and",
+      "startMs": 26077,
+      "endMs": 26477
+    },
+    {
+      "word": "Vitest",
+      "startMs": 26530,
+      "endMs": 27330
+    },
+    {
+      "word": "with",
+      "startMs": 27383,
+      "endMs": 27916
+    },
+    {
+      "word": "Raast",
+      "startMs": 27969,
+      "endMs": 28635
+    },
+    {
+      "word": "QR",
+      "startMs": 28688,
+      "endMs": 28955
+    },
+    {
+      "word": "links",
+      "startMs": 29008,
+      "endMs": 29675
+    },
+    {
+      "word": "Check",
+      "startMs": 30223,
+      "endMs": 30621
+    },
+    {
+      "word": "out",
+      "startMs": 30653,
+      "endMs": 30892
+    },
+    {
+      "word": "the",
+      "startMs": 30924,
+      "endMs": 31163
+    },
+    {
+      "word": "live",
+      "startMs": 31195,
+      "endMs": 31513
+    },
+    {
+      "word": "app",
+      "startMs": 31545,
+      "endMs": 31784
+    },
+    {
+      "word": "and",
+      "startMs": 31816,
+      "endMs": 32055
+    },
+    {
+      "word": "my",
+      "startMs": 32087,
+      "endMs": 32246
+    },
+    {
+      "word": "portfolio",
+      "startMs": 32278,
+      "endMs": 32994
+    },
+    {
+      "word": "at",
+      "startMs": 33026,
+      "endMs": 33185
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 33217,
+      "endMs": 34251
+    }
+  ]
+}

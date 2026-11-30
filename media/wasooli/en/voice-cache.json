@@ -1,0 +1,806 @@
+{
+  "version": 1,
+  "entries": {
+    "1e13d31bd2da09c95c3c74a0": {
+      "cacheKey": "1e13d31bd2da09c95c3c74a0",
+      "scriptHash": "7f00a2b497a05d46e5c9ed9d",
+      "spokenTextHash": "7f00a2b497a05d46e5c9ed9d",
+      "provider": "gemini-tts",
+      "voice": "gemini-3.8-flash-tts:Charon",
+      "model": "gemini-3.8-flash-tts",
+      "language": "en",
+      "rate": "default",
+      "pitch": "default",
+      "format": "wav",
+      "audioFile": "cache/1e13d31bd2da09c95c3c74a0.wav",
+      "durationMs": 34140,
+      "words": [
+        {
+          "word": "Here",
+          "startMs": 0,
+          "endMs": 287
+        },
+        {
+          "word": "is",
+          "startMs": 323,
+          "endMs": 467
+        },
+        {
+          "word": "how",
+          "startMs": 503,
+          "endMs": 718
+        },
+        {
+          "word": "Wasooli",
+          "startMs": 754,
+          "endMs": 1257
+        },
+        {
+          "word": "streamlines",
+          "startMs": 1293,
+          "endMs": 2083
+        },
+        {
+          "word": "this",
+          "startMs": 2119,
+          "endMs": 2406
+        },
+        {
+          "word": "workflow",
+          "startMs": 2442,
+          "endMs": 3017
+        },
+        {
+          "word": "Freelancers",
+          "startMs": 3246,
+          "endMs": 4036
+        },
+        {
+          "word": "often",
+          "startMs": 4072,
+          "endMs": 4431
+        },
+        {
+          "word": "struggle",
+          "startMs": 4467,
+          "endMs": 5042
+        },
+        {
+          "word": "to",
+          "startMs": 5077,
+          "endMs": 5221
+        },
+        {
+          "word": "track",
+          "startMs": 5257,
+          "endMs": 5616
+        },
+        {
+          "word": "late",
+          "startMs": 5652,
+          "endMs": 5939
+        },
+        {
+          "word": "payments",
+          "startMs": 5975,
+          "endMs": 6550
+        },
+        {
+          "word": "and",
+          "startMs": 6585,
+          "endMs": 6800
+        },
+        {
+          "word": "spend",
+          "startMs": 6836,
+          "endMs": 7195
+        },
+        {
+          "word": "unnecessary",
+          "startMs": 7231,
+          "endMs": 8021
+        },
+        {
+          "word": "time",
+          "startMs": 8057,
+          "endMs": 8344
+        },
+        {
+          "word": "chasing",
+          "startMs": 8380,
+          "endMs": 8883
+        },
+        {
+          "word": "clients",
+          "startMs": 8919,
+          "endMs": 9422
+        },
+        {
+          "word": "on",
+          "startMs": 9458,
+          "endMs": 9602
+        },
+        {
+          "word": "WhatsApp",
+          "startMs": 9638,
+          "endMs": 10213
+        },
+        {
+          "word": "without",
+          "startMs": 10248,
+          "endMs": 10751
+        },
+        {
+          "word": "a",
+          "startMs": 10787,
+          "endMs": 10931
+        },
+        {
+          "word": "structured",
+          "startMs": 10967,
+          "endMs": 11685
+        },
+        {
+          "word": "workflow",
+          "startMs": 11721,
+          "endMs": 12296
+        },
+        {
+          "word": "So",
+          "startMs": 12525,
+          "endMs": 12669
+        },
+        {
+          "word": "I",
+          "startMs": 12705,
+          "endMs": 12849
+        },
+        {
+          "word": "built",
+          "startMs": 12885,
+          "endMs": 13244
+        },
+        {
+          "word": "Wasooli",
+          "startMs": 13280,
+          "endMs": 13783
+        },
+        {
+          "word": "Wasooli",
+          "startMs": 14012,
+          "endMs": 14515
+        },
+        {
+          "word": "brings",
+          "startMs": 14551,
+          "endMs": 14982
+        },
+        {
+          "word": "this",
+          "startMs": 15018,
+          "endMs": 15305
+        },
+        {
+          "word": "workflow",
+          "startMs": 15341,
+          "endMs": 15916
+        },
+        {
+          "word": "into",
+          "startMs": 15951,
+          "endMs": 16238
+        },
+        {
+          "word": "one",
+          "startMs": 16274,
+          "endMs": 16489
+        },
+        {
+          "word": "clean",
+          "startMs": 16525,
+          "endMs": 16884
+        },
+        {
+          "word": "focused",
+          "startMs": 17013,
+          "endMs": 17516
+        },
+        {
+          "word": "product",
+          "startMs": 17552,
+          "endMs": 18055
+        },
+        {
+          "word": "A",
+          "startMs": 18284,
+          "endMs": 18428
+        },
+        {
+          "word": "core",
+          "startMs": 18464,
+          "endMs": 18751
+        },
+        {
+          "word": "capability",
+          "startMs": 18787,
+          "endMs": 19505
+        },
+        {
+          "word": "is",
+          "startMs": 19541,
+          "endMs": 19685
+        },
+        {
+          "word": "create",
+          "startMs": 19721,
+          "endMs": 20152
+        },
+        {
+          "word": "professional",
+          "startMs": 20188,
+          "endMs": 21050
+        },
+        {
+          "word": "PKR",
+          "startMs": 21086,
+          "endMs": 21301
+        },
+        {
+          "word": "invoices",
+          "startMs": 21337,
+          "endMs": 21912
+        },
+        {
+          "word": "in",
+          "startMs": 21947,
+          "endMs": 22091
+        },
+        {
+          "word": "60",
+          "startMs": 22127,
+          "endMs": 22271
+        },
+        {
+          "word": "seconds",
+          "startMs": 22307,
+          "endMs": 22810
+        },
+        {
+          "word": "Built",
+          "startMs": 23039,
+          "endMs": 23398
+        },
+        {
+          "word": "with",
+          "startMs": 23434,
+          "endMs": 23721
+        },
+        {
+          "word": "Next.js",
+          "startMs": 23757,
+          "endMs": 24260
+        },
+        {
+          "word": "TypeScript",
+          "startMs": 24389,
+          "endMs": 25107
+        },
+        {
+          "word": "Tailwind",
+          "startMs": 25236,
+          "endMs": 25811
+        },
+        {
+          "word": "CSS",
+          "startMs": 25846,
+          "endMs": 26061
+        },
+        {
+          "word": "it",
+          "startMs": 26191,
+          "endMs": 26335
+        },
+        {
+          "word": "focuses",
+          "startMs": 26371,
+          "endMs": 26874
+        },
+        {
+          "word": "on",
+          "startMs": 26910,
+          "endMs": 27054
+        },
+        {
+          "word": "create",
+          "startMs": 27090,
+          "endMs": 27521
+        },
+        {
+          "word": "professional",
+          "startMs": 27557,
+          "endMs": 28419
+        },
+        {
+          "word": "PKR",
+          "startMs": 28455,
+          "endMs": 28670
+        },
+        {
+          "word": "invoices",
+          "startMs": 28706,
+          "endMs": 29281
+        },
+        {
+          "word": "in",
+          "startMs": 29316,
+          "endMs": 29460
+        },
+        {
+          "word": "60",
+          "startMs": 29496,
+          "endMs": 29640
+        },
+        {
+          "word": "seconds",
+          "startMs": 29676,
+          "endMs": 30179
+        },
+        {
+          "word": "Explore",
+          "startMs": 30408,
+          "endMs": 30911
+        },
+        {
+          "word": "Wasooli",
+          "startMs": 30947,
+          "endMs": 31450
+        },
+        {
+          "word": "and",
+          "startMs": 31486,
+          "endMs": 31701
+        },
+        {
+          "word": "see",
+          "startMs": 31737,
+          "endMs": 31952
+        },
+        {
+          "word": "my",
+          "startMs": 31988,
+          "endMs": 32132
+        },
+        {
+          "word": "other",
+          "startMs": 32168,
+          "endMs": 32527
+        },
+        {
+          "word": "builds",
+          "startMs": 32563,
+          "endMs": 32994
+        },
+        {
+          "word": "at",
+          "startMs": 33030,
+          "endMs": 33174
+        },
+        {
+          "word": "m-abdullah.me",
+          "startMs": 33210,
+          "endMs": 34140
+        }
+      ],
+      "rawProviderWordCount": 0,
+      "timingSource": "estimated",
+      "timingNote": "Gemini TTS does not emit word-level timestamps; timings are estimated proportionally from WAV duration.",
+      "createdAt": "2026-11-30T10:41:20.447Z"
+    },
+    "4e9819edd6d529895d517abb": {
+      "cacheKey": "4e9819edd6d529895d517abb",
+      "scriptHash": "53c6babc4b189edc566a6db0",
+      "spokenTextHash": "53c6babc4b189edc566a6db0",
+      "provider": "gemini-tts",
+      "voice": "gemini-3.8-flash-tts:Charon",
+      "model": "gemini-3.8-flash-tts",
+      "language": "en",
+      "rate": "default",
+      "pitch": "default",
+      "format": "wav",
+      "audioFile": "cache/4e9819edd6d529895d517abb.wav",
+      "durationMs": 34580,
+      "words": [
+        {
+          "word": "Chasing",
+          "startMs": 0,
+          "endMs": 500
+        },
+        {
+          "word": "late",
+          "startMs": 536,
+          "endMs": 822
+        },
+        {
+          "word": "client",
+          "startMs": 857,
+          "endMs": 1286
+        },
+        {
+          "word": "payments",
+          "startMs": 1321,
+          "endMs": 1892
+        },
+        {
+          "word": "manually",
+          "startMs": 1928,
+          "endMs": 2499
+        },
+        {
+          "word": "is",
+          "startMs": 2535,
+          "endMs": 2678
+        },
+        {
+          "word": "exhausting",
+          "startMs": 2714,
+          "endMs": 3428
+        },
+        {
+          "word": "As",
+          "startMs": 3657,
+          "endMs": 3800
+        },
+        {
+          "word": "a",
+          "startMs": 3836,
+          "endMs": 3979
+        },
+        {
+          "word": "developer",
+          "startMs": 4015,
+          "endMs": 4658
+        },
+        {
+          "word": "I",
+          "startMs": 4786,
+          "endMs": 4929
+        },
+        {
+          "word": "spent",
+          "startMs": 4965,
+          "endMs": 5322
+        },
+        {
+          "word": "too",
+          "startMs": 5358,
+          "endMs": 5572
+        },
+        {
+          "word": "much",
+          "startMs": 5608,
+          "endMs": 5894
+        },
+        {
+          "word": "time",
+          "startMs": 5929,
+          "endMs": 6215
+        },
+        {
+          "word": "tracking",
+          "startMs": 6250,
+          "endMs": 6821
+        },
+        {
+          "word": "unpaid",
+          "startMs": 6857,
+          "endMs": 7286
+        },
+        {
+          "word": "invoices",
+          "startMs": 7321,
+          "endMs": 7892
+        },
+        {
+          "word": "and",
+          "startMs": 7928,
+          "endMs": 8142
+        },
+        {
+          "word": "following",
+          "startMs": 8178,
+          "endMs": 8821
+        },
+        {
+          "word": "up",
+          "startMs": 8856,
+          "endMs": 8999
+        },
+        {
+          "word": "on",
+          "startMs": 9035,
+          "endMs": 9178
+        },
+        {
+          "word": "WhatsApp",
+          "startMs": 9214,
+          "endMs": 9785
+        },
+        {
+          "word": "without",
+          "startMs": 9821,
+          "endMs": 10321
+        },
+        {
+          "word": "a",
+          "startMs": 10357,
+          "endMs": 10500
+        },
+        {
+          "word": "structured",
+          "startMs": 10536,
+          "endMs": 11250
+        },
+        {
+          "word": "workflow",
+          "startMs": 11286,
+          "endMs": 11857
+        },
+        {
+          "word": "I",
+          "startMs": 12086,
+          "endMs": 12229
+        },
+        {
+          "word": "built",
+          "startMs": 12265,
+          "endMs": 12622
+        },
+        {
+          "word": "Wasooli",
+          "startMs": 12658,
+          "endMs": 13158
+        },
+        {
+          "word": "a",
+          "startMs": 13286,
+          "endMs": 13429
+        },
+        {
+          "word": "WhatsApp-first",
+          "startMs": 13465,
+          "endMs": 14465
+        },
+        {
+          "word": "receivables",
+          "startMs": 14501,
+          "endMs": 15287
+        },
+        {
+          "word": "copilot",
+          "startMs": 15322,
+          "endMs": 15822
+        },
+        {
+          "word": "for",
+          "startMs": 15858,
+          "endMs": 16072
+        },
+        {
+          "word": "Pakistani",
+          "startMs": 16108,
+          "endMs": 16751
+        },
+        {
+          "word": "freelancers",
+          "startMs": 16786,
+          "endMs": 17572
+        },
+        {
+          "word": "to",
+          "startMs": 17607,
+          "endMs": 17750
+        },
+        {
+          "word": "create",
+          "startMs": 17786,
+          "endMs": 18215
+        },
+        {
+          "word": "invoices",
+          "startMs": 18250,
+          "endMs": 18821
+        },
+        {
+          "word": "in",
+          "startMs": 18857,
+          "endMs": 19000
+        },
+        {
+          "word": "60",
+          "startMs": 19036,
+          "endMs": 19179
+        },
+        {
+          "word": "seconds",
+          "startMs": 19215,
+          "endMs": 19715
+        },
+        {
+          "word": "and",
+          "startMs": 19751,
+          "endMs": 19965
+        },
+        {
+          "word": "manage",
+          "startMs": 20001,
+          "endMs": 20430
+        },
+        {
+          "word": "scheduled",
+          "startMs": 20465,
+          "endMs": 21108
+        },
+        {
+          "word": "follow-ups",
+          "startMs": 21143,
+          "endMs": 21857
+        },
+        {
+          "word": "The",
+          "startMs": 22086,
+          "endMs": 22300
+        },
+        {
+          "word": "app",
+          "startMs": 22336,
+          "endMs": 22550
+        },
+        {
+          "word": "is",
+          "startMs": 22586,
+          "endMs": 22729
+        },
+        {
+          "word": "built",
+          "startMs": 22765,
+          "endMs": 23122
+        },
+        {
+          "word": "with",
+          "startMs": 23158,
+          "endMs": 23444
+        },
+        {
+          "word": "Next.js",
+          "startMs": 23479,
+          "endMs": 23979
+        },
+        {
+          "word": "TypeScript",
+          "startMs": 24107,
+          "endMs": 24821
+        },
+        {
+          "word": "Tailwind",
+          "startMs": 24950,
+          "endMs": 25521
+        },
+        {
+          "word": "CSS",
+          "startMs": 25557,
+          "endMs": 25771
+        },
+        {
+          "word": "Supabase",
+          "startMs": 25900,
+          "endMs": 26471
+        },
+        {
+          "word": "Zod",
+          "startMs": 26600,
+          "endMs": 26814
+        },
+        {
+          "word": "and",
+          "startMs": 26943,
+          "endMs": 27157
+        },
+        {
+          "word": "Vitest",
+          "startMs": 27193,
+          "endMs": 27622
+        },
+        {
+          "word": "featuring",
+          "startMs": 27750,
+          "endMs": 28393
+        },
+        {
+          "word": "Raast",
+          "startMs": 28428,
+          "endMs": 28785
+        },
+        {
+          "word": "QR",
+          "startMs": 28821,
+          "endMs": 28964
+        },
+        {
+          "word": "and",
+          "startMs": 29000,
+          "endMs": 29214
+        },
+        {
+          "word": "payment",
+          "startMs": 29250,
+          "endMs": 29750
+        },
+        {
+          "word": "sharing",
+          "startMs": 29786,
+          "endMs": 30286
+        },
+        {
+          "word": "links",
+          "startMs": 30322,
+          "endMs": 30679
+        },
+        {
+          "word": "Check",
+          "startMs": 30908,
+          "endMs": 31265
+        },
+        {
+          "word": "out",
+          "startMs": 31301,
+          "endMs": 31515
+        },
+        {
+          "word": "the",
+          "startMs": 31551,
+          "endMs": 31765
+        },
+        {
+          "word": "live",
+          "startMs": 31801,
+          "endMs": 32087
+        },
+        {
+          "word": "app",
+          "startMs": 32122,
+          "endMs": 32336
+        },
+        {
+          "word": "and",
+          "startMs": 32372,
+          "endMs": 32586
+        },
+        {
+          "word": "my",
+          "startMs": 32622,
+          "endMs": 32765
+        },
+        {
+          "word": "portfolio",
+          "startMs": 32801,
+          "endMs": 33444
+        },
+        {
+          "word": "at",
+          "startMs": 33479,
+          "endMs": 33622
+        },
+        {
+          "word": "m-abdullah.me",
+          "startMs": 33658,
+          "endMs": 34580
+        }
+      ],
+      "rawProviderWordCount": 0,
+      "timingSource": "estimated",
+      "timingNote": "Gemini TTS does not emit word-level timestamps; timings are estimated proportionally from WAV duration.",
+      "createdAt": "2026-11-30T10:44:58.164Z"
+    }
+  },
+  "geminiScriptLedger": {}
+}

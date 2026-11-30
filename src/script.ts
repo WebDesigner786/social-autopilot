@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import type { ProjectBrief } from './brief.js';
-import { GEMINI_API_BASE } from './copy.js';
-import { DEFAULT_GEMINI_MODEL } from './env.js';
+import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
+import { callGeminiWithRetry, type GeminiRetryOptions } from './gemini.js';
 import type { FetchLike } from './github.js';
-import { redactErrorMessage, redactText } from './redact.js';
+import { redactErrorMessage } from './redact.js';
 import { FALLBACK_VOICE_GUIDE, loadVoiceGuide } from './voice.js';
+
+export const SCRIPT_SOURCES = ['gemini', 'gemini-fallback-model', 'template'] as const;
+export type ScriptSource = (typeof SCRIPT_SOURCES)[number];
 
 export const PORTFOLIO_CTA_DOMAIN = 'm-abdullah.me';
 
@@ -82,14 +85,17 @@ export interface NarrationScriptInput {
 export interface GenerateScriptOptions {
   apiKey?: string;
   model?: string;
+  fallbackModel?: string;
   voiceGuide?: string;
   voiceGuidePath?: string;
   fetchFn?: FetchLike;
+  retryOptions?: GeminiRetryOptions;
 }
 
 export interface GenerateScriptResult {
   script: NarrationScript;
   source: 'gemini' | 'fallback';
+  scriptSource: ScriptSource;
   model: string;
   attempts: number;
   fallbackReason?: string;
@@ -606,26 +612,66 @@ function stripTrailingPeriod(text: string): string {
   return text.replace(/[.!?۔؟]+$/, '').trim();
 }
 
-function limitWords(text: string, maxWords: number): string {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return text.trim();
-  return words.slice(0, maxWords).join(' ').replace(/[,;:\-]+$/, '').trim();
+const REPO_STAT_RE =
+  /\b(?:tracked\s+files?|files?\s+in\s+the\s+repo(?:sitory)?|recent\s+commits?|commit\s+(?:titles?|messages?|count)|language\s+(?:breakdown|metadata|percentages?)|repository\s+(?:data|layout|manifests?)|repo\s+stats?|\d+\s+files\b|\(\d{1,3}%\))/i;
+
+function isRepoStatText(text: string): boolean {
+  return REPO_STAT_RE.test(text);
+}
+
+function ensureSentencePunctuation(text: string): string {
+  const cleaned = cleanSpokenClause(text).replace(/(?:\.{3}|…)\s*$/, '').trim();
+  if (!cleaned) return '';
+  return /[.!?۔؟]$/.test(cleaned) ? cleaned : `${cleaned}.`;
+}
+
+function splitCompleteSentences(text: string): string[] {
+  const cleaned = cleanSpokenClause(text).replace(/(?:\.{3}|…)\s*$/, '').trim();
+  if (!cleaned) return [];
+  return cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => ensureSentencePunctuation(s))
+    .filter((s) => countSpokenWords(s) >= 3);
+}
+
+/**
+ * Picks whole, grammatical sentences that fit within `maxWords` — NEVER cuts a sentence mid-way.
+ */
+function pickCompleteSentences(text: string, maxWords: number): string | null {
+  const sentences = splitCompleteSentences(text);
+  if (sentences.length === 0) return null;
+
+  const kept: string[] = [];
+  let words = 0;
+  for (const s of sentences) {
+    const w = countSpokenWords(s);
+    if (words + w <= maxWords) {
+      kept.push(s);
+      words += w;
+    } else {
+      break;
+    }
+  }
+  return kept.length > 0 ? kept.join(' ') : null;
 }
 
 function pickGroundedProof(input: NarrationScriptInput): { proofTextEn: string; proofVisual: string } {
   const { brief } = input;
-  const topStack = brief.techStack.slice(0, 3).join(', ');
-  const firstNumber = brief.keyNumbers[0]?.trim();
+  const topStack = brief.techStack.slice(0, 3).join(', ') || 'modern web tools';
+  const productFeature = brief.features
+    .map((f) => cleanSpokenClause(f))
+    .find((f) => f.length >= 12 && !isRepoStatText(f));
 
-  if (firstNumber) {
+  if (productFeature && countSpokenWords(productFeature) <= 22) {
+    const cleanFeat = stripTrailingPeriod(productFeature);
     return {
-      proofTextEn: `From the repository data, it tracks ${cleanSpokenClause(stripTrailingPeriod(firstNumber))}, built with ${topStack}.`,
-      proofVisual: `Overlay repo stats (${firstNumber}) and stack badges (${topStack})`,
+      proofTextEn: `Built with ${topStack}, it focuses on ${cleanFeat.charAt(0).toLowerCase()}${cleanFeat.slice(1)}.`,
+      proofVisual: `Show core product workflow and stack badges (${topStack})`,
     };
   }
   return {
-    proofTextEn: `Under the hood, it is built with ${topStack} and published publicly so you can inspect the architecture.`,
-    proofVisual: `Show repository tree and stack summary (${topStack})`,
+    proofTextEn: `Under the hood, it is built with ${topStack} to keep the workflow fast, structured, and reliable.`,
+    proofVisual: `Show product highlights and stack summary (${topStack})`,
   };
 }
 
@@ -652,7 +698,10 @@ function computeShotStartHints(
   return hints;
 }
 
-function padOrTrimBeatsForWindow(
+/**
+ * Fits beat lengths strictly by adding or dropping WHOLE sentences — never slices a sentence mid-way.
+ */
+function fitCompleteBeatWindow(
   beats: {
     hook: string;
     problem: string;
@@ -660,7 +709,12 @@ function padOrTrimBeatsForWindow(
     proofDetail: string;
     callToAction: string;
   },
-  extraFactualSentence: string,
+  extraWholeSentences: readonly string[],
+  fallbackCompact: {
+    problem: string;
+    whatItDoes: string;
+    proofDetail: string;
+  },
 ): {
   hook: string;
   problem: string;
@@ -676,96 +730,109 @@ function padOrTrimBeatsForWindow(
       ),
     );
 
-  if (totalWords() < 72 && extraFactualSentence.trim()) {
-    result.whatItDoes = `${result.whatItDoes} ${extraFactualSentence.trim()}`.trim();
+  // If too short, append whole factual sentences that fit under MAX_SCRIPT_WORDS
+  for (const extra of extraWholeSentences) {
+    if (totalWords() >= 72) break;
+    const sentence = ensureSentencePunctuation(extra);
+    if (!sentence) continue;
+    if (totalWords() + countSpokenWords(sentence) <= 98) {
+      result.whatItDoes = `${result.whatItDoes} ${sentence}`.trim();
+    }
   }
 
-  if (totalWords() > 92) {
-    const excess = totalWords() - 88;
-    const whatWords = countSpokenWords(result.whatItDoes);
-    if (whatWords > 20) {
-      const targetWhat = Math.max(18, whatWords - excess);
-      result.whatItDoes = `${limitWords(stripTrailingPeriod(result.whatItDoes), targetWhat)}.`;
+  // If too long, drop trailing whole sentences from whatItDoes, or swap to compact whole-sentence fallbacks
+  if (totalWords() > 100) {
+    const sentences = splitCompleteSentences(result.whatItDoes);
+    while (sentences.length > 1 && totalWords() > 96) {
+      sentences.pop();
+      result.whatItDoes = sentences.join(' ');
     }
   }
-  if (totalWords() > 94) {
-    const excess = totalWords() - 90;
-    const probWords = countSpokenWords(result.problem);
-    if (probWords > 14) {
-      const targetProb = Math.max(12, probWords - excess);
-      result.problem = `${limitWords(stripTrailingPeriod(result.problem), targetProb)}.`;
-    }
+  if (totalWords() > 102) {
+    result.problem = fallbackCompact.problem;
   }
-  if (totalWords() > 98) {
-    const excess = totalWords() - 92;
-    const proofWords = countSpokenWords(result.proofDetail);
-    if (proofWords > 12) {
-      const targetProof = Math.max(10, proofWords - excess);
-      result.proofDetail = `${limitWords(stripTrailingPeriod(result.proofDetail), targetProof)}.`;
-    }
+  if (totalWords() > 104) {
+    result.whatItDoes = fallbackCompact.whatItDoes;
+  }
+  if (totalWords() > 106) {
+    result.proofDetail = fallbackCompact.proofDetail;
   }
 
   return result;
-}
-
-/**
- * Extracts a concise numeric proof fact from `brief.keyNumbers[0]` (e.g. "169 files" or "97 files")
- * so Urdu spoken narration stays natural without pasting long raw English sentences.
- */
-function extractShortFileCountOrFact(keyNumbers: readonly string[]): string | null {
-  for (const item of keyNumbers) {
-    const filesMatch = item.match(/\b(\d+)\s+(?:tracked\s+)?files\b/i);
-    if (filesMatch?.[1]) {
-      return `${filesMatch[1]} فائلز`;
-    }
-  }
-  return null;
 }
 
 export function buildFallbackScript(input: NarrationScriptInput): NarrationScript {
   const language = input.language ?? 'en';
   const title = formatRepoDisplayName(input.repoName);
   const { brief } = input;
-  const topStack = brief.techStack.slice(0, 3).join(', ');
-  const cleanOneLiner = cleanSpokenClause(stripTrailingPeriod(brief.oneLiner));
-  const cleanProblem = cleanSpokenClause(stripTrailingPeriod(brief.problem));
-  const cleanSolution = cleanSpokenClause(stripTrailingPeriod(brief.solution));
-  const cleanFeature = cleanSpokenClause(stripTrailingPeriod(brief.features[0] ?? ''));
-  const firstNumber = brief.keyNumbers[0]
-    ? cleanSpokenClause(stripTrailingPeriod(brief.keyNumbers[0]))
-    : null;
+  const topStack = brief.techStack.slice(0, 3).join(', ') || 'TypeScript';
   const { proofTextEn, proofVisual } = pickGroundedProof(input);
   const hasLiveSite = Boolean(input.homepageUrl?.trim());
 
   const screenActions = [
     hasLiveSite
       ? `Open on ${title} live hero screen with bold title kinetic caption`
-      : `Open on ${title} repository overview and branded title card`,
+      : `Open on ${title} product overview and branded title card`,
     `Highlight the workflow friction described in the brief with subtle callout text`,
     hasLiveSite
       ? `Walk through the primary user flow live on ${title} showing core features`
-      : `Scroll through ${title} README and key source modules illustrating core features`,
+      : `Walk through ${title} key product capabilities and user workflow`,
     proofVisual,
     `Show closing end card with Muhammad Abdullah branding and ${PORTFOLIO_CTA_DOMAIN}`,
   ];
 
-  // English path — UNCHANGED
+  // English path — complete sentences only, zero repo stats, never cut mid-sentence
   if (language === 'en') {
-    let beats = {
-      hook: `Here is how I built ${title} to cut manual work.`,
-      problem: `Most teams run into the same friction here: ${limitWords(cleanProblem, 22)}.`,
-      whatItDoes: `So I built ${title}. ${limitWords(cleanOneLiner, 26)}. ${limitWords(cleanSolution, 22)}.`,
-      proofDetail: proofTextEn,
-      callToAction: `Explore ${title}, inspect the source code, and see my other builds at ${PORTFOLIO_CTA_DOMAIN}.`,
-    };
-    const extraSentence = cleanFeature
-      ? `One core focus in the repo is ${limitWords(cleanFeature, 18)}.`
-      : `I put this together as part of my full-stack engineering work at NUST SEECS.`;
+    const problemSentence =
+      (!isRepoStatText(brief.problem) ? pickCompleteSentences(brief.problem, 24) : null) ??
+      `Manual steps in this workflow slow down everyday work and make tracking harder than it needs to be.`;
 
-    if (countSpokenWords(beats.hook) > MAX_HOOK_WORDS) {
-      beats.hook = `${limitWords(stripTrailingPeriod(beats.hook), MAX_HOOK_WORDS)}.`;
+    const oneLinerSentence =
+      (!isRepoStatText(brief.oneLiner) ? pickCompleteSentences(brief.oneLiner, 26) : null) ??
+      `${title} brings this workflow into one clean, focused product.`;
+
+    const solutionSentence =
+      !isRepoStatText(brief.solution) &&
+      brief.solution.trim().toLowerCase() !== brief.oneLiner.trim().toLowerCase()
+        ? pickCompleteSentences(brief.solution, 24)
+        : null;
+
+    const whatItDoesInitial = solutionSentence
+      ? `So I built ${title}. ${oneLinerSentence} ${solutionSentence}`
+      : `So I built ${title}. ${oneLinerSentence}`;
+
+    const safeFeature = brief.features
+      .map((f) => cleanSpokenClause(f))
+      .find((f) => f.length >= 12 && !isRepoStatText(f) && countSpokenWords(f) <= 20);
+
+    const extraSentences: string[] = [];
+    if (safeFeature) {
+      const cleaned = stripTrailingPeriod(safeFeature);
+      extraSentences.push(`A core capability is ${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}.`);
     }
-    beats = padOrTrimBeatsForWindow(beats, extraSentence);
+    extraSentences.push(`Everything stays focused on getting the core job done without clutter.`);
+
+    const rawHook = `Here is how ${title} streamlines this workflow.`;
+    const hook =
+      countSpokenWords(rawHook) <= MAX_HOOK_WORDS
+        ? rawHook
+        : `Meet ${title.split(/\s+/).slice(0, 4).join(' ')}.`;
+
+    const beats = fitCompleteBeatWindow(
+      {
+        hook,
+        problem: problemSentence,
+        whatItDoes: whatItDoesInitial,
+        proofDetail: proofTextEn,
+        callToAction: `Explore ${title} and see my other builds at ${PORTFOLIO_CTA_DOMAIN}.`,
+      },
+      extraSentences,
+      {
+        problem: `Manual steps in this workflow waste time and add unnecessary friction every week.`,
+        whatItDoes: `So I built ${title}. ${oneLinerSentence}`,
+        proofDetail: `Under the hood, it runs on ${topStack} for a fast and dependable experience.`,
+      },
+    );
 
     const shotTexts = [
       beats.hook,
@@ -800,35 +867,24 @@ export function buildFallbackScript(input: NarrationScriptInput): NarrationScrip
 
   // Urdu (`ur`) & Roman-Urdu (`roman-ur`):
   // Spoken text is ALWAYS natural Pakistani developer Urdu in Urdu script (Nastaliq/Arabic).
-  // Caption text is ALWAYS readable Roman Urdu.
-  let romanCaptionBeats = {
-    hook: `Maine ${title} kyun build kiya?`,
-    problem: `Aksar is workflow mein manual kaam aur setup time waste hota hai: ${limitWords(cleanProblem, 18)}.`,
-    whatItDoes: `Is liye maine ${title} banaya. ${limitWords(cleanOneLiner, 22)}. Stack mein ${topStack} use hua hai.`,
-    proofDetail: firstNumber
-      ? `Repo data ke mutabiq is mein ${limitWords(firstNumber, 12)} aur poora code GitHub par open hai.`
-      : `Poora project ${topStack} ke sath clean structure mein bana hai aur code GitHub par open hai.`,
+  // Caption text is ALWAYS readable Roman Urdu — NEVER pastes raw English brief sentences,
+  // NEVER cuts sentences mid-way, and NEVER mentions repository statistics (e.g. tracked files).
+  const shortTitle = title.split(/\s+/).slice(0, 4).join(' ');
+  const stackSpoken = brief.techStack.slice(0, 3).join('، ') || 'TypeScript';
+
+  const romanCaptionBeats = {
+    hook: `Maine ${shortTitle} kyun build kiya?`,
+    problem: `Rozmarra ke is workflow mein manual kaam aur waqt dono zaya hote hain. Main chahta tha ke yeh poora process seedha aur tez ho jaye.`,
+    whatItDoes: `Is liye maine ${shortTitle} banaya. Yeh ${topStack} par bana hua practical tool hai jo main workflow ko aik jagah organize karta hai.`,
+    proofDetail: `Is ka poora design ${topStack} ke sath clean aur reliable experience dene ke liye banaya gaya hai.`,
     callToAction: `Poora project aur mere baaki builds dekhne ke liye ${PORTFOLIO_CTA_DOMAIN} visit karein.`,
   };
-  const romanExtra = cleanFeature
-    ? `Is mein ${limitWords(cleanFeature, 14)} bhi shamil hai.`
-    : `Yeh maine NUST SEECS mein apni BSCS aur full-stack work ke sath build kiya.`;
-
-  if (countSpokenWords(romanCaptionBeats.hook) > MAX_HOOK_WORDS) {
-    romanCaptionBeats.hook = `${limitWords(stripTrailingPeriod(romanCaptionBeats.hook), MAX_HOOK_WORDS)}.`;
-  }
-  romanCaptionBeats = padOrTrimBeatsForWindow(romanCaptionBeats, romanExtra);
-
-  const urduFileStat = extractShortFileCountOrFact(brief.keyNumbers);
-  const stackSpoken = brief.techStack.slice(0, 3).join('، ');
 
   const urduSpokenBeats = [
-    `میں نے ${title} آخر کیوں بنایا؟`,
+    `میں نے ${shortTitle} آخر کیوں بنایا؟`,
     `روزمرہ کے اس کام میں دستی محنت اور وقت دونوں ضائع ہوتے ہیں۔ میں چاہتا تھا کہ یہ پورا عمل سادہ اور تیز ہو جائے۔`,
-    `اسی لیے میں نے ${title} تیار کیا۔ یہ پروجیکٹ ${stackSpoken} پر بنایا گیا ہے۔ میں نے اسے NUST SEECS میں اپنی فل اسٹیک ڈویلپمنٹ کے دوران بالکل صاف اور عملی انداز میں بنایا تاکہ کوئی بھی اسے آسانی سے استعمال کر سکے۔`,
-    urduFileStat
-      ? `اگر کوڈ بیس کی بات کریں تو اس ریپوزٹری میں ${urduFileStat} موجود ہیں۔ پورا سورس کوڈ GitHub پر کھلا ہے۔`
-      : `اس کا پورا کوڈ بیس ${stackSpoken} کے ساتھ ترتیب دیا گیا ہے۔ پورا سورس کوڈ GitHub پر کھلا ہے۔`,
+    `اسی لیے میں نے ${shortTitle} تیار کیا۔ یہ پروجیکٹ ${stackSpoken} پر بنایا گیا ہے تاکہ روزمرہ کا کام ایک جگہ صاف اور منظم طریقے سے ہو سکے۔`,
+    `اس کا پورا ڈھانچہ ${stackSpoken} کے ساتھ صاف اور عملی انداز میں ترتیب دیا گیا ہے۔`,
     `مکمل پروجیکٹ اور میرا باقی کام دیکھنے کے لیے ${PORTFOLIO_CTA_DOMAIN} وزٹ کریں۔`,
   ];
 
@@ -864,74 +920,6 @@ export function buildFallbackScript(input: NarrationScriptInput): NarrationScrip
     estimatedDurationSec: estimateSpokenDurationSec(spokenScript, DEFAULT_SPEAKING_WPM),
     shots,
   };
-}
-
-interface GeminiResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
-  }>;
-  error?: { message?: string };
-}
-
-async function callGeminiScriptApi(
-  model: string,
-  apiKey: string,
-  systemPrompt: string,
-  contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
-  fetchFn: FetchLike,
-): Promise<string> {
-  const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-
-  let response: Response;
-  try {
-    response = await fetchFn(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.35,
-          responseMimeType: 'application/json',
-          responseSchema: GEMINI_SCRIPT_RESPONSE_SCHEMA,
-        },
-      }),
-    });
-  } catch (error) {
-    throw new Error(
-      `Gemini script API network error: ${redactErrorMessage(error, process.env, [apiKey])}`,
-    );
-  }
-
-  if (!response.ok) {
-    let details = '';
-    try {
-      const body = (await response.json()) as GeminiResponse;
-      if (body.error?.message) {
-        details = `: ${redactText(body.error.message, process.env, [apiKey])}`;
-      }
-    } catch {
-      // Ignore non-JSON errors
-    }
-    throw new Error(`Gemini script API failed with HTTP ${response.status}${details}`);
-  }
-
-  const payload = (await response.json()) as GeminiResponse;
-  const text = (payload.candidates?.[0]?.content?.parts ?? [])
-    .map((p) => (typeof p.text === 'string' ? p.text : ''))
-    .join('')
-    .trim();
-  if (!text) {
-    throw new Error('Gemini script API returned empty text.');
-  }
-  return text;
 }
 
 function normalizeRawScriptPayload(raw: unknown, expectedLang: VoiceLanguage): unknown {
@@ -1031,6 +1019,8 @@ export async function generateNarrationScript(
   const language = input.language ?? 'en';
   const normalizedInput: NarrationScriptInput = { ...input, language };
   const model = options.model?.trim() || DEFAULT_GEMINI_MODEL;
+  const fallbackModel =
+    options.fallbackModel !== undefined ? options.fallbackModel.trim() || undefined : getGeminiFallbackModel();
   const apiKey = options.apiKey?.trim();
   const fetchFn = options.fetchFn ?? fetch;
 
@@ -1038,6 +1028,7 @@ export async function generateNarrationScript(
     return {
       script: buildFallbackScript(normalizedInput),
       source: 'fallback',
+      scriptSource: 'template',
       model,
       attempts: 0,
       fallbackReason: 'GEMINI_API_KEY is not set; using deterministic fallback narration script.',
@@ -1047,28 +1038,52 @@ export async function generateNarrationScript(
   const voiceGuide = options.voiceGuide ?? (await loadVoiceGuide(options.voiceGuidePath));
   const systemPrompt = buildScriptSystemPrompt(language, voiceGuide);
   const userPrompt = buildScriptUserPrompt(normalizedInput);
+  const generationConfig = {
+    temperature: 0.35,
+    responseMimeType: 'application/json',
+    responseSchema: GEMINI_SCRIPT_RESPONSE_SCHEMA,
+  };
 
   const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [
     { role: 'user', parts: [{ text: userPrompt }] },
   ];
 
   let lastReason = 'Unknown Gemini script error';
+  let activeModel = model;
+  let usedFallbackModel = false;
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    let rawText: string;
+    let callRes: Awaited<ReturnType<typeof callGeminiWithRetry>>;
     try {
-      rawText = await callGeminiScriptApi(model, apiKey, systemPrompt, contents, fetchFn);
+      callRes = await callGeminiWithRetry({
+        label: 'script',
+        primaryModel: activeModel,
+        fallbackModel: usedFallbackModel ? undefined : fallbackModel,
+        apiKey,
+        systemPrompt,
+        contents,
+        generationConfig,
+        fetchFn,
+        retryOptions: options.retryOptions,
+      });
     } catch (error) {
       lastReason = redactErrorMessage(error, process.env, [apiKey]);
       return {
         script: buildFallbackScript(normalizedInput),
         source: 'fallback',
-        model,
+        scriptSource: 'template',
+        model: activeModel,
         attempts: attempt,
         fallbackReason: lastReason,
       };
     }
 
+    activeModel = callRes.model;
+    if (callRes.source === 'gemini-fallback-model') {
+      usedFallbackModel = true;
+    }
+
+    const rawText = callRes.text;
     let parsedJson: unknown;
     try {
       parsedJson = JSON.parse(rawText);
@@ -1094,7 +1109,8 @@ export async function generateNarrationScript(
       return {
         script: validated.data,
         source: 'gemini',
-        model,
+        scriptSource: usedFallbackModel ? 'gemini-fallback-model' : 'gemini',
+        model: activeModel,
         attempts: attempt,
       };
     }
@@ -1119,7 +1135,8 @@ export async function generateNarrationScript(
   return {
     script: buildFallbackScript(normalizedInput),
     source: 'fallback',
-    model,
+    scriptSource: 'template',
+    model: activeModel,
     attempts: 2,
     fallbackReason: lastReason,
   };

@@ -37,6 +37,8 @@ export interface DraftsReadyNotice {
   previewText: string;
   portraitUrl: string;
   landscapeUrl: string;
+  scriptSource?: 'gemini' | 'gemini-fallback-model' | 'template';
+  templateFallbackWarning?: boolean;
   variantSchedule?: readonly VariantScheduleSummary[];
   runUrl?: string;
   dryRun: boolean;
@@ -169,6 +171,11 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
 
   const lines = [
     `[social-autopilot] Drafts ready${notice.dryRun ? ' (DRY RUN)' : ' — approval needed'}`,
+    ...(notice.templateFallbackWarning || notice.scriptSource === 'template'
+      ? [
+          '⚠️ TEMPLATE FALLBACK: Narration script used deterministic template (cards allowed; video skipped unless FORCE_TEMPLATE_VIDEO=true).',
+        ]
+      : []),
     `Repo: ${notice.repoFullName}`,
     `Title: ${notice.cardTitle}`,
     `Tagline: ${notice.cardTagline}`,

@@ -1,83 +1,59 @@
 1
-00:00:00,000 --> 00:00:02,129
-Maine Wasooli kyun build kiya
+00:00:00,000 --> 00:00:01,745
+Freelancers ko payment collect
 
 2
-00:00:03,091 --> 00:00:04,762
-Aksar is workflow mein manual
+00:00:01,770 --> 00:00:03,287
+karne mein mushkil hoti hai
 
 3
-00:00:04,787 --> 00:00:06,206
-kaam aur setup time waste
+00:00:04,158 --> 00:00:05,978
+Pakistani freelancers aksar late
 
 4
-00:00:06,231 --> 00:00:08,079
-hota hai Provides a structured
+00:00:06,002 --> 00:00:07,845
+payments track karne aur WhatsApp
 
 5
-00:00:08,104 --> 00:00:09,751
-codebase for Wasooli without
+00:00:07,869 --> 00:00:09,172
+par clients ko follow up
 
 6
-00:00:09,776 --> 00:00:11,111
-relying on manual setup
+00:00:09,196 --> 00:00:10,801
+karne mein pareshan hote hain
 
 7
-00:00:11,853 --> 00:00:13,372
-Is liye maine Wasooli banaya
+00:00:11,830 --> 00:00:13,619
+Wasooli ek WhatsApp-first
 
 8
-00:00:13,944 --> 00:00:14,925
-Create PKR invoices in 60
+00:00:13,649 --> 00:00:15,648
+receivables copilot hai jo 60
 
 9
-00:00:14,942 --> 00:00:16,088
-seconds attach your Raast QR
+00:00:15,678 --> 00:00:17,828
+seconds mein PKR invoice banata
 
 10
-00:00:16,140 --> 00:00:17,582
-IBAN JazzCash or EasyPaisa details
+00:00:17,858 --> 00:00:20,084
+hai aur payment reminders bhejta
 
 11
-00:00:17,634 --> 00:00:18,571
-and get paid faster with
+00:00:20,114 --> 00:00:20,341
+hai
 
 12
-00:00:18,588 --> 00:00:19,302
-polite scheduled
+00:00:21,367 --> 00:00:24,332
+Is project mein Next.js TypeScript
 
 13
-00:00:19,935 --> 00:00:24,570
-Stack
+00:00:24,442 --> 00:00:26,416
+aur Supabase use hua hai
 
 14
-00:00:24,941 --> 00:00:28,649
-mein
+00:00:27,019 --> 00:00:29,413
+Mukammal tafselaat aur portfolio
 
 15
-00:00:29,463 --> 00:00:31,121
-Repo data ke mutabiq is
-
-16
-00:00:31,153 --> 00:00:32,973
-mein 169 tracked files in
-
-17
-00:00:33,005 --> 00:00:35,148
-the repository aur poora code
-
-18
-00:00:35,180 --> 00:00:36,574
-GitHub par open hai
-
-19
-00:00:37,170 --> 00:00:38,935
-Poora project aur mere baaki
-
-20
-00:00:38,963 --> 00:00:40,287
-builds dekhne ke liye
-
-21
-00:00:40,315 --> 00:00:42,020
-m-abdullah.me visit karein
+00:00:29,445 --> 00:00:31,950
+ke liye m-abdullah.me visit karein

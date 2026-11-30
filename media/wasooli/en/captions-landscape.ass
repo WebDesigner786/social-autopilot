@@ -1,0 +1,68 @@
+[Script Info]
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,DejaVu Sans,56,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,4,3,2,140,140,96,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.25,0:00:00.77,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Chasing{\r} late client payments manually is
+Dialogue: 0,0:00:00.77,0:00:01.07,Caption,,0,0,0,,Chasing {\c&H0045E6FF&\fscx108\fscy108}late{\r} client payments manually is
+Dialogue: 0,0:00:01.07,0:00:01.52,Caption,,0,0,0,,Chasing late {\c&H0045E6FF&\fscx108\fscy108}client{\r} payments manually is
+Dialogue: 0,0:00:01.52,0:00:02.11,Caption,,0,0,0,,Chasing late client {\c&H0045E6FF&\fscx108\fscy108}payments{\r} manually is
+Dialogue: 0,0:00:02.11,0:00:02.70,Caption,,0,0,0,,Chasing late client payments {\c&H0045E6FF&\fscx108\fscy108}manually{\r} is
+Dialogue: 0,0:00:02.70,0:00:02.84,Caption,,0,0,0,,Chasing late client payments manually {\c&H0045E6FF&\fscx108\fscy108}is{\r}
+Dialogue: 0,0:00:02.86,0:00:04.09,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}exhausting{\r} I spent too much time
+Dialogue: 0,0:00:04.09,0:00:04.33,Caption,,0,0,0,,exhausting {\c&H0045E6FF&\fscx108\fscy108}I{\r} spent too much time
+Dialogue: 0,0:00:04.33,0:00:04.86,Caption,,0,0,0,,exhausting I {\c&H0045E6FF&\fscx108\fscy108}spent{\r} too much time
+Dialogue: 0,0:00:04.86,0:00:05.19,Caption,,0,0,0,,exhausting I spent {\c&H0045E6FF&\fscx108\fscy108}too{\r} much time
+Dialogue: 0,0:00:05.19,0:00:05.62,Caption,,0,0,0,,exhausting I spent too {\c&H0045E6FF&\fscx108\fscy108}much{\r} time
+Dialogue: 0,0:00:05.62,0:00:06.01,Caption,,0,0,0,,exhausting I spent too much {\c&H0045E6FF&\fscx108\fscy108}time{\r}
+Dialogue: 0,0:00:06.05,0:00:06.97,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}following{\r} up on WhatsApp without a
+Dialogue: 0,0:00:06.97,0:00:07.21,Caption,,0,0,0,,following {\c&H0045E6FF&\fscx108\fscy108}up{\r} on WhatsApp without a
+Dialogue: 0,0:00:07.21,0:00:07.44,Caption,,0,0,0,,following up {\c&H0045E6FF&\fscx108\fscy108}on{\r} WhatsApp without a
+Dialogue: 0,0:00:07.44,0:00:08.26,Caption,,0,0,0,,following up on {\c&H0045E6FF&\fscx108\fscy108}WhatsApp{\r} without a
+Dialogue: 0,0:00:08.26,0:00:08.99,Caption,,0,0,0,,following up on WhatsApp {\c&H0045E6FF&\fscx108\fscy108}without{\r} a
+Dialogue: 0,0:00:08.99,0:00:09.18,Caption,,0,0,0,,following up on WhatsApp without {\c&H0045E6FF&\fscx108\fscy108}a{\r}
+Dialogue: 0,0:00:09.22,0:00:10.24,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}structured{\r} workflow I built Wasooli to
+Dialogue: 0,0:00:10.24,0:00:11.77,Caption,,0,0,0,,structured {\c&H0045E6FF&\fscx108\fscy108}workflow{\r} I built Wasooli to
+Dialogue: 0,0:00:11.77,0:00:12.05,Caption,,0,0,0,,structured workflow {\c&H0045E6FF&\fscx108\fscy108}I{\r} built Wasooli to
+Dialogue: 0,0:00:12.05,0:00:12.68,Caption,,0,0,0,,structured workflow I {\c&H0045E6FF&\fscx108\fscy108}built{\r} Wasooli to
+Dialogue: 0,0:00:12.68,0:00:13.55,Caption,,0,0,0,,structured workflow I built {\c&H0045E6FF&\fscx108\fscy108}Wasooli{\r} to
+Dialogue: 0,0:00:13.55,0:00:13.78,Caption,,0,0,0,,structured workflow I built Wasooli {\c&H0045E6FF&\fscx108\fscy108}to{\r}
+Dialogue: 0,0:00:13.83,0:00:14.57,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}create{\r} invoices in 60 seconds and
+Dialogue: 0,0:00:14.57,0:00:15.55,Caption,,0,0,0,,create {\c&H0045E6FF&\fscx108\fscy108}invoices{\r} in 60 seconds and
+Dialogue: 0,0:00:15.55,0:00:15.83,Caption,,0,0,0,,create invoices {\c&H0045E6FF&\fscx108\fscy108}in{\r} 60 seconds and
+Dialogue: 0,0:00:15.83,0:00:16.11,Caption,,0,0,0,,create invoices in {\c&H0045E6FF&\fscx108\fscy108}60{\r} seconds and
+Dialogue: 0,0:00:16.11,0:00:16.97,Caption,,0,0,0,,create invoices in 60 {\c&H0045E6FF&\fscx108\fscy108}seconds{\r} and
+Dialogue: 0,0:00:16.97,0:00:17.32,Caption,,0,0,0,,create invoices in 60 seconds {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:17.37,0:00:18.12,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}manage{\r} scheduled follow-ups The app uses
+Dialogue: 0,0:00:18.12,0:00:19.21,Caption,,0,0,0,,manage {\c&H0045E6FF&\fscx108\fscy108}scheduled{\r} follow-ups The app uses
+Dialogue: 0,0:00:19.21,0:00:21.02,Caption,,0,0,0,,manage scheduled {\c&H0045E6FF&\fscx108\fscy108}follow-ups{\r} The app uses
+Dialogue: 0,0:00:21.02,0:00:21.48,Caption,,0,0,0,,manage scheduled follow-ups {\c&H0045E6FF&\fscx108\fscy108}The{\r} app uses
+Dialogue: 0,0:00:21.48,0:00:21.93,Caption,,0,0,0,,manage scheduled follow-ups The {\c&H0045E6FF&\fscx108\fscy108}app{\r} uses
+Dialogue: 0,0:00:21.93,0:00:22.46,Caption,,0,0,0,,manage scheduled follow-ups The app {\c&H0045E6FF&\fscx108\fscy108}uses{\r}
+Dialogue: 0,0:00:22.52,0:00:23.61,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Next.js{\r} TypeScript Supabase and Vitest
+Dialogue: 0,0:00:23.61,0:00:25.10,Caption,,0,0,0,,Next.js {\c&H0045E6FF&\fscx108\fscy108}TypeScript{\r} Supabase and Vitest
+Dialogue: 0,0:00:25.10,0:00:26.33,Caption,,0,0,0,,Next.js TypeScript {\c&H0045E6FF&\fscx108\fscy108}Supabase{\r} and Vitest
+Dialogue: 0,0:00:26.33,0:00:26.78,Caption,,0,0,0,,Next.js TypeScript Supabase {\c&H0045E6FF&\fscx108\fscy108}and{\r} Vitest
+Dialogue: 0,0:00:26.78,0:00:27.58,Caption,,0,0,0,,Next.js TypeScript Supabase and {\c&H0045E6FF&\fscx108\fscy108}Vitest{\r}
+Dialogue: 0,0:00:27.63,0:00:28.22,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}with{\r} Raast QR links Check out
+Dialogue: 0,0:00:28.22,0:00:28.94,Caption,,0,0,0,,with {\c&H0045E6FF&\fscx108\fscy108}Raast{\r} QR links Check out
+Dialogue: 0,0:00:28.94,0:00:29.26,Caption,,0,0,0,,with Raast {\c&H0045E6FF&\fscx108\fscy108}QR{\r} links Check out
+Dialogue: 0,0:00:29.26,0:00:30.47,Caption,,0,0,0,,with Raast QR {\c&H0045E6FF&\fscx108\fscy108}links{\r} Check out
+Dialogue: 0,0:00:30.47,0:00:30.90,Caption,,0,0,0,,with Raast QR links {\c&H0045E6FF&\fscx108\fscy108}Check{\r} out
+Dialogue: 0,0:00:30.90,0:00:31.14,Caption,,0,0,0,,with Raast QR links Check {\c&H0045E6FF&\fscx108\fscy108}out{\r}
+Dialogue: 0,0:00:31.17,0:00:31.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}the{\r} live app and my portfolio
+Dialogue: 0,0:00:31.45,0:00:31.80,Caption,,0,0,0,,the {\c&H0045E6FF&\fscx108\fscy108}live{\r} app and my portfolio
+Dialogue: 0,0:00:31.80,0:00:32.07,Caption,,0,0,0,,the live {\c&H0045E6FF&\fscx108\fscy108}app{\r} and my portfolio
+Dialogue: 0,0:00:32.07,0:00:32.34,Caption,,0,0,0,,the live app {\c&H0045E6FF&\fscx108\fscy108}and{\r} my portfolio
+Dialogue: 0,0:00:32.34,0:00:32.53,Caption,,0,0,0,,the live app and {\c&H0045E6FF&\fscx108\fscy108}my{\r} portfolio
+Dialogue: 0,0:00:32.53,0:00:33.24,Caption,,0,0,0,,the live app and my {\c&H0045E6FF&\fscx108\fscy108}portfolio{\r}
+Dialogue: 0,0:00:33.28,0:00:33.47,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}at{\r} m-abdullah.me
+Dialogue: 0,0:00:33.47,0:00:34.50,Caption,,0,0,0,,at {\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me{\r}

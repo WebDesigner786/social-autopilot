@@ -1,0 +1,164 @@
+{
+  "dryRun": false,
+  "repoName": "wasooli",
+  "variantSubdir": "en",
+  "language": "en",
+  "captionScriptMode": "english",
+  "captureMode": "live-playwright",
+  "voice": {
+    "audioPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\voice.mp3",
+    "language": "en",
+    "requestedMode": "gemini-tts",
+    "provider": "gemini-tts",
+    "voice": "gemini-3.8-flash-tts:Charon",
+    "model": "gemini-3.8-flash-tts",
+    "rate": "default",
+    "pitch": "default",
+    "spokenTextHash": "53c6babc4b189edc566a6db0",
+    "cacheHit": false,
+    "fallbackUsed": false,
+    "fallbackReasons": []
+  },
+  "scriptSource": "gemini",
+  "slideLayouts": {
+    "vertical": [
+      {
+        "slideKey": "intro-vertical",
+        "orientation": "vertical",
+        "width": 1080,
+        "height": 1920,
+        "contentBounds": {
+          "x": 84,
+          "y": 156,
+          "width": 912,
+          "height": 1057
+        },
+        "zoomedBounds": {
+          "x": 56.64,
+          "y": 107.76,
+          "width": 966.72,
+          "height": 1120.42
+        },
+        "captionZone": {
+          "x": 70,
+          "y": 1290,
+          "width": 920,
+          "height": 270
+        },
+        "captionClearancePx": 61.8,
+        "minEdgeMarginAtMaxZoomPx": 56.6
+      },
+      {
+        "slideKey": "outro-vertical",
+        "orientation": "vertical",
+        "width": 1080,
+        "height": 1920,
+        "contentBounds": {
+          "x": 256,
+          "y": 397,
+          "width": 569,
+          "height": 572
+        },
+        "zoomedBounds": {
+          "x": 238.96,
+          "y": 363.22,
+          "width": 603.14,
+          "height": 606.32
+        },
+        "captionZone": {
+          "x": 70,
+          "y": 1290,
+          "width": 920,
+          "height": 270
+        },
+        "captionClearancePx": 320.5,
+        "minEdgeMarginAtMaxZoomPx": 237.9
+      }
+    ],
+    "landscape": [
+      {
+        "slideKey": "intro-landscape",
+        "orientation": "landscape",
+        "width": 1920,
+        "height": 1080,
+        "contentBounds": {
+          "x": 110,
+          "y": 74,
+          "width": 1700,
+          "height": 655
+        },
+        "zoomedBounds": {
+          "x": 59,
+          "y": 46.04,
+          "width": 1802,
+          "height": 694.3
+        },
+        "captionZone": {
+          "x": 120,
+          "y": 780,
+          "width": 1680,
+          "height": 220
+        },
+        "captionClearancePx": 39.7,
+        "minEdgeMarginAtMaxZoomPx": 46
+      },
+      {
+        "slideKey": "outro-landscape",
+        "orientation": "landscape",
+        "width": 1920,
+        "height": 1080,
+        "contentBounds": {
+          "x": 725,
+          "y": 183,
+          "width": 472,
+          "height": 434
+        },
+        "zoomedBounds": {
+          "x": 710.9,
+          "y": 161.58,
+          "width": 500.32,
+          "height": 460.04
+        },
+        "captionZone": {
+          "x": 120,
+          "y": 780,
+          "width": 1680,
+          "height": 220
+        },
+        "captionClearancePx": 158.4,
+        "minEdgeMarginAtMaxZoomPx": 161.6
+      }
+    ]
+  },
+  "musicTrack": "pulse-minimal.wav",
+  "avatarClipUsed": false,
+  "vertical": {
+    "kind": "vertical",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\vertical.mp4",
+    "width": 1080,
+    "height": 1920,
+    "durationSec": 37.23,
+    "bytes": 3681975
+  },
+  "landscape": {
+    "kind": "landscape",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\landscape.mp4",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 37.23,
+    "bytes": 3545864
+  },
+  "teaser": {
+    "kind": "teaser",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\teaser-15s.mp4",
+    "width": 1080,
+    "height": 1920,
+    "durationSec": 15,
+    "bytes": 1091739
+  },
+  "verticalAssPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\captions-vertical.ass",
+  "landscapeAssPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\captions-landscape.ass",
+  "captionTextPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\caption.txt",
+  "captionJsonPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\caption.json",
+  "manifestPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\video.json"
+}

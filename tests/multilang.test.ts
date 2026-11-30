@@ -535,6 +535,7 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
         videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
         skipCapture: true,
         noAi: true,
+        forceTemplateVideo: true,
         ttsBudget: budget1,
         providersByLang: {
           en: [enEdge],
@@ -557,6 +558,13 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
       'https://webdesigner786.github.io/social-autopilot/media/wasooli/ur/vertical.mp4',
     );
     expect(run1.variants.ur?.captionScriptMode).toBe('urdu-script');
+    expect(run1.variants.en?.scriptSource).toBe('template');
+    expect(run1.variants.ur?.scriptSource).toBe('template');
+
+    const enVideoManifest = JSON.parse(
+      await readFile(path.join(mediaDir, 'wasooli', 'en', 'video.json'), 'utf8'),
+    ) as { scriptSource?: string };
+    expect(enVideoManifest.scriptSource).toBe('template');
 
     // Verify self-contained files in media/wasooli/en/ and media/wasooli/ur/
     for (const lang of ['en', 'ur'] as const) {
@@ -598,6 +606,7 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
         videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
         skipCapture: true,
         noAi: true,
+        forceTemplateVideo: true,
         ttsBudget: budget2,
         providersByLang: { en: [enEdge], ur: [urGemini] },
         runCommand: ffmpegRunner,
@@ -667,6 +676,7 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
         videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
         skipCapture: true,
         noAi: true,
+        forceTemplateVideo: true,
         providersByLang: {
           en: [makeMockTtsProvider('edge-tts', 'en-US-AndrewNeural')],
           ur: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
@@ -755,6 +765,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
       ENABLE_FACEBOOK: 'true',
       ENABLE_INSTAGRAM: 'true',
       ENABLE_X: 'false',
+      FORCE_TEMPLATE_VIDEO: 'true',
       LANG_PLAN: '{"linkedin":["en"],"facebook":["ur"],"instagram":["ur"]}',
       SECOND_WAVE_PLATFORMS: 'facebook,instagram',
       SECOND_WAVE_DELAY_HOURS: '24',
@@ -1067,5 +1078,125 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     expect(videoYml).toContain('MAX_TTS_CALLS_PER_RUN:');
     expect(videoYml).toContain('URDU_CAPTION_SCRIPT:');
     expect(videoYml).toContain('timeout-minutes: 20');
+  });
+
+  it('records scriptSource="template" in drafts.json, allows cards, blocks video render/publish without FORCE_TEMPLATE_VIDEO=true, and warns in summary + Telegram', async () => {
+    const dir = await makeTempDir();
+    const statePath = path.join(dir, 'state', 'posted.json');
+    const draftsPath = path.join(dir, 'drafts.json');
+    const cardsDir = path.join(dir, 'cards');
+    const mediaDir = path.join(dir, 'media');
+    const summaryPath = path.join(dir, 'summary.md');
+
+    await saveState(statePath, {
+      '100': { name: 'old-repo', announcedAt: '2026-11-01T00:00:00.000Z' },
+    });
+
+    const repo = makeGitHubRepo();
+    const fetchFn = makeMockGitHubFetch([repo]);
+
+    const telegramMessages: string[] = [];
+    const notifyFetchFn = vi.fn<typeof fetch>(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body)) as { text: string };
+      telegramMessages.push(parsed.text);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    let ffmpegCalls = 0;
+    const ffmpegRunner = createMockVideoFfmpegRunner({
+      onCall: () => {
+        ffmpegCalls += 1;
+      },
+    });
+
+    const env: NodeJS.ProcessEnv = {
+      ENABLE_LINKEDIN: 'true',
+      ENABLE_FACEBOOK: 'true',
+      ENABLE_INSTAGRAM: 'false',
+      ENABLE_X: 'false',
+      LANG_PLAN: '{"linkedin":["en"],"facebook":["ur"]}',
+      SECOND_WAVE_PLATFORMS: 'none',
+      TELEGRAM_BOT_TOKEN: '12345:AAFakeBotToken',
+      TELEGRAM_CHAT_ID: '99999',
+    };
+
+    const prep = await runPrepare({
+      username: 'WebDesigner786',
+      statePath,
+      draftsPath,
+      cardsDir,
+      mediaDir,
+      briefsDir: path.join(dir, 'briefs'),
+      cardsRepo: 'WebDesigner786/social-autopilot',
+      cardsBranch: 'main',
+      dryRun: false,
+      renderVideos: true,
+      skipCapture: true,
+      nowIso: '2026-11-30T10:00:00.000Z',
+      env,
+      fetchFn,
+      notifyFetchFn,
+      providersByLang: {
+        en: [makeMockTtsProvider('edge-tts', 'en-US-AndrewNeural')],
+        ur: [makeMockTtsProvider('gemini-tts', 'Charon')],
+      },
+      runCommand: ffmpegRunner,
+      stepSummaryPath: summaryPath,
+      logger: () => {},
+    });
+
+    expect(prep.hasDraft).toBe(true);
+    // Videos must NOT be rendered when scriptSource is "template" and FORCE_TEMPLATE_VIDEO is unset
+    expect(ffmpegCalls).toBe(0);
+
+    const draftItem = prep.drafts.items[0]!;
+    expect(draftItem.scriptSource).toBe('template');
+    expect(draftItem.cards.portrait.filePath).toBeTruthy();
+    expect(draftItem.videos).toBeUndefined();
+    expect(draftItem.languagePlan?.variants.en?.scriptSource).toBe('template');
+    expect(draftItem.languagePlan?.variants.en?.status).toBe('cards-only');
+    expect(draftItem.languagePlan?.variants.en?.videos).toBeUndefined();
+
+    const summaryText = await readFile(summaryPath, 'utf8');
+    expect(summaryText).toContain('TEMPLATE FALLBACK');
+    expect(summaryText).toContain('**Script Source:** `template`');
+
+    const draftsTelegram = telegramMessages.find((m) => m.includes('Drafts ready'));
+    expect(draftsTelegram).toBeDefined();
+    expect(draftsTelegram).toContain('TEMPLATE FALLBACK');
+
+    // Publishing must still allow cards, with zero video payloads attached
+    const publishedPayloads: PlatformPostPayload[] = [];
+    const mockPlatforms: PlatformPublisher[] = ALL_PLATFORMS.map((base) => ({
+      name: base.name,
+      envFlag: base.envFlag,
+      isEnabled: (e) => base.isEnabled(e),
+      async publish(payload, opts) {
+        publishedPayloads.push(payload);
+        return {
+          status: 'ok',
+          dryRun: opts.dryRun,
+          format: 'image',
+          detail: 'mock published card',
+        };
+      },
+    }));
+
+    const pub = await runPublish({
+      statePath,
+      draftsPath,
+      dryRun: false,
+      env,
+      platforms: mockPlatforms,
+      notifyFetchFn,
+      logger: () => {},
+    });
+    expect(pub.hasFailures).toBe(false);
+    expect(publishedPayloads.length).toBeGreaterThanOrEqual(2);
+    for (const p of publishedPayloads) {
+      expect(p.verticalVideo).toBeUndefined();
+      expect(p.landscapeVideo).toBeUndefined();
+      expect(p.portraitImageUrl).toBeTruthy();
+    }
   });
 });

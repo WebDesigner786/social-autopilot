@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "repoName": "wasooli",
+  "language": "en",
+  "captionScriptMode": "english",
+  "spokenScript": "Chasing late client payments manually is exhausting. As a developer, I spent too much time tracking unpaid invoices and following up on WhatsApp without a structured workflow. I built Wasooli, a WhatsApp-first receivables copilot for Pakistani freelancers to create invoices in 60 seconds and manage scheduled follow-ups. The app is built with Next.js, TypeScript, Tailwind CSS, Supabase, Zod, and Vitest, featuring Raast QR and payment sharing links. Check out the live app and my portfolio at m-abdullah.me.",
+  "captionScript": "Chasing late client payments manually is exhausting. I spent too much time following up on WhatsApp without a structured workflow. I built Wasooli to create invoices in 60 seconds and manage scheduled follow-ups. The app uses Next.js, TypeScript, Supabase, and Vitest with Raast QR links. Check out the live app and my portfolio at m-abdullah.me.",
+  "platforms": {}
+}

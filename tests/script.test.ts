@@ -282,16 +282,84 @@ describe('generateNarrationScript with Gemini & retry', () => {
     });
 
     expect(result.source).toBe('gemini');
+    expect(result.scriptSource).toBe('gemini');
     expect(result.attempts).toBe(2);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(result.script.fullScript).toContain(PORTFOLIO_CTA_DOMAIN);
   });
 
-  it('falls back cleanly when GEMINI_API_KEY is unset', async () => {
+  it('falls back cleanly when GEMINI_API_KEY is unset and records scriptSource="template"', async () => {
     const result = await generateNarrationScript(input);
     expect(result.source).toBe('fallback');
+    expect(result.scriptSource).toBe('template');
     expect(result.attempts).toBe(0);
     expect(result.script.shots.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('records scriptSource="gemini-fallback-model" when secondary model succeeds after primary 503s', async () => {
+    const valid = buildFallbackScript(input);
+    const { fullScript: _f, estimatedDurationSec: _d, ...validPayload } = valid;
+    let calls = 0;
+    const fetchFn = vi.fn<typeof fetch>(async () => {
+      calls += 1;
+      if (calls <= 2) {
+        return new Response(JSON.stringify({ error: { message: 'Overloaded' } }), { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(validPayload) }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const result = await generateNarrationScript(input, {
+      apiKey: 'fake-key',
+      model: 'gemini-3.5-flash-lite',
+      fallbackModel: 'gemini-3.6-flash',
+      voiceGuide: 'First person, factual, no hype.',
+      fetchFn,
+      retryOptions: { maxAttempts: 2, sleepFn: async () => {}, logger: () => {} },
+    });
+
+    expect(result.source).toBe('gemini');
+    expect(result.scriptSource).toBe('gemini-fallback-model');
+    expect(result.model).toBe('gemini-3.6-flash');
+  });
+
+  it('keeps template fallback scripts clean: no cross-language pasting, no mid-sentence cuts, and no repo stats', () => {
+    const briefWithRepoStats = {
+      ...SAMPLE_BRIEF,
+      oneLiner: 'Create PKR invoices in 60 seconds and send polite WhatsApp reminders to clients.',
+      problem: 'Freelancers waste hours manually chasing overdue client invoices across chat threads.',
+      keyNumbers: ['169 tracked files in the repository', 'Language breakdown: TypeScript (93%)'],
+    };
+
+    const enScript = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: briefWithRepoStats,
+      language: 'en',
+    });
+    expect(enScript.fullScript).not.toMatch(/tracked files|169|repository data|language breakdown/i);
+    expect(validateNarrationScript(enScript, { repoName: 'wasooli', homepageUrl: 'https://wasooli-gold.vercel.app', brief: briefWithRepoStats, language: 'en' }).success).toBe(true);
+
+    const urScript = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: briefWithRepoStats,
+      language: 'ur',
+    });
+    // Must never paste raw English brief sentences into Roman Urdu or Urdu script
+    expect(urScript.captionScript).not.toContain('Create PKR invoices in 60 seconds');
+    expect(urScript.captionScript).not.toContain('Freelancers waste hours');
+    expect(urScript.spokenScript).not.toContain('Create PKR invoices');
+    // Must never cut sentences mid-way (e.g. "Stack mein.")
+    expect(urScript.captionScript).not.toMatch(/\bStack mein\./i);
+    // Must never mention repo statistics (tracked files / فائلز)
+    expect(urScript.captionScript).not.toMatch(/tracked files|169|repo data/i);
+    expect(urScript.spokenScript).not.toMatch(/169|فائلز/);
+    expect(validateNarrationScript(urScript, { repoName: 'wasooli', homepageUrl: 'https://wasooli-gold.vercel.app', brief: briefWithRepoStats, language: 'ur' }).success).toBe(true);
   });
 });
 

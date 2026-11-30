@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { ProjectBrief } from './brief.js';
 import { sanitizeRepoSlug } from './card.js';
 import type { GeneratedCopy } from './copy.js';
+import type { GeminiRetryOptions } from './gemini.js';
 import type { FetchLike } from './github.js';
 import {
   getAlternateVariantLang,
@@ -15,6 +16,7 @@ import { redactErrorMessage } from './redact.js';
 import {
   generateNarrationScript,
   type NarrationScript,
+  type ScriptSource,
 } from './script.js';
 import {
   captureLiveSiteVideos,
@@ -65,7 +67,9 @@ export interface VariantVideoSet {
 
 export interface VariantRenderArtifact {
   lang: VariantLang;
-  status: 'ready' | 'fallback' | 'failed';
+  status: 'ready' | 'fallback' | 'failed' | 'cards-only';
+  scriptSource?: ScriptSource;
+  scriptFallbackReason?: string;
   captionScriptMode?: CaptionScriptMode;
   captionFallbackReason?: string;
   voiceProvider?: string;
@@ -199,6 +203,7 @@ export async function discoverVariantVideos(
   videoBaseUrl: string,
 ): Promise<{
   videos?: VariantVideoSet;
+  scriptSource?: ScriptSource;
   captionScriptMode?: CaptionScriptMode;
   captionFallbackReason?: string;
   captionTextPath?: string;
@@ -257,6 +262,7 @@ export async function discoverVariantVideos(
         ...(l ? { landscape: l } : {}),
         ...(t ? { teaser: t } : {}),
       },
+      scriptSource: manifest?.scriptSource,
       captionScriptMode: manifest?.captionScriptMode,
       captionFallbackReason: manifest?.captionFallbackReason,
       captionTextPath,
@@ -378,6 +384,10 @@ export interface RenderLanguageVariantsOptions {
   noAi?: boolean;
   geminiApiKey?: string;
   geminiModel?: string;
+  geminiFallbackModel?: string;
+  geminiRetryOptions?: GeminiRetryOptions;
+  /** When true, allows rendering video even when narration script fell back to deterministic template */
+  forceTemplateVideo?: boolean;
   providerMode?: VoiceProviderMode;
   providerEn?: VoiceProviderMode;
   providerUr?: VoiceProviderMode;
@@ -507,9 +517,29 @@ export async function renderLanguageVariants(
           {
             apiKey: options.noAi ? undefined : options.geminiApiKey,
             model: options.geminiModel,
+            fallbackModel: options.geminiFallbackModel,
             fetchFn: options.fetchFn,
+            retryOptions: options.geminiRetryOptions,
           },
         );
+
+        if (scriptRes.scriptSource === 'template' && !options.forceTemplateVideo) {
+          const reason =
+            scriptRes.fallbackReason ?? 'Gemini unavailable; narration fell back to template.';
+          options.onProgress?.(
+            `[variant:${lang}] TEMPLATE FALLBACK: skipping video render (${reason}). Set FORCE_TEMPLATE_VIDEO=true to override; cards remain enabled.`,
+          );
+          variants[lang] = {
+            lang,
+            status: 'cards-only',
+            scriptSource: 'template',
+            scriptFallbackReason: reason,
+            fallbackToCarousel: true,
+            captionsByPlatform,
+            error: `TEMPLATE FALLBACK: video skipped because narration script used deterministic template (${reason})`,
+          };
+          continue;
+        }
 
         const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
           mediaDir,
@@ -560,6 +590,7 @@ export async function renderLanguageVariants(
             urduCaptionWords,
             captionTextByPlatform: captionsByPlatform,
             voice: voiceProvenance,
+            scriptSource: scriptRes.scriptSource,
           },
           {
             mediaDir,
@@ -616,6 +647,8 @@ export async function renderLanguageVariants(
         variants[lang] = {
           lang,
           status: 'ready',
+          scriptSource: scriptRes.scriptSource,
+          ...(scriptRes.fallbackReason ? { scriptFallbackReason: scriptRes.fallbackReason } : {}),
           captionScriptMode: videoRes.captionScriptMode,
           ...(videoRes.captionFallbackReason ? { captionFallbackReason: videoRes.captionFallbackReason } : {}),
           voiceProvider,

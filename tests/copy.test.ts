@@ -284,10 +284,13 @@ describe('generateCopy', () => {
     const httpErrResult = await generateCopy(input, {
       apiKey: 'secret-key',
       fetchFn,
+      retryOptions: { maxAttempts: 1, sleepFn: async () => {}, logger: () => {} },
     });
     expect(httpErrResult.source).toBe('fallback');
     expect(httpErrResult.attempts).toBe(1);
     expect(httpErrResult.fallbackReason).toContain('HTTP 503');
     expect(httpErrResult.fallbackReason).not.toContain('secret-key');
+    expect(httpErrResult.copy.facebookRomanUrdu).not.toContain(input.description!);
+    expect(httpErrResult.copy.instagramRomanUrdu).not.toContain(input.description!);
   });
 });

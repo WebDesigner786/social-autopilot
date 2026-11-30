@@ -1,0 +1,51 @@
+1
+00:00:00,000 --> 00:00:01,830
+Chasing late client payments
+
+2
+00:00:01,858 --> 00:00:03,311
+manually is exhausting
+
+3
+00:00:03,844 --> 00:00:05,761
+I spent too much time
+
+4
+00:00:05,800 --> 00:00:08,697
+following up on WhatsApp without
+
+5
+00:00:08,736 --> 00:00:10,772
+a structured workflow
+
+6
+00:00:11,522 --> 00:00:14,274
+I built Wasooli to create
+
+7
+00:00:14,321 --> 00:00:17,073
+invoices in 60 seconds and
+
+8
+00:00:17,120 --> 00:00:20,123
+manage scheduled follow-ups
+
+9
+00:00:20,773 --> 00:00:24,691
+The app uses Next.js TypeScript
+
+10
+00:00:24,851 --> 00:00:28,635
+Supabase and Vitest with Raast
+
+11
+00:00:28,688 --> 00:00:29,675
+QR links
+
+12
+00:00:30,223 --> 00:00:31,784
+Check out the live app
+
+13
+00:00:31,816 --> 00:00:34,251
+and my portfolio at m-abdullah.me

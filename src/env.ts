@@ -88,6 +88,15 @@ export function getGeminiModel(env: NodeJS.ProcessEnv = process.env): string {
   return env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
 }
 
+export function getGeminiFallbackModel(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.GEMINI_FALLBACK_MODEL?.trim();
+  return raw ? raw : undefined;
+}
+
+export function isForceTemplateVideo(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.FORCE_TEMPLATE_VIDEO?.trim().toLowerCase() === 'true';
+}
+
 export function getCardsRepo(env: NodeJS.ProcessEnv = process.env): string {
   return env.CARDS_REPO?.trim() || DEFAULT_CARDS_REPO;
 }

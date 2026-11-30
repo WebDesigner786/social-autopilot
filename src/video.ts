@@ -29,7 +29,7 @@ import {
   validateOwnedScreenshotTarget,
 } from './screenshot.js';
 import type { FetchLike } from './github.js';
-import type { NarrationScript, VoiceLanguage } from './script.js';
+import type { NarrationScript, ScriptSource, VoiceLanguage } from './script.js';
 import {
   assertNoEllipsis,
   assertSlideBoundsClearOfCaptions,
@@ -1739,6 +1739,8 @@ export interface RenderRepoVideosInput {
   captionTextByPlatform?: Partial<Record<string, string>>;
   /** Provenance of the voiceover audio (provider, voice, model, cache hit, fallback reasons) saved in video.json */
   voice?: VoiceProvenance;
+  /** Source of the narration script (gemini | gemini-fallback-model | template) saved in video.json */
+  scriptSource?: ScriptSource;
 }
 
 export interface RenderRepoVideosOptions {
@@ -1788,6 +1790,8 @@ export interface RenderRepoVideosResult {
   captureFallbackReason?: string;
   /** Provenance of the voiceover audio used for this video (stored in video.json, secret-free) */
   voice?: VoiceProvenance;
+  /** Source of the narration script (gemini | gemini-fallback-model | template) stored in video.json */
+  scriptSource?: ScriptSource;
   /** Measured layout & caption-zone clearance telemetry for intro/outro and dedicated fallback slides */
   slideLayouts?: {
     vertical: MeasuredSlideLayout[];
@@ -2020,6 +2024,7 @@ export async function renderRepoVideos(
           ? 'No homepage URL configured'
           : undefined,
       ...(voiceProvenance ? { voice: voiceProvenance } : {}),
+      ...(input.scriptSource ? { scriptSource: input.scriptSource } : {}),
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
       avatarClipUsed: Boolean(avatarClipPath),
       vertical: {
@@ -2401,6 +2406,7 @@ export async function renderRepoVideos(
       captureMode: capture.usedFallback ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: capture.fallbackReason,
       ...(voiceProvenance ? { voice: voiceProvenance } : {}),
+      ...(input.scriptSource ? { scriptSource: input.scriptSource } : {}),
       slideLayouts: {
         vertical: verticalSlideMeasurements,
         landscape: landscapeSlideMeasurements,

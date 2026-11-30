@@ -20,6 +20,7 @@ import {
   getCardsRepo,
   getFfmpegPath,
   getGeminiApiKey,
+  getGeminiFallbackModel,
   getGeminiModel,
   getGeminiTtsModel,
   getGeminiTtsVoice,
@@ -52,6 +53,7 @@ import {
   getVoiceProviderUrEnv,
   getVoiceRate,
   isDryRun,
+  isForceTemplateVideo,
   isForceVoice,
   isRenderVideosEnabled,
   loadDotEnv,
@@ -102,6 +104,7 @@ import {
   type QueueItem,
 } from './queue.js';
 import { redactErrorMessage, redactText } from './redact.js';
+import { SCRIPT_SOURCES, type ScriptSource } from './script.js';
 import {
   DEFAULT_POSTING_TIMEZONE,
   formatLocalDateTime,
@@ -182,6 +185,8 @@ const variantVideoSetSchema = z.object({
 const variantDraftMetaSchema = z.object({
   lang: z.enum(VARIANT_LANGS),
   status: z.enum(['ready', 'fallback', 'failed', 'cards-only']),
+  scriptSource: z.enum(SCRIPT_SOURCES).optional(),
+  scriptFallbackReason: z.string().optional(),
   captionScriptMode: z.enum(['english', 'urdu-script', 'roman-ur', 'roman-ur-fallback']).optional(),
   captionFallbackReason: z.string().optional(),
   voiceProvider: z.string().optional(),
@@ -244,6 +249,7 @@ const draftItemSchema = z.object({
   copySource: z.enum(['gemini', 'fallback']),
   copyModel: z.string().min(1),
   copyFallbackReason: z.string().optional(),
+  scriptSource: z.enum(SCRIPT_SOURCES).optional(),
   copy: z.object({
     linkedin: z.string().min(1),
     facebook: z.string().min(1),
@@ -471,15 +477,33 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
   }
 
   for (const item of drafts.items) {
+    const hasTemplateFallback =
+      item.scriptSource === 'template' ||
+      Object.values(item.languagePlan?.variants ?? {}).some((v) => v?.scriptSource === 'template');
+    const hasAnyVideo =
+      Boolean(item.videos?.vertical || item.videos?.landscape || item.videos?.teaser) ||
+      Object.values(item.languagePlan?.variants ?? {}).some((v) =>
+        Boolean(v?.videos?.vertical || v?.videos?.landscape || v?.videos?.teaser),
+      );
+
     lines.push(
       '',
       `### Candidate: \`${item.repo.fullName}\``,
       '',
+      ...(hasTemplateFallback
+        ? [
+            hasAnyVideo
+              ? '> **WARNING — TEMPLATE FALLBACK:** Narration script used the deterministic template (`FORCE_TEMPLATE_VIDEO=true` override active).'
+              : '> **WARNING — TEMPLATE FALLBACK:** Narration script fell back to the deterministic template. Branded cards remain enabled, and video rendering/publishing is skipped unless `FORCE_TEMPLATE_VIDEO=true` is set.',
+            '',
+          ]
+        : []),
       `- **Selection reason:** \`${item.selectionReason}\``,
       `- **Repository:** ${item.repo.htmlUrl}`,
       `- **Live URL:** ${item.repo.liveUrl ?? '_None (using GitHub repository URL)_'}`,
       `- **Primary Link:** ${item.repo.primaryLink}`,
       `- **Copy Source:** \`${item.copySource}\` (\`${item.copyModel}\`)${item.copyFallbackReason ? ` — _${item.copyFallbackReason}_` : ''}`,
+      ...(item.scriptSource ? [`- **Script Source:** \`${item.scriptSource}\``] : []),
       `- **Card Title:** ${item.copy.cardTitle}`,
       `- **Card Tagline:** ${item.copy.cardTagline}`,
       `- **Tech Stack:** ${item.copy.techStack.map((t) => `\`${t}\``).join(', ')}`,
@@ -766,6 +790,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       const briefResult = await getOrGenerateBrief(briefInput, {
         apiKey: options.geminiApiKey,
         model: options.geminiModel,
+        fallbackModel: getGeminiFallbackModel(env),
         briefsDir: options.briefsDir ?? getBriefsDir(env),
         dryRun: options.dryRun,
         fetchFn: options.fetchFn,
@@ -789,6 +814,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     const copyResult = await generateCopy(copyInput, {
       apiKey: options.geminiApiKey,
       model: options.geminiModel,
+      fallbackModel: getGeminiFallbackModel(env),
       fetchFn: options.fetchFn,
     });
 
@@ -962,6 +988,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           forceVoice,
           geminiApiKey: options.geminiApiKey,
           geminiModel: options.geminiModel,
+          geminiFallbackModel: getGeminiFallbackModel(env),
+          forceTemplateVideo: isForceTemplateVideo(env),
           providerMode: providerGlobal,
           providerEn,
           providerUr,
@@ -1020,6 +1048,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         variantMetaMap[langKey] = {
           lang: v.lang,
           status: v.status,
+          ...(v.scriptSource ? { scriptSource: v.scriptSource } : {}),
+          ...(v.scriptFallbackReason ? { scriptFallbackReason: v.scriptFallbackReason } : {}),
           ...(v.captionScriptMode ? { captionScriptMode: v.captionScriptMode } : {}),
           ...(v.captionFallbackReason ? { captionFallbackReason: v.captionFallbackReason } : {}),
           ...(v.voiceProvider ? { voiceProvider: v.voiceProvider } : {}),
@@ -1034,21 +1064,33 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       }
     } else {
       // Discover any pre-rendered variant videos under media/<repo>/<lang>/ (or legacy media/<repo>/)
+      const forceTemplateVideo = isForceTemplateVideo(env);
       const langsToCheck = new Set<VariantLang>([
         ...resolvedPlan.requiredLanguages,
         ...resolvedPlan.queuedWave2.map((q) => q.lang),
       ]);
       for (const lang of langsToCheck) {
         const discovered = await discoverVariantVideos(mediaRoot, repo.name, lang, videoBaseUrl);
+        const blockedByTemplate =
+          discovered.scriptSource === 'template' && !forceTemplateVideo;
         variantMetaMap[lang] = {
           lang,
-          status: discovered.videos ? 'ready' : 'cards-only',
+          status: discovered.videos && !blockedByTemplate ? 'ready' : 'cards-only',
+          ...(discovered.scriptSource ? { scriptSource: discovered.scriptSource } : {}),
           ...(discovered.captionScriptMode ? { captionScriptMode: discovered.captionScriptMode } : {}),
           ...(discovered.captionFallbackReason
             ? { captionFallbackReason: discovered.captionFallbackReason }
             : {}),
           ...(discovered.captionTextPath ? { captionTextPath: discovered.captionTextPath } : {}),
-          ...(discovered.videos ? { videos: discovered.videos } : {}),
+          ...(blockedByTemplate
+            ? {
+                fallbackToCarousel: true,
+                error:
+                  'TEMPLATE FALLBACK: pre-rendered video skipped because scriptSource is template (set FORCE_TEMPLATE_VIDEO=true to override)',
+              }
+            : discovered.videos
+              ? { videos: discovered.videos }
+              : {}),
         };
       }
     }
@@ -1231,6 +1273,17 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       });
     }
 
+    const variantScriptSources = Object.values(variantMetaMap)
+      .map((v) => v?.scriptSource)
+      .filter((s): s is ScriptSource => Boolean(s));
+    const aggregateScriptSource: ScriptSource | undefined = variantScriptSources.includes('template')
+      ? 'template'
+      : variantScriptSources.includes('gemini-fallback-model')
+        ? 'gemini-fallback-model'
+        : variantScriptSources.includes('gemini')
+          ? 'gemini'
+          : undefined;
+
     items.push({
       selectionReason: target.selectionReason,
       repo: {
@@ -1249,6 +1302,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       copyFallbackReason: copyResult.fallbackReason
         ? redactText(copyResult.fallbackReason, env, [options.geminiApiKey])
         : undefined,
+      ...(aggregateScriptSource ? { scriptSource: aggregateScriptSource } : {}),
       copy: copyResult.copy,
       xResolvedText,
       cards: {
@@ -1327,6 +1381,9 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
 
   const firstItem = items[0];
   if (firstItem) {
+    const hasTemplateFallback =
+      firstItem.scriptSource === 'template' ||
+      Object.values(firstItem.languagePlan?.variants ?? {}).some((v) => v?.scriptSource === 'template');
     await notifyDraftsReady(
       {
         repoFullName: firstItem.repo.fullName,
@@ -1335,6 +1392,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         previewText: firstItem.xResolvedText,
         portraitUrl: firstItem.cards.portrait.publicUrl,
         landscapeUrl: firstItem.cards.landscape.publicUrl,
+        ...(firstItem.scriptSource ? { scriptSource: firstItem.scriptSource } : {}),
+        ...(hasTemplateFallback ? { templateFallbackWarning: true } : {}),
         variantSchedule: buildVariantScheduleSummaries(firstItem),
         runUrl: buildGitHubActionsRunUrl(env),
         dryRun: options.dryRun,
@@ -1362,6 +1421,7 @@ function buildPayloadForPlatform(
   options: {
     lang?: VariantLang;
     coverImageUrl?: string;
+    forceTemplateVideo?: boolean;
     onFallback?: PlatformPostPayload['onFallback'];
   } = {},
 ): PlatformPostPayload {
@@ -1379,11 +1439,16 @@ function buildPayloadForPlatform(
       } satisfies Record<PlatformName, string>)[platform];
 
   const variantMeta = lang ? item.languagePlan?.variants[lang] : undefined;
-  const selectedVideos = lang
-    ? variantMeta?.fallbackToCarousel
-      ? undefined
-      : variantMeta?.videos
-    : item.videos;
+  const blockedByTemplate =
+    !options.forceTemplateVideo &&
+    (variantMeta?.scriptSource === 'template' || item.scriptSource === 'template');
+  const selectedVideos = blockedByTemplate
+    ? undefined
+    : lang
+      ? variantMeta?.fallbackToCarousel
+        ? undefined
+        : variantMeta?.videos
+      : item.videos;
 
   return {
     repoId: item.repo.id,
@@ -1626,6 +1691,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         const payload = buildPayloadForPlatform(item, publisher.name, {
           lang,
           coverImageUrl: assignment.coverImageUrl,
+          forceTemplateVideo: isForceTemplateVideo(env),
           onFallback: async (fallbackEvent) => {
             if (!options.dryRun) {
               await notifyFormatFallback(
@@ -1768,6 +1834,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       }
 
       const payload = buildPayloadForPlatform(item, publisher.name, {
+        forceTemplateVideo: isForceTemplateVideo(env),
         onFallback: async (fallbackEvent) => {
           if (!options.dryRun) {
             await notifyFormatFallback(

@@ -16,6 +16,7 @@ import {
   getFasterWhisperModel,
   getFfmpegPath,
   getGeminiApiKey,
+  getGeminiFallbackModel,
   getGeminiModel,
   getGeminiTtsModel,
   getGeminiTtsVoice,
@@ -43,6 +44,7 @@ import {
   getWhisperBin,
   getWhisperModelPath,
   isDryRun,
+  isForceTemplateVideo,
   isForceVoice,
   loadDotEnv,
 } from '../env.js';
@@ -363,8 +365,16 @@ async function main(): Promise<void> {
         {
           apiKey: args.noAi ? undefined : geminiApiKey,
           model: geminiModel,
+          fallbackModel: getGeminiFallbackModel(),
         },
       );
+
+      if (scriptRes.scriptSource === 'template' && !isForceTemplateVideo()) {
+        console.error(
+          `[video:${variantSubdir}] TEMPLATE FALLBACK: narration script used deterministic template (${scriptRes.fallbackReason ?? 'Gemini unavailable'}). Skipping video render (set FORCE_TEMPLATE_VIDEO=true to override).`,
+        );
+        continue;
+      }
 
       const voiceRes = await generateRepoVoiceover(args.repoName, scriptRes.script, {
         mediaDir,
@@ -426,6 +436,7 @@ async function main(): Promise<void> {
           words,
           urduCaptionWords,
           voice: voiceProvenance,
+          scriptSource: scriptRes.scriptSource,
         },
         {
           mediaDir,

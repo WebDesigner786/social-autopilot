@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import type { ProjectBrief } from './brief.js';
-import { DEFAULT_GEMINI_MODEL } from './env.js';
+import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
+import {
+  callGeminiWithRetry,
+  GEMINI_API_BASE,
+  type GeminiRetryOptions,
+} from './gemini.js';
 import type { FetchLike } from './github.js';
-import { redactErrorMessage, redactText } from './redact.js';
+import { redactErrorMessage } from './redact.js';
 import { FALLBACK_VOICE_GUIDE, loadVoiceGuide } from './voice.js';
 
-export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+export { GEMINI_API_BASE };
 export const MAX_README_CHARS = 5000;
 export const X_LINK_PLACEHOLDER = '{{LINK}}';
 export const MAX_EMOJIS_PER_POST = 2;
@@ -49,15 +54,18 @@ export interface GeneratedCopy {
 export interface GenerateCopyOptions {
   apiKey?: string;
   model?: string;
+  fallbackModel?: string;
   voiceGuide?: string;
   voiceGuidePath?: string;
   fetchFn?: FetchLike;
+  retryOptions?: GeminiRetryOptions;
 }
 
 export interface GenerateCopyResult {
   copy: GeneratedCopy;
   source: 'gemini' | 'fallback';
   model: string;
+  usedFallbackModel?: boolean;
   attempts: number;
   fallbackReason?: string;
 }
@@ -374,88 +382,6 @@ function buildRetryPrompt(previousRawText: string, validationErrors: string[]): 
   ].join('\n');
 }
 
-interface GeminiGenerateContentResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{
-        text?: string;
-      }>;
-    };
-    finishReason?: string;
-  }>;
-  error?: {
-    message?: string;
-  };
-}
-
-function extractGeminiResponseText(payload: GeminiGenerateContentResponse): string {
-  const parts = payload.candidates?.[0]?.content?.parts;
-  if (!parts || parts.length === 0) {
-    throw new Error('Gemini response contained no candidate content parts.');
-  }
-
-  const text = parts
-    .map((part) => (typeof part.text === 'string' ? part.text : ''))
-    .join('')
-    .trim();
-
-  if (!text) {
-    throw new Error('Gemini response candidate contained empty text.');
-  }
-
-  return text;
-}
-
-async function callGeminiApi(
-  model: string,
-  apiKey: string,
-  systemPrompt: string,
-  contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
-  fetchFn: FetchLike,
-): Promise<string> {
-  const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-
-  let response: Response;
-  try {
-    response = await fetchFn(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.4,
-          responseMimeType: 'application/json',
-          responseSchema: GEMINI_COPY_RESPONSE_SCHEMA,
-        },
-      }),
-    });
-  } catch (error) {
-    throw new Error(`Gemini API network error: ${redactErrorMessage(error, process.env, [apiKey])}`);
-  }
-
-  if (!response.ok) {
-    let details = '';
-    try {
-      const errBody = (await response.json()) as GeminiGenerateContentResponse;
-      if (errBody.error?.message) {
-        details = `: ${redactText(errBody.error.message, process.env, [apiKey])}`;
-      }
-    } catch {
-      // Ignore non-JSON error payloads
-    }
-    throw new Error(`Gemini API request failed with HTTP ${response.status}${details}`);
-  }
-
-  const payload = (await response.json()) as GeminiGenerateContentResponse;
-  return extractGeminiResponseText(payload);
-}
-
 function formatRepoDisplayTitle(repoName: string): string {
   const words = repoName
     .replace(/[-_]+/g, ' ')
@@ -702,13 +628,13 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
   );
 
   const facebookRomanUrduIntro = hasLiveSite
-    ? `Maine abhi ${cardTitle} share kiya hai, aur iska live version bhi available hai. ${truncateAtWordBoundary(factualSummary, 160)}`
-    : `Maine abhi ${cardTitle} GitHub par open-source publish kiya hai. ${truncateAtWordBoundary(factualSummary, 160)}`;
+    ? `Maine abhi ${cardTitle} share kiya hai aur iska live version bhi available hai. Yeh tool rozmarra ke workflow ko simple aur fast banane ke liye design kiya gaya hai.`
+    : `Maine abhi ${cardTitle} GitHub par open-source publish kiya hai. Yeh tool rozmarra ke workflow ko simple aur fast banane ke liye design kiya gaya hai.`;
 
   const facebookRomanUrduBody = `NUST SEECS mein BSCS aur full-stack development ke sath yeh project build kiya hai. Stack: ${techStack.join(', ')}. Yahan dekh sakte hain: ${primaryLink}`;
 
   const facebookRomanUrduPadding = [
-    `Agar aap code dekhna chahein ya koi practical feedback dena chahein to zaroor batayein.`,
+    `Agar aap project dekhna chahein ya koi practical feedback dena chahein to zaroor batayein.`,
   ];
 
   const facebookRomanUrdu = fitTextWithSuffix(
@@ -733,9 +659,9 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
     hasLiveSite
       ? `Maine abhi ${cardTitle} aur iski live site share ki hai.`
       : `Maine abhi ${cardTitle} GitHub par publish kiya hai.`,
-    truncateAtWordBoundary(factualSummary, 200),
+    `Yeh tool core workflow ko aik jagah clean aur practical tarike se handle karne ke liye banaya gaya hai.`,
     `NUST SEECS mein BSCS aur full-stack projects ke sath is par kaam kiya. Stack: ${techStack.join(', ')}.`,
-    `Project aur code dekhne ke liye link in bio check karein.`,
+    `Project aur details dekhne ke liye link in bio check karein.`,
     hashtags.join(' '),
   ].join('\n\n');
 
@@ -790,6 +716,8 @@ export async function generateCopy(
   options: GenerateCopyOptions = {},
 ): Promise<GenerateCopyResult> {
   const model = options.model?.trim() || DEFAULT_GEMINI_MODEL;
+  const fallbackModel =
+    options.fallbackModel !== undefined ? options.fallbackModel.trim() || undefined : getGeminiFallbackModel();
   const apiKey = options.apiKey?.trim();
   const fetchFn = options.fetchFn ?? fetch;
 
@@ -807,18 +735,27 @@ export async function generateCopy(
   const voiceGuide = options.voiceGuide ?? (await loadVoiceGuide(options.voiceGuidePath));
   const systemPrompt = buildSystemPrompt(voiceGuide);
   const userPrompt = buildUserPrompt(input);
+  const generationConfig = {
+    temperature: 0.4,
+    responseMimeType: 'application/json',
+    responseSchema: GEMINI_COPY_RESPONSE_SCHEMA,
+  };
 
-  let firstRawText: string;
+  let firstCall: Awaited<ReturnType<typeof callGeminiWithRetry>>;
   try {
-    firstRawText = await callGeminiApi(
-      model,
+    firstCall = await callGeminiWithRetry({
+      label: 'copy',
+      primaryModel: model,
+      fallbackModel,
       apiKey,
       systemPrompt,
-      [{ role: 'user', parts: [{ text: userPrompt }] }],
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig,
       fetchFn,
-    );
+      retryOptions: options.retryOptions,
+    });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = redactErrorMessage(error, process.env, [apiKey]);
     return {
       copy: buildFallbackCopy(input),
       source: 'fallback',
@@ -828,47 +765,55 @@ export async function generateCopy(
     };
   }
 
+  const firstRawText = firstCall.text;
   const firstValidation = validateCopyPayload(firstRawText, schema);
   if (firstValidation.success) {
     return {
       copy: firstValidation.data,
       source: 'gemini',
-      model,
+      model: firstCall.model,
+      usedFallbackModel: firstCall.source === 'gemini-fallback-model',
       attempts: 1,
     };
   }
 
   // Retry once with the exact Zod/JSON validation feedback.
-  let retryRawText: string;
+  let retryCall: Awaited<ReturnType<typeof callGeminiWithRetry>>;
   try {
-    retryRawText = await callGeminiApi(
-      model,
+    retryCall = await callGeminiWithRetry({
+      label: 'copy',
+      primaryModel: firstCall.model,
+      fallbackModel: firstCall.source === 'gemini' ? fallbackModel : undefined,
       apiKey,
       systemPrompt,
-      [
+      contents: [
         { role: 'user', parts: [{ text: userPrompt }] },
         { role: 'model', parts: [{ text: firstRawText }] },
         { role: 'user', parts: [{ text: buildRetryPrompt(firstRawText, firstValidation.errors) }] },
       ],
+      generationConfig,
       fetchFn,
-    );
+      retryOptions: options.retryOptions,
+    });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = redactErrorMessage(error, process.env, [apiKey]);
     return {
       copy: buildFallbackCopy(input),
       source: 'fallback',
-      model,
+      model: firstCall.model,
       attempts: 2,
       fallbackReason: `Retry failed after invalid output (${firstValidation.errors.join('; ')}): ${reason}`,
     };
   }
 
-  const retryValidation = validateCopyPayload(retryRawText, schema);
+  const retryValidation = validateCopyPayload(retryCall.text, schema);
   if (retryValidation.success) {
     return {
       copy: retryValidation.data,
       source: 'gemini',
-      model,
+      model: retryCall.model,
+      usedFallbackModel:
+        firstCall.source === 'gemini-fallback-model' || retryCall.source === 'gemini-fallback-model',
       attempts: 2,
     };
   }
@@ -876,7 +821,7 @@ export async function generateCopy(
   return {
     copy: buildFallbackCopy(input),
     source: 'fallback',
-    model,
+    model: retryCall.model,
     attempts: 2,
     fallbackReason: `Gemini output failed validation after retry: ${retryValidation.errors.join('; ')}`,
   };

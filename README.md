@@ -45,7 +45,9 @@ Environment variables (see `.env.example`):
 | `STATE_FILE` | `state/posted.json` | Path to the Git-backed posted state file |
 | `QUEUE_FILE` | `state/queue.json` | Path to the Git-backed Plan B scheduled queue file |
 | `GEMINI_API_KEY` | _(unset)_ | Gemini API key from Google AI Studio for generating social copy (falls back to a deterministic template if unset or unavailable) |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID called via `v1beta generateContent` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID called via `v1beta generateContent` (retried ~4x with exponential backoff + jitter on HTTP 503/429/500/timeouts, honouring `Retry-After`) |
+| `GEMINI_FALLBACK_MODEL` | _(unset / off)_ | Optional secondary Gemini model tried after primary retries exhaust (recommended: `gemini-3.6-flash`) |
+| `FORCE_TEMPLATE_VIDEO` | `false` | Set `true` to allow rendering/publishing video when `scriptSource` is `template` (by default cards remain enabled while video is skipped with a `TEMPLATE FALLBACK` warning) |
 | `CARDS_REPO` | `WebDesigner786/social-autopilot` | GitHub `owner/repo` slug used to construct public `raw.githubusercontent.com` URLs for Instagram/social cards |
 | `CARDS_BRANCH` | `main` | Branch name used in public card URLs |
 | `CARDS_DIR` | `cards` | Directory where rendered JPEG cards are saved (`cards/<repo-name>/`) |

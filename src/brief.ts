@@ -2,8 +2,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { sanitizeRepoSlug } from './card.js';
-import { GEMINI_API_BASE, truncateReadme } from './copy.js';
-import { DEFAULT_GEMINI_MODEL } from './env.js';
+import { truncateReadme } from './copy.js';
+import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
+import { callGeminiWithRetry, type GeminiRetryOptions } from './gemini.js';
 import {
   fetchRepoByName,
   fetchRepoFileText,
@@ -1380,73 +1381,6 @@ export function buildFallbackBrief(input: ProjectBriefInput): ProjectBrief {
   };
 }
 
-interface GeminiResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
-  }>;
-  error?: { message?: string };
-}
-
-async function callGeminiBriefApi(
-  model: string,
-  apiKey: string,
-  systemPrompt: string,
-  contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
-  fetchFn: FetchLike,
-): Promise<string> {
-  const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
-
-  let response: Response;
-  try {
-    response = await fetchFn(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json',
-          responseSchema: GEMINI_BRIEF_RESPONSE_SCHEMA,
-        },
-      }),
-    });
-  } catch (error) {
-    throw new Error(`Gemini brief API network error: ${redactErrorMessage(error, process.env, [apiKey])}`);
-  }
-
-  if (!response.ok) {
-    let details = '';
-    try {
-      const errBody = (await response.json()) as GeminiResponse;
-      if (errBody.error?.message) {
-        details = `: ${redactText(errBody.error.message, process.env, [apiKey])}`;
-      }
-    } catch {
-      // Ignore non-JSON body
-    }
-    throw new Error(`Gemini brief API failed with HTTP ${response.status}${details}`);
-  }
-
-  const payload = (await response.json()) as GeminiResponse;
-  const text = (payload.candidates?.[0]?.content?.parts ?? [])
-    .map((p) => (typeof p.text === 'string' ? p.text : ''))
-    .join('')
-    .trim();
-
-  if (!text) {
-    throw new Error('Gemini brief response contained empty text.');
-  }
-  return text;
-}
-
 function validateBriefJson(
   rawText: string,
 ): { success: true; data: ProjectBrief } | { success: false; errors: string[] } {
@@ -1474,15 +1408,18 @@ function validateBriefJson(
 export interface GenerateBriefOptions {
   apiKey?: string;
   model?: string;
+  fallbackModel?: string;
   voiceGuide?: string;
   voiceGuidePath?: string;
   fetchFn?: FetchLike;
+  retryOptions?: GeminiRetryOptions;
 }
 
 export interface GenerateBriefResult {
   brief: ProjectBrief;
   source: 'gemini' | 'fallback';
   model: string;
+  usedFallbackModel?: boolean;
   attempts: number;
   fallbackReason?: string;
 }
@@ -1492,6 +1429,8 @@ export async function generateBrief(
   options: GenerateBriefOptions = {},
 ): Promise<GenerateBriefResult> {
   const model = options.model?.trim() || DEFAULT_GEMINI_MODEL;
+  const fallbackModel =
+    options.fallbackModel !== undefined ? options.fallbackModel.trim() || undefined : getGeminiFallbackModel();
   const apiKey = options.apiKey?.trim();
   const fetchFn = options.fetchFn ?? fetch;
 
@@ -1508,16 +1447,25 @@ export async function generateBrief(
   const voiceGuide = options.voiceGuide ?? (await loadVoiceGuide(options.voiceGuidePath));
   const systemPrompt = buildBriefSystemPrompt(voiceGuide);
   const userPrompt = buildBriefUserPrompt(input);
+  const generationConfig = {
+    temperature: 0.3,
+    responseMimeType: 'application/json',
+    responseSchema: GEMINI_BRIEF_RESPONSE_SCHEMA,
+  };
 
-  let firstRawText: string;
+  let firstCall: Awaited<ReturnType<typeof callGeminiWithRetry>>;
   try {
-    firstRawText = await callGeminiBriefApi(
-      model,
+    firstCall = await callGeminiWithRetry({
+      label: 'brief',
+      primaryModel: model,
+      fallbackModel,
       apiKey,
       systemPrompt,
-      [{ role: 'user', parts: [{ text: userPrompt }] }],
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig,
       fetchFn,
-    );
+      retryOptions: options.retryOptions,
+    });
   } catch (error) {
     return {
       brief: buildFallbackBrief(input),
@@ -1528,12 +1476,14 @@ export async function generateBrief(
     };
   }
 
+  const firstRawText = firstCall.text;
   const firstValidation = validateBriefJson(firstRawText);
   if (firstValidation.success) {
     return {
       brief: firstValidation.data,
       source: 'gemini',
-      model,
+      model: firstCall.model,
+      usedFallbackModel: firstCall.source === 'gemini-fallback-model',
       attempts: 1,
     };
   }
@@ -1544,35 +1494,41 @@ export async function generateBrief(
     ...firstValidation.errors.map((e) => `- ${e}`),
   ].join('\n');
 
-  let retryRawText: string;
+  let retryCall: Awaited<ReturnType<typeof callGeminiWithRetry>>;
   try {
-    retryRawText = await callGeminiBriefApi(
-      model,
+    retryCall = await callGeminiWithRetry({
+      label: 'brief',
+      primaryModel: firstCall.model,
+      fallbackModel: firstCall.source === 'gemini' ? fallbackModel : undefined,
       apiKey,
       systemPrompt,
-      [
+      contents: [
         { role: 'user', parts: [{ text: userPrompt }] },
         { role: 'model', parts: [{ text: firstRawText }] },
         { role: 'user', parts: [{ text: retryFeedback }] },
       ],
+      generationConfig,
       fetchFn,
-    );
+      retryOptions: options.retryOptions,
+    });
   } catch (error) {
     return {
       brief: buildFallbackBrief(input),
       source: 'fallback',
-      model,
+      model: firstCall.model,
       attempts: 2,
       fallbackReason: `Retry failed after invalid output (${firstValidation.errors.join('; ')}): ${redactErrorMessage(error, process.env, [apiKey])}`,
     };
   }
 
-  const retryValidation = validateBriefJson(retryRawText);
+  const retryValidation = validateBriefJson(retryCall.text);
   if (retryValidation.success) {
     return {
       brief: retryValidation.data,
       source: 'gemini',
-      model,
+      model: retryCall.model,
+      usedFallbackModel:
+        firstCall.source === 'gemini-fallback-model' || retryCall.source === 'gemini-fallback-model',
       attempts: 2,
     };
   }
@@ -1580,7 +1536,7 @@ export async function generateBrief(
   return {
     brief: buildFallbackBrief(input),
     source: 'fallback',
-    model,
+    model: retryCall.model,
     attempts: 2,
     fallbackReason: `Gemini brief failed product-quality validation after retry (${retryValidation.errors.join('; ')}); using minimal product fallback brief.`,
   };

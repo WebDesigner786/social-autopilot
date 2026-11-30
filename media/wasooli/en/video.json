@@ -1,0 +1,40 @@
+{
+  "dryRun": false,
+  "repoName": "wasooli",
+  "variantSubdir": "en",
+  "language": "en",
+  "captionScriptMode": "english",
+  "captureMode": "carousel-ken-burns",
+  "captureFallbackReason": "disallowed or non-public host \"wasooli-gold\"",
+  "musicTrack": "pulse-minimal.wav",
+  "avatarClipUsed": false,
+  "vertical": {
+    "kind": "vertical",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\vertical.mp4",
+    "width": 1080,
+    "height": 1920,
+    "durationSec": 32.77,
+    "bytes": 4436140
+  },
+  "landscape": {
+    "kind": "landscape",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\landscape.mp4",
+    "width": 1920,
+    "height": 1080,
+    "durationSec": 32.77,
+    "bytes": 4684579
+  },
+  "teaser": {
+    "kind": "teaser",
+    "path": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\teaser-15s.mp4",
+    "width": 1080,
+    "height": 1920,
+    "durationSec": 15,
+    "bytes": 2028606
+  },
+  "verticalAssPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\captions-vertical.ass",
+  "landscapeAssPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\captions-landscape.ass",
+  "captionTextPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\caption.txt",
+  "captionJsonPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\caption.json",
+  "manifestPath": "D:\\social-autopilot\\social-autopilot\\media\\wasooli\\en\\video.json"
+}

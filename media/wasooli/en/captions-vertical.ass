@@ -1,0 +1,91 @@
+[Script Info]
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,DejaVu Sans,64,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,5,3,2,90,150,380,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.30,0:00:00.50,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}I{\r} built Wasooli to
+Dialogue: 0,0:00:00.50,0:00:00.73,Caption,,0,0,0,,I {\c&H0045E6FF&\fscx108\fscy108}built{\r} Wasooli to
+Dialogue: 0,0:00:00.73,0:00:01.16,Caption,,0,0,0,,I built {\c&H0045E6FF&\fscx108\fscy108}Wasooli{\r} to
+Dialogue: 0,0:00:01.16,0:00:01.24,Caption,,0,0,0,,I built Wasooli {\c&H0045E6FF&\fscx108\fscy108}to{\r}
+Dialogue: 0,0:00:01.25,0:00:01.60,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}create{\r} PKR invoices and
+Dialogue: 0,0:00:01.60,0:00:02.04,Caption,,0,0,0,,create {\c&H0045E6FF&\fscx108\fscy108}PKR{\r} invoices and
+Dialogue: 0,0:00:02.04,0:00:02.69,Caption,,0,0,0,,create PKR {\c&H0045E6FF&\fscx108\fscy108}invoices{\r} and
+Dialogue: 0,0:00:02.69,0:00:02.81,Caption,,0,0,0,,create PKR invoices {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:02.83,0:00:03.01,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}get{\r} paid faster Manual
+Dialogue: 0,0:00:03.01,0:00:03.25,Caption,,0,0,0,,get {\c&H0045E6FF&\fscx108\fscy108}paid{\r} faster Manual
+Dialogue: 0,0:00:03.25,0:00:04.20,Caption,,0,0,0,,get paid {\c&H0045E6FF&\fscx108\fscy108}faster{\r} Manual
+Dialogue: 0,0:00:04.20,0:00:04.74,Caption,,0,0,0,,get paid faster {\c&H0045E6FF&\fscx108\fscy108}Manual{\r}
+Dialogue: 0,0:00:04.75,0:00:05.10,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}billing{\r} and payment
+Dialogue: 0,0:00:05.10,0:00:05.24,Caption,,0,0,0,,billing {\c&H0045E6FF&\fscx108\fscy108}and{\r} payment
+Dialogue: 0,0:00:05.24,0:00:05.63,Caption,,0,0,0,,billing and {\c&H0045E6FF&\fscx108\fscy108}payment{\r}
+Dialogue: 0,0:00:05.64,0:00:06.20,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}follow-ups{\r} take too much
+Dialogue: 0,0:00:06.20,0:00:06.44,Caption,,0,0,0,,follow-ups {\c&H0045E6FF&\fscx108\fscy108}take{\r} too much
+Dialogue: 0,0:00:06.44,0:00:06.65,Caption,,0,0,0,,follow-ups take {\c&H0045E6FF&\fscx108\fscy108}too{\r} much
+Dialogue: 0,0:00:06.65,0:00:06.89,Caption,,0,0,0,,follow-ups take too {\c&H0045E6FF&\fscx108\fscy108}much{\r}
+Dialogue: 0,0:00:06.90,0:00:07.20,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}time{\r} for local
+Dialogue: 0,0:00:07.20,0:00:07.34,Caption,,0,0,0,,time {\c&H0045E6FF&\fscx108\fscy108}for{\r} local
+Dialogue: 0,0:00:07.34,0:00:07.70,Caption,,0,0,0,,time for {\c&H0045E6FF&\fscx108\fscy108}local{\r}
+Dialogue: 0,0:00:07.71,0:00:08.35,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}developers{\r} and
+Dialogue: 0,0:00:08.35,0:00:08.46,Caption,,0,0,0,,developers {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:08.48,0:00:09.69,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}freelancers{\r} Wasooli lets
+Dialogue: 0,0:00:09.69,0:00:10.21,Caption,,0,0,0,,freelancers {\c&H0045E6FF&\fscx108\fscy108}Wasooli{\r} lets
+Dialogue: 0,0:00:10.21,0:00:10.46,Caption,,0,0,0,,freelancers Wasooli {\c&H0045E6FF&\fscx108\fscy108}lets{\r}
+Dialogue: 0,0:00:10.48,0:00:10.58,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}you{\r} build invoices in
+Dialogue: 0,0:00:10.58,0:00:10.86,Caption,,0,0,0,,you {\c&H0045E6FF&\fscx108\fscy108}build{\r} invoices in
+Dialogue: 0,0:00:10.86,0:00:11.44,Caption,,0,0,0,,you build {\c&H0045E6FF&\fscx108\fscy108}invoices{\r} in
+Dialogue: 0,0:00:11.44,0:00:11.53,Caption,,0,0,0,,you build invoices {\c&H0045E6FF&\fscx108\fscy108}in{\r}
+Dialogue: 0,0:00:11.54,0:00:11.98,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}sixty{\r} seconds attach
+Dialogue: 0,0:00:11.98,0:00:12.76,Caption,,0,0,0,,sixty {\c&H0045E6FF&\fscx108\fscy108}seconds{\r} attach
+Dialogue: 0,0:00:12.76,0:00:13.09,Caption,,0,0,0,,sixty seconds {\c&H0045E6FF&\fscx108\fscy108}attach{\r}
+Dialogue: 0,0:00:13.10,0:00:13.46,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}payment{\r} details like
+Dialogue: 0,0:00:13.46,0:00:13.96,Caption,,0,0,0,,payment {\c&H0045E6FF&\fscx108\fscy108}details{\r} like
+Dialogue: 0,0:00:13.96,0:00:14.11,Caption,,0,0,0,,payment details {\c&H0045E6FF&\fscx108\fscy108}like{\r}
+Dialogue: 0,0:00:14.13,0:00:14.46,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Raast{\r} QR or JazzCash
+Dialogue: 0,0:00:14.46,0:00:14.99,Caption,,0,0,0,,Raast {\c&H0045E6FF&\fscx108\fscy108}QR{\r} or JazzCash
+Dialogue: 0,0:00:14.99,0:00:15.10,Caption,,0,0,0,,Raast QR {\c&H0045E6FF&\fscx108\fscy108}or{\r} JazzCash
+Dialogue: 0,0:00:15.10,0:00:15.83,Caption,,0,0,0,,Raast QR or {\c&H0045E6FF&\fscx108\fscy108}JazzCash{\r}
+Dialogue: 0,0:00:16.13,0:00:16.20,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}and{\r} send scheduled
+Dialogue: 0,0:00:16.20,0:00:16.46,Caption,,0,0,0,,and {\c&H0045E6FF&\fscx108\fscy108}send{\r} scheduled
+Dialogue: 0,0:00:16.46,0:00:16.91,Caption,,0,0,0,,and send {\c&H0045E6FF&\fscx108\fscy108}scheduled{\r}
+Dialogue: 0,0:00:16.93,0:00:17.30,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}WhatsApp{\r} reminders The
+Dialogue: 0,0:00:17.30,0:00:18.33,Caption,,0,0,0,,WhatsApp {\c&H0045E6FF&\fscx108\fscy108}reminders{\r} The
+Dialogue: 0,0:00:18.33,0:00:18.50,Caption,,0,0,0,,WhatsApp reminders {\c&H0045E6FF&\fscx108\fscy108}The{\r}
+Dialogue: 0,0:00:18.51,0:00:18.80,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}stack{\r} uses Next .
+Dialogue: 0,0:00:18.80,0:00:19.10,Caption,,0,0,0,,stack {\c&H0045E6FF&\fscx108\fscy108}uses{\r} Next .
+Dialogue: 0,0:00:19.10,0:00:19.39,Caption,,0,0,0,,stack uses {\c&H0045E6FF&\fscx108\fscy108}Next{\r} .
+Dialogue: 0,0:00:19.39,0:00:19.58,Caption,,0,0,0,,stack uses Next {\c&H0045E6FF&\fscx108\fscy108}.{\r}
+Dialogue: 0,0:00:19.59,0:00:20.36,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}js{\r} TypeScript and
+Dialogue: 0,0:00:20.36,0:00:21.34,Caption,,0,0,0,,js {\c&H0045E6FF&\fscx108\fscy108}TypeScript{\r} and
+Dialogue: 0,0:00:21.34,0:00:21.42,Caption,,0,0,0,,js TypeScript {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:21.42,0:00:21.98,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Supabase{\r} with one
+Dialogue: 0,0:00:21.98,0:00:22.13,Caption,,0,0,0,,Supabase {\c&H0045E6FF&\fscx108\fscy108}with{\r} one
+Dialogue: 0,0:00:22.13,0:00:22.28,Caption,,0,0,0,,Supabase with {\c&H0045E6FF&\fscx108\fscy108}one{\r}
+Dialogue: 0,0:00:22.29,0:00:22.61,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}hundred{\r} six-nine tracked
+Dialogue: 0,0:00:22.61,0:00:23.19,Caption,,0,0,0,,hundred {\c&H0045E6FF&\fscx108\fscy108}six-nine{\r} tracked
+Dialogue: 0,0:00:23.19,0:00:23.55,Caption,,0,0,0,,hundred six-nine {\c&H0045E6FF&\fscx108\fscy108}tracked{\r}
+Dialogue: 0,0:00:23.56,0:00:24.00,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}files{\r} in the repository
+Dialogue: 0,0:00:24.00,0:00:24.06,Caption,,0,0,0,,files {\c&H0045E6FF&\fscx108\fscy108}in{\r} the repository
+Dialogue: 0,0:00:24.06,0:00:24.15,Caption,,0,0,0,,files in {\c&H0045E6FF&\fscx108\fscy108}the{\r} repository
+Dialogue: 0,0:00:24.15,0:00:24.93,Caption,,0,0,0,,files in the {\c&H0045E6FF&\fscx108\fscy108}repository{\r}
+Dialogue: 0,0:00:25.29,0:00:25.63,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Check{\r} out the live
+Dialogue: 0,0:00:25.63,0:00:25.75,Caption,,0,0,0,,Check {\c&H0045E6FF&\fscx108\fscy108}out{\r} the live
+Dialogue: 0,0:00:25.75,0:00:25.85,Caption,,0,0,0,,Check out {\c&H0045E6FF&\fscx108\fscy108}the{\r} live
+Dialogue: 0,0:00:25.85,0:00:26.14,Caption,,0,0,0,,Check out the {\c&H0045E6FF&\fscx108\fscy108}live{\r}
+Dialogue: 0,0:00:26.15,0:00:26.76,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}project{\r} and explore my
+Dialogue: 0,0:00:26.76,0:00:26.90,Caption,,0,0,0,,project {\c&H0045E6FF&\fscx108\fscy108}and{\r} explore my
+Dialogue: 0,0:00:26.90,0:00:27.38,Caption,,0,0,0,,project and {\c&H0045E6FF&\fscx108\fscy108}explore{\r} my
+Dialogue: 0,0:00:27.38,0:00:27.53,Caption,,0,0,0,,project and explore {\c&H0045E6FF&\fscx108\fscy108}my{\r}
+Dialogue: 0,0:00:27.54,0:00:28.10,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}full-stack{\r} portfolio at
+Dialogue: 0,0:00:28.10,0:00:28.85,Caption,,0,0,0,,full-stack {\c&H0045E6FF&\fscx108\fscy108}portfolio{\r} at
+Dialogue: 0,0:00:28.85,0:00:28.98,Caption,,0,0,0,,full-stack portfolio {\c&H0045E6FF&\fscx108\fscy108}at{\r}
+Dialogue: 0,0:00:29.00,0:00:29.55,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}m-abdullah{\r} . me
+Dialogue: 0,0:00:29.55,0:00:29.78,Caption,,0,0,0,,m-abdullah {\c&H0045E6FF&\fscx108\fscy108}.{\r} me
+Dialogue: 0,0:00:29.78,0:00:29.99,Caption,,0,0,0,,m-abdullah . {\c&H0045E6FF&\fscx108\fscy108}me{\r}

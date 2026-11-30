@@ -1,0 +1,83 @@
+1
+00:00:00,050 --> 00:00:01,337
+I built Wasooli to create
+
+2
+00:00:01,350 --> 00:00:02,987
+PKR invoices and get paid
+
+3
+00:00:03,000 --> 00:00:03,587
+faster
+
+4
+00:00:03,950 --> 00:00:05,375
+Manual billing and payment
+
+5
+00:00:05,387 --> 00:00:06,937
+follow-ups take too much time
+
+6
+00:00:06,950 --> 00:00:08,212
+for local developers and
+
+7
+00:00:08,225 --> 00:00:09,075
+freelancers
+
+8
+00:00:09,437 --> 00:00:11,175
+Wasooli lets you build invoices
+
+9
+00:00:11,187 --> 00:00:13,200
+in sixty seconds attach payment
+
+10
+00:00:13,212 --> 00:00:14,837
+details like Raast QR or
+
+11
+00:00:14,850 --> 00:00:15,575
+JazzCash
+
+12
+00:00:15,875 --> 00:00:17,037
+and send scheduled WhatsApp
+
+13
+00:00:17,050 --> 00:00:17,712
+reminders
+
+14
+00:00:18,075 --> 00:00:19,325
+The stack uses Next .
+
+15
+00:00:19,337 --> 00:00:20,737
+js TypeScript
+
+16
+00:00:21,087 --> 00:00:22,350
+and Supabase with one hundred
+
+17
+00:00:22,362 --> 00:00:23,887
+six-nine tracked files in the
+
+18
+00:00:23,900 --> 00:00:24,675
+repository
+
+19
+00:00:25,037 --> 00:00:26,475
+Check out the live project
+
+20
+00:00:26,512 --> 00:00:27,837
+and explore my full-stack
+
+21
+00:00:27,850 --> 00:00:29,737
+portfolio at m-abdullah . me

@@ -1120,6 +1120,11 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
       TELEGRAM_CHAT_ID: '99999',
     };
 
+    let enTtsCalls = 0;
+    let urTtsCalls = 0;
+    const baseEnProvider = makeMockTtsProvider('edge-tts', 'en-US-AndrewNeural');
+    const baseUrProvider = makeMockTtsProvider('gemini-tts', 'Charon');
+
     const prep = await runPrepare({
       username: 'WebDesigner786',
       statePath,
@@ -1137,8 +1142,24 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
       fetchFn,
       notifyFetchFn,
       providersByLang: {
-        en: [makeMockTtsProvider('edge-tts', 'en-US-AndrewNeural')],
-        ur: [makeMockTtsProvider('gemini-tts', 'Charon')],
+        en: [
+          {
+            ...baseEnProvider,
+            async synthesize(req) {
+              enTtsCalls += 1;
+              return baseEnProvider.synthesize(req);
+            },
+          },
+        ],
+        ur: [
+          {
+            ...baseUrProvider,
+            async synthesize(req) {
+              urTtsCalls += 1;
+              return baseUrProvider.synthesize(req);
+            },
+          },
+        ],
       },
       runCommand: ffmpegRunner,
       stepSummaryPath: summaryPath,
@@ -1146,7 +1167,9 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     });
 
     expect(prep.hasDraft).toBe(true);
-    // Videos must NOT be rendered when scriptSource is "template" and FORCE_TEMPLATE_VIDEO is unset
+    // Videos AND TTS must NOT be invoked when scriptSource is "template" and FORCE_TEMPLATE_VIDEO is unset
+    expect(enTtsCalls).toBe(0);
+    expect(urTtsCalls).toBe(0);
     expect(ffmpegCalls).toBe(0);
 
     const draftItem = prep.drafts.items[0]!;

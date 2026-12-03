@@ -1,5 +1,5 @@
 import { execFile as execFileCallback } from 'node:child_process';
-import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -23,9 +23,7 @@ import { h } from './card-templates.js';
 import { redactErrorMessage } from './redact.js';
 import {
   checkRobotsTxtAllowed,
-  DESKTOP_VIEWPORT,
   loadBrandAvatar,
-  MOBILE_VIEWPORT,
   validateOwnedScreenshotTarget,
 } from './screenshot.js';
 import type { FetchLike } from './github.js';
@@ -115,7 +113,7 @@ export type VideoOrientation = 'vertical' | 'landscape';
 
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB ceiling
 export const DEFAULT_INTRO_DURATION_SEC = 2.6;
-export const DEFAULT_OUTRO_DURATION_SEC = 3.0;
+export const DEFAULT_OUTRO_DURATION_SEC = 3.2;
 export const DEFAULT_TRANSITION_SEC = 0.4;
 export const DEFAULT_VOICE_DELAY_MS = 250;
 
@@ -223,9 +221,116 @@ export async function checkUrduAssSupport(options: {
 }
 
 export const DEFAULT_CAPTURE_NAV_TIMEOUT_MS = 15_000;
-export const DEFAULT_CAPTURE_DESKTOP_MS = 14_000;
-export const DEFAULT_CAPTURE_MOBILE_MS = 10_000;
-export const DEFAULT_CAPTURE_OVERALL_TIMEOUT_MS = 45_000;
+export const DEFAULT_CAPTURE_HERO_HOLD_MS = 4_000;
+export const DEFAULT_CAPTURE_END_HOLD_MS = 1_500;
+export const DEFAULT_CAPTURE_DESKTOP_MS = 44_000;
+export const DEFAULT_CAPTURE_MOBILE_MS = 44_000;
+export const DEFAULT_CAPTURE_OVERALL_TIMEOUT_MS = 150_000;
+
+export interface LiveCaptureProfile {
+  label: 'desktop' | 'mobile';
+  orientation: VideoOrientation;
+  deviceType: 'browser' | 'phone';
+  /** CSS viewport dimensions chosen to preserve responsive desktop/mobile layout at exact mockup aspect ratio */
+  viewport: { width: number; height: number };
+  /** Device scale factor such that Math.round(viewport * DSF) === recordSize */
+  deviceScaleFactor: number;
+  /** Exact recorded video pixel dimensions matching getDeviceViewportRect(orientation, deviceType) */
+  recordSize: { width: number; height: number };
+  isMobile: boolean;
+}
+
+/**
+ * Playwright live-capture profiles matched cleanly to the device mockup viewport aspect ratios
+ * (phone: 548x1096 [1:2], browser: 1080x628 [~1.72:1]):
+ * - Desktop: 1440x837 CSS @ DSF 0.75 -> recordVideo.size 1080x628 (scales DOWN cleanly in Playwright;
+ *   1:1 pixel match to landscape browser mockup 1080x628 with ZERO ffmpeg scale/crop).
+ * - Mobile: 390x780 CSS @ DSF 1 -> recordVideo.size 390x780 (Playwright records in CSS pixels and
+ *   NEVER upscales recordVideo.size > viewport, padding the excess with rgb(128,128,128) gray).
+ *   Keeping recordSize === viewport (390x780, exact 1:2 aspect) eliminates gray padding, and ffmpeg
+ *   applies ONE constant uniform lanczos upscale to 548x1096 (no crop, no time-varying expression).
+ */
+export const LIVE_CAPTURE_PROFILES: Record<'desktop' | 'mobile', LiveCaptureProfile> = {
+  desktop: {
+    label: 'desktop',
+    orientation: 'landscape',
+    deviceType: 'browser',
+    viewport: { width: 1440, height: 837 },
+    deviceScaleFactor: 0.75,
+    recordSize: { width: 1080, height: 628 },
+    isMobile: false,
+  },
+  mobile: {
+    label: 'mobile',
+    orientation: 'vertical',
+    deviceType: 'phone',
+    viewport: { width: 390, height: 780 },
+    deviceScaleFactor: 1,
+    recordSize: { width: 390, height: 780 },
+    isMobile: true,
+  },
+};
+
+export interface CaptureScrollTimeline {
+  heroHoldMs: number;
+  scrollDurationMs: number;
+  endHoldMs: number;
+  totalMs: number;
+  maxScroll: number;
+  /** Per-frame [elapsedMs, scrollY] samples recorded inside Playwright's rAF loop */
+  samples: Array<[number, number]>;
+}
+
+export interface WalkthroughScrollTimeline {
+  heroHoldMs: number;
+  scrollDurationMs: number;
+  endHoldMs: number;
+  totalMs: number;
+}
+
+/**
+ * Computes the continuous walkthrough timeline: designed hero hold (default 4.0s),
+ * single uninterrupted constant-velocity scroll, and designed bottom hold (default 1.5s).
+ */
+export function computeWalkthroughScrollTimeline(params: {
+  budgetMs: number;
+  heroHoldMs?: number;
+  endHoldMs?: number;
+}): WalkthroughScrollTimeline {
+  const budgetMs = Math.max(8_000, Math.round(params.budgetMs));
+  const rawHero = Math.max(0, Math.round(params.heroHoldMs ?? DEFAULT_CAPTURE_HERO_HOLD_MS));
+  const rawEnd = Math.max(0, Math.round(params.endHoldMs ?? DEFAULT_CAPTURE_END_HOLD_MS));
+  const heroHoldMs = Math.min(rawHero, Math.floor(budgetMs * 0.35));
+  const endHoldMs = Math.min(rawEnd, Math.floor(budgetMs * 0.15));
+  const scrollDurationMs = Math.max(3_000, budgetMs - heroHoldMs - endHoldMs);
+  return {
+    heroHoldMs,
+    scrollDurationMs,
+    endHoldMs,
+    totalMs: heroHoldMs + scrollDurationMs + endHoldMs,
+  };
+}
+
+/**
+ * Pure monotonic scroll position calculator: holds at y=0 for `heroHoldMs`, scrolls at
+ * strictly constant linear velocity with zero mid-scroll pauses across `scrollDurationMs`,
+ * and holds at `maxScroll` for `endHoldMs` without ever looping back to the top.
+ */
+export function computeWalkthroughScrollY(
+  elapsedMs: number,
+  maxScroll: number,
+  timeline: WalkthroughScrollTimeline,
+): number {
+  const clampedMax = Math.max(0, maxScroll);
+  if (clampedMax === 0 || elapsedMs <= timeline.heroHoldMs) {
+    return 0;
+  }
+  if (elapsedMs >= timeline.heroHoldMs + timeline.scrollDurationMs) {
+    return Math.round(clampedMax);
+  }
+  const progress = (elapsedMs - timeline.heroHoldMs) / timeline.scrollDurationMs;
+  return Math.round(clampedMax * progress);
+}
 
 export const REELS_SAFE_MARGINS = {
   vertical: {
@@ -233,6 +338,8 @@ export const REELS_SAFE_MARGINS = {
     marginR: 150, // Clears right-side Instagram Reels / Shorts action rail
     marginV: 380, // Clears bottom Reels caption/CTA overlay
     fontSize: 64,
+    outline: 5,
+    shadow: 3,
     maxWordsPerGroup: 4,
     maxCharsPerGroup: 24,
   },
@@ -241,8 +348,39 @@ export const REELS_SAFE_MARGINS = {
     marginR: 140,
     marginV: 96,
     fontSize: 56,
+    outline: 4,
+    shadow: 3,
     maxWordsPerGroup: 6,
     maxCharsPerGroup: 40,
+  },
+} as const;
+
+/**
+ * Urdu RTL ASS styling preset: Noto Naskh Arabic has a smaller visual x-height and thinner
+ * calligraphic strokes than DejaVu Sans, so RTL captions bump size ~35% (64->86 vertical,
+ * 56->76 landscape), force bold weight (700) with stronger outline + shadow, and keep phrases
+ * concise so 1-2 lines stay strictly inside VIDEO_SLIDE_SAFE_ZONES[orientation].captionZone.
+ */
+export const URDU_RTL_CAPTION_PRESETS = {
+  vertical: {
+    marginL: 90,
+    marginR: 150,
+    marginV: 368,
+    fontSize: 86,
+    outline: 7,
+    shadow: 4,
+    maxWordsPerGroup: 3,
+    maxCharsPerGroup: 22,
+  },
+  landscape: {
+    marginL: 140,
+    marginR: 140,
+    marginV: 88,
+    fontSize: 76,
+    outline: 6,
+    shadow: 4,
+    maxWordsPerGroup: 5,
+    maxCharsPerGroup: 34,
   },
 } as const;
 
@@ -360,6 +498,10 @@ export function groupWordsForCaptions(
     }
     batch.push({ word: token, startMs: w.startMs, endMs: w.endMs });
     charCount += (batch.length > 1 ? 1 : 0) + token.length;
+    // Force a caption-group break at sentence ends (English . ? ! and Urdu ۔ ؟)
+    if (/[.!?۔؟]$/.test(token)) {
+      flush();
+    }
   }
   flush();
 
@@ -442,8 +584,10 @@ export function generateAssCaptions(
   const isVertical = options.orientation === 'vertical';
   const playResX = isVertical ? VERTICAL_VIDEO_SPEC.width : LANDSCAPE_VIDEO_SPEC.width;
   const playResY = isVertical ? VERTICAL_VIDEO_SPEC.height : LANDSCAPE_VIDEO_SPEC.height;
-  const preset = REELS_SAFE_MARGINS[options.orientation];
   const isRtl = Boolean(options.rtl);
+  const preset = isRtl
+    ? URDU_RTL_CAPTION_PRESETS[options.orientation]
+    : REELS_SAFE_MARGINS[options.orientation];
   const fontName = options.fontName ?? (isRtl ? BUNDLED_URDU_FONT_FAMILY : 'DejaVu Sans');
   const encoding = options.encoding ?? (isRtl ? -1 : 1);
   const primaryColor = options.primaryColorAss ?? '&H00FFFFFF&';
@@ -466,7 +610,7 @@ export function generateAssCaptions(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,${fontName},${preset.fontSize},${primaryColor},${highlightColor},&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,${isVertical ? 5 : 4},3,2,${preset.marginL},${preset.marginR},${preset.marginV},${encoding}`,
+    `Style: Caption,${fontName},${preset.fontSize},${primaryColor},${highlightColor},&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,${preset.outline},${preset.shadow},2,${preset.marginL},${preset.marginR},${preset.marginV},${encoding}`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -486,11 +630,187 @@ export function generateAssCaptions(
         return escaped;
       })
       .join(' ');
-    const lineText = isRtl ? `${UNICODE_RLM}${UNICODE_RLI}${renderedWords}${UNICODE_PDI}` : renderedWords;
+    const lineText = isRtl
+      ? `{\\b700}${UNICODE_RLM}${UNICODE_RLI}${renderedWords}${UNICODE_PDI}`
+      : renderedWords;
     return `Dialogue: 0,${formatAssTimestamp(cue.startMs)},${formatAssTimestamp(cue.endMs)},Caption,,0,0,0,,${lineText}`;
   });
 
   return `${[...header, ...lines].join('\n')}\n`;
+}
+
+export interface EstimatedAssCaptionBounds {
+  orientation: VideoOrientation;
+  isRtl: boolean;
+  fontName: string;
+  fontSize: number;
+  outline: number;
+  shadow: number;
+  marginL: number;
+  marginR: number;
+  marginV: number;
+  maxWrappedLines: number;
+  captionBounds: LayoutRect;
+  captionZone: LayoutRect;
+}
+
+/**
+ * Parses a generated ASS subtitle script (English or RTL Urdu) and computes the conservative
+ * bounding box of its rendered captions based on PlayRes, Fontsize, Outline, Shadow, Margins,
+ * and worst-case line wrapping across all Dialogue cues.
+ */
+export function estimateAssCaptionBounds(
+  assText: string,
+  orientation: VideoOrientation,
+): EstimatedAssCaptionBounds {
+  const zones = getVideoSlideSafeZones(orientation);
+  const playResX = Number(assText.match(/^PlayResX:\s*(\d+)/m)?.[1] ?? zones.canvasWidth);
+  const playResY = Number(assText.match(/^PlayResY:\s*(\d+)/m)?.[1] ?? zones.canvasHeight);
+
+  const styleMatch = assText.match(/^Style:\s*Caption,([^\r\n]+)/m);
+  if (!styleMatch?.[1]) {
+    throw new Error(`ASS caption bounds check failed (${orientation}): missing "Style: Caption" definition.`);
+  }
+  const fields = styleMatch[1].split(',').map((f) => f.trim());
+  const fontName = fields[0] ?? 'Unknown';
+  const fontSize = Number(fields[1]);
+  const outline = Number(fields[15]);
+  const shadow = Number(fields[16]);
+  const marginL = Number(fields[18]);
+  const marginR = Number(fields[19]);
+  const marginV = Number(fields[20]);
+  const encoding = Number(fields[21]);
+
+  if (![fontSize, outline, shadow, marginL, marginR, marginV].every(Number.isFinite)) {
+    throw new Error(`ASS caption bounds check failed (${orientation}): invalid numeric fields in Style: Caption.`);
+  }
+
+  const dialogueLines = assText
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('Dialogue:'))
+    .map((l) => {
+      // Format has 9 commas before the Text field
+      let idx = -1;
+      for (let c = 0; c < 9; c += 1) {
+        idx = l.indexOf(',', idx + 1);
+        if (idx < 0) return '';
+      }
+      return l.slice(idx + 1);
+    });
+
+  const hasArabicScript = dialogueLines.some((t) => /[\u0600-\u06FF]/.test(t));
+  const isRtl = encoding === -1 || hasArabicScript;
+  const availW = Math.max(100, playResX - marginL - marginR);
+  const charWidthFactor = isRtl ? 0.48 : 0.56;
+
+  let maxWrappedLines = 1;
+  for (const rawText of dialogueLines) {
+    const visible = rawText
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/[\u200F\u2067\u2069]/g, '')
+      .trim();
+    if (!visible) continue;
+    const explicitLines = visible.split(/\\[Nn]/);
+    let totalLines = 0;
+    for (const part of explicitLines) {
+      const words = part.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) continue;
+      let linePx = 0;
+      let linesForPart = 1;
+      for (const word of words) {
+        const wPx = word.length * fontSize * charWidthFactor;
+        const spacePx = linePx > 0 ? fontSize * 0.28 : 0;
+        if (linePx > 0 && linePx + spacePx + wPx > availW) {
+          linesForPart += 1;
+          linePx = wPx;
+        } else {
+          linePx += spacePx + wPx;
+        }
+      }
+      totalLines += linesForPart;
+    }
+    if (totalLines > maxWrappedLines) {
+      maxWrappedLines = totalLines;
+    }
+  }
+
+  const lineHeight = Math.ceil(fontSize * (isRtl ? 1.28 : 1.22));
+  const topY = playResY - marginV - maxWrappedLines * lineHeight - outline;
+  const bottomY = playResY - marginV + shadow;
+  const captionBounds: LayoutRect = {
+    x: marginL,
+    y: topY,
+    width: playResX - marginL - marginR,
+    height: Math.max(1, bottomY - topY),
+  };
+
+  return {
+    orientation,
+    isRtl,
+    fontName,
+    fontSize,
+    outline,
+    shadow,
+    marginL,
+    marginR,
+    marginV,
+    maxWrappedLines,
+    captionBounds,
+    captionZone: zones.captionZone,
+  };
+}
+
+/**
+ * Validates that a generated ASS subtitle script (English OR Urdu RTL) stays strictly inside
+ * the reserved caption zone and never intersects any active device mockup outer bounds.
+ * Throws an actionable error if captions would overflow the caption zone or collide with a mockup.
+ */
+export function assertAssCaptionsWithinZoneAndClearOfMockup(params: {
+  assText: string;
+  orientation: VideoOrientation;
+  deviceTypes?: readonly ('browser' | 'phone')[];
+}): EstimatedAssCaptionBounds & { minMockupClearancePx: number } {
+  const est = estimateAssCaptionBounds(params.assText, params.orientation);
+  const zone = est.captionZone;
+  const box = est.captionBounds;
+  const label = est.isRtl ? `Urdu RTL ASS (${params.orientation})` : `ASS (${params.orientation})`;
+
+  if (
+    box.x < zone.x ||
+    box.x + box.width > zone.x + zone.width ||
+    box.y < zone.y ||
+    box.y + box.height > zone.y + zone.height
+  ) {
+    throw new Error(
+      `Caption zone violation in ${label}: estimated caption box ` +
+        `[x=${box.x}..${box.x + box.width}, y=${box.y}..${box.y + box.height}] ` +
+        `(fontSize=${est.fontSize}, maxLines=${est.maxWrappedLines}, marginV=${est.marginV}) ` +
+        `exceeds captionZone [x=${zone.x}..${zone.x + zone.width}, y=${zone.y}..${zone.y + zone.height}].`,
+    );
+  }
+
+  const devices = params.deviceTypes ?? ['browser', 'phone'];
+  let minMockupClearancePx = Number.POSITIVE_INFINITY;
+
+  for (const deviceType of devices) {
+    const mockup = getDeviceMockupOuterBounds(params.orientation, deviceType);
+    if (rectsIntersect(box, mockup)) {
+      throw new Error(
+        `Caption/mockup overlap in ${label}: caption box ` +
+          `[x=${box.x}..${box.x + box.width}, y=${box.y}..${box.y + box.height}] ` +
+          `intersects ${deviceType} mockup [x=${mockup.x}..${mockup.x + mockup.width}, y=${mockup.y}..${mockup.y + mockup.height}].`,
+      );
+    }
+    const clearance = box.y - (mockup.y + mockup.height);
+    if (clearance < minMockupClearancePx) {
+      minMockupClearancePx = clearance;
+    }
+  }
+
+  return {
+    ...est,
+    minMockupClearancePx: Number.isFinite(minMockupClearancePx) ? minMockupClearancePx : 0,
+  };
 }
 
 // ============================================================================
@@ -568,15 +888,676 @@ export function isCookieDismissLabel(text: string): boolean {
   return COOKIE_DISMISS_RE.test(trimmed);
 }
 
+export interface BlankFrameAnalysis {
+  isBlank: boolean;
+  meanLuma: number;
+  stdDevLuma: number;
+  whitePixelRatio: number;
+}
+
+export interface BlankFrameCheckResult {
+  hasBlankFrames: boolean;
+  blankFrameCount: number;
+  sampledFrameCount: number;
+  blankIndices: number[];
+  worstAnalysis?: BlankFrameAnalysis;
+}
+
+/**
+ * Inspects a rendered frame or capture PNG (optionally cropped to the mockup rectangle)
+ * and flags near-uniform white / near-white blank frames.
+ */
+export async function analyzeFrameBufferForBlank(
+  imageBuffer: Buffer,
+  cropRect?: { x: number; y: number; width: number; height: number },
+): Promise<BlankFrameAnalysis> {
+  let pipeline = sharp(imageBuffer);
+  if (cropRect) {
+    const meta = await pipeline.metadata();
+    const imgW = meta.width ?? cropRect.x + cropRect.width;
+    const imgH = meta.height ?? cropRect.y + cropRect.height;
+    const left = Math.max(0, Math.min(imgW - 1, Math.round(cropRect.x)));
+    const top = Math.max(0, Math.min(imgH - 1, Math.round(cropRect.y)));
+    const width = Math.max(1, Math.min(imgW - left, Math.round(cropRect.width)));
+    const height = Math.max(1, Math.min(imgH - top, Math.round(cropRect.height)));
+    pipeline = pipeline.extract({ left, top, width, height });
+  }
+
+  const { data, info } = await pipeline
+    .resize(160, 160, { fit: 'inside', withoutEnlargement: true })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const channels = info.channels;
+  const pixelCount = Math.floor(data.length / channels);
+  if (pixelCount <= 0) {
+    return { isBlank: true, meanLuma: 255, stdDevLuma: 0, whitePixelRatio: 1 };
+  }
+
+  let lumaSum = 0;
+  let lumaSqSum = 0;
+  let whiteCount = 0;
+
+  for (let i = 0; i < pixelCount; i += 1) {
+    const offset = i * channels;
+    const r = data[offset] ?? 0;
+    const g = data[offset + 1] ?? r;
+    const b = data[offset + 2] ?? r;
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    lumaSum += luma;
+    lumaSqSum += luma * luma;
+    if (r >= 242 && g >= 242 && b >= 242) {
+      whiteCount += 1;
+    }
+  }
+
+  const meanLuma = lumaSum / pixelCount;
+  const variance = Math.max(0, lumaSqSum / pixelCount - meanLuma * meanLuma);
+  const stdDevLuma = Math.sqrt(variance);
+  const whitePixelRatio = whiteCount / pixelCount;
+
+  const isBlank =
+    (meanLuma >= 240 && stdDevLuma < 10) ||
+    (whitePixelRatio >= 0.96 && stdDevLuma < 15);
+
+  return {
+    isBlank,
+    meanLuma: Number(meanLuma.toFixed(2)),
+    stdDevLuma: Number(stdDevLuma.toFixed(2)),
+    whitePixelRatio: Number(whitePixelRatio.toFixed(4)),
+  };
+}
+
+/**
+ * Samples frames from a video (including the opening frame at 0.2s and evenly spaced frames)
+ * and checks each inside `cropRect` (or the full frame) for blank near-white content.
+ */
+export async function detectBlankFramesInVideo(
+  videoPath: string,
+  options: {
+    cropRect?: { x: number; y: number; width: number; height: number };
+    ffmpegPath?: string;
+    runCommand?: CommandRunner;
+    maxSamples?: number;
+  } = {},
+): Promise<BlankFrameCheckResult> {
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
+  const maxSamples = Math.max(2, options.maxSamples ?? 6);
+  const sampleDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-blankcheck-'));
+
+  try {
+    // Extract opening frame at 0.2s + periodic frames at 0.5 fps
+    const firstFramePath = path.join(sampleDir, 'frame-000.png');
+    await runCommand(ffmpegBin, [
+      '-hide_banner',
+      '-y',
+      '-ss',
+      '0.20',
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      firstFramePath,
+    ]).catch(() => {});
+
+    const periodicPattern = path.join(sampleDir, 'frame-%03d.png');
+    await runCommand(ffmpegBin, [
+      '-hide_banner',
+      '-y',
+      '-i',
+      videoPath,
+      '-vf',
+      'fps=0.5',
+      '-frames:v',
+      String(maxSamples),
+      periodicPattern,
+    ]).catch(() => {});
+
+    const files = (await readdir(sampleDir))
+      .filter((f) => f.endsWith('.png'))
+      .sort();
+
+    if (files.length === 0) {
+      return { hasBlankFrames: false, blankFrameCount: 0, sampledFrameCount: 0, blankIndices: [] };
+    }
+
+    const blankIndices: number[] = [];
+    let worstAnalysis: BlankFrameAnalysis | undefined;
+
+    for (let i = 0; i < files.length; i += 1) {
+      const buf = await readFile(path.join(sampleDir, files[i]!));
+      if (buf.length < 64) continue;
+      const analysis = await analyzeFrameBufferForBlank(buf, options.cropRect);
+      if (
+        !worstAnalysis ||
+        analysis.whitePixelRatio > worstAnalysis.whitePixelRatio ||
+        (analysis.isBlank && !worstAnalysis.isBlank)
+      ) {
+        worstAnalysis = analysis;
+      }
+      if (analysis.isBlank) {
+        blankIndices.push(i);
+      }
+    }
+
+    return {
+      hasBlankFrames: blankIndices.length > 0,
+      blankFrameCount: blankIndices.length,
+      sampledFrameCount: files.length,
+      blankIndices,
+      worstAnalysis,
+    };
+  } finally {
+    await rm(sampleDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export const PLAYWRIGHT_BG_GRAY = 128;
+export const PLAYWRIGHT_BG_GRAY_TOLERANCE = 2;
+export const CONTENT_COVERAGE_MAX_GRAY_RATIO = 0.01;
+export const CONTENT_COVERAGE_EDGE_STRIP_PX = 8;
+export const CONTENT_COVERAGE_MIN_SAMPLES = 6;
+
+export interface ContentCoverageFrameAnalysis {
+  failed: boolean;
+  width: number;
+  height: number;
+  grayPixelRatio: number;
+  rightEdgeGrayRatio: number;
+  rightEdgeStdDev: number;
+  rightEdgeUniformGray: boolean;
+  bottomEdgeGrayRatio: number;
+  bottomEdgeStdDev: number;
+  bottomEdgeUniformGray: boolean;
+  reasons: string[];
+}
+
+export interface ContentCoverageCheckResult {
+  failed: boolean;
+  sampledFrameCount: number;
+  failedFrameCount: number;
+  failedIndices: number[];
+  sampleTimestampsSec: number[];
+  maxGrayPixelRatio: number;
+  rightEdgeUniformGrayCount: number;
+  bottomEdgeUniformGrayCount: number;
+  worstAnalysis?: ContentCoverageFrameAnalysis;
+  reasons: string[];
+}
+
+export class ContentCoverageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContentCoverageError';
+  }
+}
+
+function isPlaywrightBackgroundGrayPixel(r: number, g: number, b: number): boolean {
+  const tol = PLAYWRIGHT_BG_GRAY_TOLERANCE;
+  if (
+    Math.abs(r - PLAYWRIGHT_BG_GRAY) > tol ||
+    Math.abs(g - PLAYWRIGHT_BG_GRAY) > tol ||
+    Math.abs(b - PLAYWRIGHT_BG_GRAY) > tol
+  ) {
+    return false;
+  }
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  return maxC - minC <= tol;
+}
+
+/**
+ * Inspects a rendered frame or capture PNG (at full pixel resolution, cropped to `cropRect`
+ * when provided) for Playwright's solid background gray (`rgb(128,128,128)`):
+ * - Fails if > 1% of viewport pixels equal Playwright background gray, OR
+ * - Fails if the right-most 8 px or bottom-most 8 px strip is uniform Playwright gray.
+ */
+export async function analyzeFrameBufferForContentCoverage(
+  imageBuffer: Buffer,
+  cropRect?: { x: number; y: number; width: number; height: number },
+): Promise<ContentCoverageFrameAnalysis> {
+  let pipeline = sharp(imageBuffer);
+  if (cropRect) {
+    const meta = await pipeline.metadata();
+    const imgW = meta.width ?? cropRect.x + cropRect.width;
+    const imgH = meta.height ?? cropRect.y + cropRect.height;
+    const left = Math.max(0, Math.min(imgW - 1, Math.round(cropRect.x)));
+    const top = Math.max(0, Math.min(imgH - 1, Math.round(cropRect.y)));
+    const width = Math.max(1, Math.min(imgW - left, Math.round(cropRect.width)));
+    const height = Math.max(1, Math.min(imgH - top, Math.round(cropRect.height)));
+    pipeline = pipeline.extract({ left, top, width, height });
+  }
+
+  const { data, info } = await pipeline
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const width = info.width;
+  const height = info.height;
+  const channels = info.channels;
+  const totalPixels = width * height;
+  if (totalPixels <= 0) {
+    return {
+      failed: true,
+      width: 0,
+      height: 0,
+      grayPixelRatio: 1,
+      rightEdgeGrayRatio: 1,
+      rightEdgeStdDev: 0,
+      rightEdgeUniformGray: true,
+      bottomEdgeGrayRatio: 1,
+      bottomEdgeStdDev: 0,
+      bottomEdgeUniformGray: true,
+      reasons: ['empty frame buffer'],
+    };
+  }
+
+  const edgeW = Math.min(CONTENT_COVERAGE_EDGE_STRIP_PX, width);
+  const edgeH = Math.min(CONTENT_COVERAGE_EDGE_STRIP_PX, height);
+  const rightStartX = width - edgeW;
+  const bottomStartY = height - edgeH;
+  // Exclude outer 10% rounded-bezel corners when checking right-most / bottom-most 8px edge strips
+  const cornerMarginY = Math.floor(height * 0.1);
+  const cornerMarginX = Math.floor(width * 0.1);
+
+  let grayCount = 0;
+  let rightPixels = 0;
+  let rightGrayCount = 0;
+  let rightLumaSum = 0;
+  let rightLumaSqSum = 0;
+
+  let bottomPixels = 0;
+  let bottomGrayCount = 0;
+  let bottomLumaSum = 0;
+  let bottomLumaSqSum = 0;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const off = (y * width + x) * channels;
+      const r = data[off] ?? 0;
+      const g = data[off + 1] ?? r;
+      const b = data[off + 2] ?? r;
+      const isGray = isPlaywrightBackgroundGrayPixel(r, g, b);
+      if (isGray) {
+        grayCount += 1;
+      }
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (x >= rightStartX && y >= cornerMarginY && y < height - cornerMarginY) {
+        rightPixels += 1;
+        if (isGray) rightGrayCount += 1;
+        rightLumaSum += luma;
+        rightLumaSqSum += luma * luma;
+      }
+      if (y >= bottomStartY && x >= cornerMarginX && x < width - cornerMarginX) {
+        bottomPixels += 1;
+        if (isGray) bottomGrayCount += 1;
+        bottomLumaSum += luma;
+        bottomLumaSqSum += luma * luma;
+      }
+    }
+  }
+
+  const grayPixelRatio = grayCount / totalPixels;
+  const rightEdgeGrayRatio = rightPixels > 0 ? rightGrayCount / rightPixels : 0;
+  const rightMean = rightPixels > 0 ? rightLumaSum / rightPixels : 0;
+  const rightEdgeStdDev = Math.sqrt(
+    Math.max(0, (rightPixels > 0 ? rightLumaSqSum / rightPixels : 0) - rightMean * rightMean),
+  );
+  const rightEdgeUniformGray = rightEdgeGrayRatio >= 0.9 && rightEdgeStdDev < 4;
+
+  const bottomEdgeGrayRatio = bottomPixels > 0 ? bottomGrayCount / bottomPixels : 0;
+  const bottomMean = bottomPixels > 0 ? bottomLumaSum / bottomPixels : 0;
+  const bottomEdgeStdDev = Math.sqrt(
+    Math.max(0, (bottomPixels > 0 ? bottomLumaSqSum / bottomPixels : 0) - bottomMean * bottomMean),
+  );
+  const bottomEdgeUniformGray = bottomEdgeGrayRatio >= 0.9 && bottomEdgeStdDev < 4;
+
+  const reasons: string[] = [];
+  if (grayPixelRatio > CONTENT_COVERAGE_MAX_GRAY_RATIO) {
+    reasons.push(
+      `Playwright background gray (128,128,128) covers ${(grayPixelRatio * 100).toFixed(2)}% of viewport (> ${(CONTENT_COVERAGE_MAX_GRAY_RATIO * 100).toFixed(1)}% limit)`,
+    );
+  }
+  if (rightEdgeUniformGray) {
+    reasons.push(
+      `right-most ${edgeW}px strip is uniform Playwright gray (${(rightEdgeGrayRatio * 100).toFixed(1)}%, stdDev=${rightEdgeStdDev.toFixed(2)})`,
+    );
+  }
+  if (bottomEdgeUniformGray) {
+    reasons.push(
+      `bottom-most ${edgeH}px strip is uniform Playwright gray (${(bottomEdgeGrayRatio * 100).toFixed(1)}%, stdDev=${bottomEdgeStdDev.toFixed(2)})`,
+    );
+  }
+
+  return {
+    failed: reasons.length > 0,
+    width,
+    height,
+    grayPixelRatio: Number(grayPixelRatio.toFixed(4)),
+    rightEdgeGrayRatio: Number(rightEdgeGrayRatio.toFixed(4)),
+    rightEdgeStdDev: Number(rightEdgeStdDev.toFixed(2)),
+    rightEdgeUniformGray,
+    bottomEdgeGrayRatio: Number(bottomEdgeGrayRatio.toFixed(4)),
+    bottomEdgeStdDev: Number(bottomEdgeStdDev.toFixed(2)),
+    bottomEdgeUniformGray,
+    reasons,
+  };
+}
+
+/**
+ * Samples >= 6 evenly spaced timestamps from a rendered MP4 (cropped to `cropRect`) or raw capture
+ * and fails if Playwright background gray exceeds 1% of pixels or fills the right-most / bottom-most 8 px.
+ */
+export async function detectContentCoverageInVideo(
+  videoPath: string,
+  options: {
+    cropRect?: { x: number; y: number; width: number; height: number };
+    windowStartSec?: number;
+    windowEndSec?: number;
+    totalDurationSec?: number;
+    sampleCount?: number;
+    ffmpegPath?: string;
+    runCommand?: CommandRunner;
+  } = {},
+): Promise<ContentCoverageCheckResult> {
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
+  const sampleCount = Math.max(CONTENT_COVERAGE_MIN_SAMPLES, options.sampleCount ?? CONTENT_COVERAGE_MIN_SAMPLES);
+  const sampleDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-coverage-'));
+
+  try {
+    let totalDur = options.totalDurationSec;
+    if (totalDur === undefined && options.windowEndSec === undefined) {
+      totalDur = await probeVideoDurationSec(videoPath, { ffmpegPath: ffmpegBin, runCommand });
+    }
+
+    const startSec = Math.max(0, options.windowStartSec ?? 0.25);
+    const endSec =
+      options.windowEndSec !== undefined
+        ? options.windowEndSec
+        : totalDur !== undefined
+          ? Math.max(startSec + 0.5, totalDur - 0.25)
+          : undefined;
+
+    const sampleTimestampsSec: number[] = [];
+    if (endSec !== undefined && endSec > startSec + 0.2) {
+      const span = endSec - startSec;
+      for (let i = 0; i < sampleCount; i += 1) {
+        const frac = sampleCount === 1 ? 0.5 : (i + 0.5) / sampleCount;
+        const ts = Number((startSec + span * frac).toFixed(2));
+        sampleTimestampsSec.push(ts);
+        const outPath = path.join(sampleDir, `cov-${String(i).padStart(3, '0')}.png`);
+        await runCommand(ffmpegBin, [
+          '-hide_banner',
+          '-y',
+          '-ss',
+          ts.toFixed(2),
+          '-i',
+          videoPath,
+          '-frames:v',
+          '1',
+          outPath,
+        ]).catch(() => {});
+      }
+    } else {
+      const pattern = path.join(sampleDir, 'cov-%03d.png');
+      await runCommand(ffmpegBin, [
+        '-hide_banner',
+        '-y',
+        '-i',
+        videoPath,
+        '-vf',
+        'fps=0.5',
+        '-frames:v',
+        String(sampleCount),
+        pattern,
+      ]).catch(() => {});
+    }
+
+    const files = (await readdir(sampleDir))
+      .filter((f) => f.endsWith('.png'))
+      .sort();
+
+    if (files.length === 0) {
+      return {
+        failed: false,
+        sampledFrameCount: 0,
+        failedFrameCount: 0,
+        failedIndices: [],
+        sampleTimestampsSec,
+        maxGrayPixelRatio: 0,
+        rightEdgeUniformGrayCount: 0,
+        bottomEdgeUniformGrayCount: 0,
+        reasons: [],
+      };
+    }
+
+    const failedIndices: number[] = [];
+    let maxGrayPixelRatio = 0;
+    let rightEdgeUniformGrayCount = 0;
+    let bottomEdgeUniformGrayCount = 0;
+    let worstAnalysis: ContentCoverageFrameAnalysis | undefined;
+    const reasonSet = new Set<string>();
+
+    for (let i = 0; i < files.length; i += 1) {
+      const buf = await readFile(path.join(sampleDir, files[i]!));
+      if (buf.length < 64) continue;
+      const analysis = await analyzeFrameBufferForContentCoverage(buf, options.cropRect);
+      if (analysis.grayPixelRatio > maxGrayPixelRatio) {
+        maxGrayPixelRatio = analysis.grayPixelRatio;
+      }
+      if (analysis.rightEdgeUniformGray) rightEdgeUniformGrayCount += 1;
+      if (analysis.bottomEdgeUniformGray) bottomEdgeUniformGrayCount += 1;
+      if (
+        !worstAnalysis ||
+        analysis.grayPixelRatio > worstAnalysis.grayPixelRatio ||
+        (analysis.failed && !worstAnalysis.failed)
+      ) {
+        worstAnalysis = analysis;
+      }
+      if (analysis.failed) {
+        failedIndices.push(i);
+        for (const r of analysis.reasons) reasonSet.add(r);
+      }
+    }
+
+    return {
+      failed: failedIndices.length > 0,
+      sampledFrameCount: files.length,
+      failedFrameCount: failedIndices.length,
+      failedIndices,
+      sampleTimestampsSec,
+      maxGrayPixelRatio: Number(maxGrayPixelRatio.toFixed(4)),
+      rightEdgeUniformGrayCount,
+      bottomEdgeUniformGrayCount,
+      worstAnalysis,
+      reasons: [...reasonSet],
+    };
+  } finally {
+    await rm(sampleDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Parses video stream pixel dimensions (`width x height`) from ffmpeg stderr output.
+ */
+export function parseFfmpegVideoDimensions(stderr: string): { width: number; height: number } | undefined {
+  for (const line of stderr.split(/\r?\n/)) {
+    if (!/Video:/i.test(line)) continue;
+    const match = line.match(/,\s*(\d{2,5})x(\d{2,5})(?:\s|,|\[|$)/);
+    if (match) {
+      const width = Number(match[1]);
+      const height = Number(match[2]);
+      if (Number.isFinite(width) && Number.isFinite(height) && width >= 64 && height >= 64) {
+        return { width, height };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Probes a video file's exact duration and pixel dimensions using ffmpeg (writing only to a temp file
+ * that is cleaned up immediately so both real ffmpeg and test mocks behave safely).
+ */
+export async function probeVideoMeta(
+  videoPath: string,
+  options: { ffmpegPath?: string; runCommand?: CommandRunner } = {},
+): Promise<{ durationSec?: number; width?: number; height?: number }> {
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-probe-'));
+  try {
+    const outPng = path.join(tmpDir, 'probe.png');
+    const res = await runCommand(ffmpegBin, [
+      '-hide_banner',
+      '-y',
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      outPng,
+    ]).catch(() => null);
+    if (!res) return {};
+    const ms = parseFfmpegDurationMs(res.stderr);
+    const dims = parseFfmpegVideoDimensions(res.stderr);
+    return {
+      ...(ms !== null && ms > 0 ? { durationSec: Number((ms / 1000).toFixed(2)) } : {}),
+      ...(dims ? { width: dims.width, height: dims.height } : {}),
+    };
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export async function probeVideoDurationSec(
+  videoPath: string,
+  options: { ffmpegPath?: string; runCommand?: CommandRunner } = {},
+): Promise<number | undefined> {
+  const meta = await probeVideoMeta(videoPath, options);
+  return meta.durationSec;
+}
+
+/**
+ * Inspects frames from the start of a raw capture at `sampleIntervalSec` (default 0.25s)
+ * and returns the exact timestamp of the FIRST non-blank painted frame.
+ * Returns 0 when t=0 is already painted (or when no frames can be probed), ensuring
+ * leading-blank trimming NEVER overshoots and removes the hero section.
+ */
+export async function findLeadingBlankTrimSec(
+  videoPath: string,
+  options: {
+    maxProbeSec?: number;
+    sampleIntervalSec?: number;
+    ffmpegPath?: string;
+    runCommand?: CommandRunner;
+  } = {},
+): Promise<number> {
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
+  const interval = Math.max(0.1, options.sampleIntervalSec ?? 0.25);
+  const maxProbeSec = Math.max(1, Math.min(12, options.maxProbeSec ?? 8));
+  const maxFrames = Math.max(4, Math.ceil(maxProbeSec / interval));
+  const sampleDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-leadtrim-'));
+
+  try {
+    const fps = Number((1 / interval).toFixed(2));
+    const pattern = path.join(sampleDir, 'lead-%03d.png');
+    await runCommand(ffmpegBin, [
+      '-hide_banner',
+      '-y',
+      '-t',
+      maxProbeSec.toFixed(2),
+      '-i',
+      videoPath,
+      '-vf',
+      `fps=${fps}`,
+      '-frames:v',
+      String(maxFrames),
+      pattern,
+    ]).catch(() => {});
+
+    const files = (await readdir(sampleDir))
+      .filter((f) => f.endsWith('.png'))
+      .sort();
+
+    if (files.length === 0) {
+      return 0;
+    }
+
+    for (let i = 0; i < files.length; i += 1) {
+      const buf = await readFile(path.join(sampleDir, files[i]!));
+      if (buf.length < 64) continue;
+      const analysis = await analyzeFrameBufferForBlank(buf);
+      if (!analysis.isBlank) {
+        return i === 0 ? 0 : Number((i * interval).toFixed(2));
+      }
+    }
+
+    // All sampled leading frames were blank — return 0 so blank-frame retry catches it cleanly
+    return 0;
+  } finally {
+    await rm(sampleDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function trimLeadingVideoSeconds(
+  inputPath: string,
+  outputPath: string,
+  trimStartSec: number,
+  ffmpegPath: string,
+  runCommand: CommandRunner,
+): Promise<string> {
+  if (trimStartSec <= 0.1) return inputPath;
+  try {
+    await runCommand(ffmpegPath, [
+      '-hide_banner',
+      '-y',
+      '-ss',
+      trimStartSec.toFixed(2),
+      '-i',
+      inputPath,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      '-an',
+      outputPath,
+    ]);
+    const info = await stat(outputPath).catch(() => null);
+    if (info && info.size > 1024) {
+      return outputPath;
+    }
+  } catch {
+    // Fall back to untrimmed path if trimming fails (e.g. mocked runner)
+  }
+  return inputPath;
+}
+
 export interface LiveCaptureResult {
   desktopVideoPath: string | null;
   mobileVideoPath: string | null;
+  desktopDurationSec?: number;
+  mobileDurationSec?: number;
+  desktopVideoSize?: { width: number; height: number };
+  mobileVideoSize?: { width: number; height: number };
+  desktopScrollTimeline?: CaptureScrollTimeline;
+  mobileScrollTimeline?: CaptureScrollTimeline;
   desktopScreenshot: Buffer | null;
   capturedUrl: string | null;
   usedFallback: boolean;
   fallbackReason?: string;
   desktopError?: string;
   mobileError?: string;
+  captureAttempts?: number;
 }
 
 export interface CaptureLiveSiteOptions {
@@ -584,18 +1565,42 @@ export interface CaptureLiveSiteOptions {
   repoOwner?: string;
   allowedOwner?: string;
   navigationTimeoutMs?: number;
+  /** Target walkthrough duration in seconds (>= narration duration + outro tail) so footage never loops */
+  targetDurationSec?: number;
   desktopDurationMs?: number;
   mobileDurationMs?: number;
+  heroHoldMs?: number;
   overallTimeoutMs?: number;
+  /** Maximum retries on blank-frame detection (default 2 -> up to 3 total attempts) */
+  maxCaptureRetries?: number;
+  ffmpegPath?: string;
+  runCommand?: CommandRunner;
   fetchFn?: FetchLike;
+  onProgress?: (message: string) => void;
+  /** Injectable leading-blank trim detector for unit tests */
+  leadingBlankTrimDetector?: (videoPath: string, readyOffsetHintSec?: number) => Promise<number>;
+  /** Injectable blank-frame checker for unit tests */
+  blankFrameChecker?: (videoPath: string) => Promise<BlankFrameCheckResult>;
+  /** Injectable content-coverage checker for unit tests */
+  contentCoverageChecker?: (videoPath: string) => Promise<ContentCoverageCheckResult>;
   /** Injectable capture implementation for unit tests */
   captureFn?: (
     url: string,
-    opts: { workDir: string; navigationTimeoutMs: number; desktopDurationMs: number; mobileDurationMs: number },
+    opts: {
+      workDir: string;
+      navigationTimeoutMs: number;
+      desktopDurationMs: number;
+      mobileDurationMs: number;
+      heroHoldMs?: number;
+    },
   ) => Promise<{
     desktopVideoPath: string | null;
     mobileVideoPath: string | null;
     desktopScreenshot: Buffer | null;
+    desktopReadyOffsetSec?: number;
+    mobileReadyOffsetSec?: number;
+    desktopScrollTimeline?: CaptureScrollTimeline;
+    mobileScrollTimeline?: CaptureScrollTimeline;
     desktopError?: string;
     mobileError?: string;
   }>;
@@ -608,11 +1613,16 @@ async function runPlaywrightVideoCapture(
     navigationTimeoutMs: number;
     desktopDurationMs: number;
     mobileDurationMs: number;
+    heroHoldMs?: number;
   },
 ): Promise<{
   desktopVideoPath: string | null;
   mobileVideoPath: string | null;
   desktopScreenshot: Buffer | null;
+  desktopReadyOffsetSec?: number;
+  mobileReadyOffsetSec?: number;
+  desktopScrollTimeline?: CaptureScrollTimeline;
+  mobileScrollTimeline?: CaptureScrollTimeline;
   desktopError?: string;
   mobileError?: string;
 }> {
@@ -621,25 +1631,32 @@ async function runPlaywrightVideoCapture(
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
   });
+  const heroHoldMs = Math.max(1_000, options.heroHoldMs ?? DEFAULT_CAPTURE_HERO_HOLD_MS);
+  const endHoldMs = DEFAULT_CAPTURE_END_HOLD_MS;
 
   const recordRun = async (
-    label: 'desktop' | 'mobile',
-    viewport: { width: number; height: number },
-    isMobile: boolean,
-    maxDurationMs: number,
-  ): Promise<{ videoPath: string | null; screenshot: Buffer | null; error?: string }> => {
-    const runDir = path.join(options.workDir, `capture-${label}`);
+    profile: LiveCaptureProfile,
+    targetDurationMs: number,
+  ): Promise<{
+    videoPath: string | null;
+    screenshot: Buffer | null;
+    readyOffsetSec: number;
+    scrollTimeline?: CaptureScrollTimeline;
+    error?: string;
+  }> => {
+    const { label, viewport, deviceScaleFactor, recordSize, isMobile } = profile;
+    const runDir = path.join(options.workDir, `capture-${label}-${Date.now()}`);
     await mkdir(runDir, { recursive: true });
 
     const context = await browser.newContext({
       viewport,
       isMobile,
       hasTouch: isMobile,
-      deviceScaleFactor: 1,
+      deviceScaleFactor,
       ignoreHTTPSErrors: false,
       recordVideo: {
         dir: runDir,
-        size: viewport,
+        size: recordSize,
       },
     });
 
@@ -648,6 +1665,7 @@ async function runPlaywrightVideoCapture(
     let screenshot: Buffer | null = null;
 
     try {
+      const recordStartMs = Date.now();
       page = await context.newPage();
       videoHandle = page.video();
       page.setDefaultNavigationTimeout(options.navigationTimeoutMs);
@@ -677,17 +1695,48 @@ async function runPlaywrightVideoCapture(
         }
       `);
 
-      // Navigate (prefer networkidle, fall back cleanly to domcontentloaded)
-      try {
-        await page.goto(url, { waitUntil: 'networkidle', timeout: options.navigationTimeoutMs });
-      } catch {
-        await page.goto(url, {
+      // Navigate: wait for load, then networkidle, then a visible headline element, then document.fonts.ready
+      await page.goto(url, { waitUntil: 'load', timeout: options.navigationTimeoutMs }).catch(async () => {
+        await page!.goto(url, {
           waitUntil: 'domcontentloaded',
           timeout: Math.max(4_000, Math.floor(options.navigationTimeoutMs * 0.7)),
         });
-      }
+      });
 
-      await page.waitForTimeout(700);
+      await page.waitForLoadState('networkidle', { timeout: Math.min(8_000, options.navigationTimeoutMs) }).catch(() => {});
+
+      // Wait for first real paint: a visible headline/heading element with real dimensions & text
+      await page
+        .waitForFunction(
+          `(() => {
+            const candidates = document.querySelectorAll('h1, h2, [role="heading"], main h1, main h2, header h1');
+            for (const el of candidates) {
+              const text = (el.textContent || '').trim();
+              if (text.length < 3) continue;
+              const style = window.getComputedStyle(el);
+              if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity || '1') < 0.1) {
+                continue;
+              }
+              const r = el.getBoundingClientRect();
+              if (r.width >= 20 && r.height >= 12) return true;
+            }
+            return false;
+          })()`,
+          { timeout: Math.min(8_000, options.navigationTimeoutMs) },
+        )
+        .catch(() => {});
+
+      // Wait for web fonts and two animation frames so paint is committed
+      await page
+        .evaluate(
+          `(async () => {
+            if (document.fonts && document.fonts.ready) {
+              await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]);
+            }
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          })()`,
+        )
+        .catch(() => {});
 
       // Safeguard 3: Skip / dismiss cookie consent banners without submitting forms
       await page
@@ -725,103 +1774,113 @@ async function runPlaywrightVideoCapture(
         })()`)
         .catch(() => {});
 
-      await page.waitForTimeout(400);
+      // Explicitly pin scroll position to the very top (y = 0) so the hero is always shown first
+      await page
+        .evaluate(`(() => {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          document.documentElement.scrollTop = 0;
+          if (document.body) document.body.scrollTop = 0;
+        })()`)
+        .catch(() => {});
+      await page.waitForTimeout(250);
 
-      // Capture a clean hero screenshot (used to derive palette if needed)
+      // Wall-clock hint used only as an upper bound for frame-based leading blank detection (never blindly trimmed)
+      const readyOffsetSec = Number((Math.max(0, Date.now() - recordStartMs) / 1000).toFixed(2));
+
+      // Capture a clean hero screenshot at y = 0 (used to derive palette if needed)
       if (label === 'desktop') {
         const shot = await page.screenshot({ type: 'png', fullPage: false }).catch(() => null);
         if (shot) screenshot = Buffer.from(shot);
       }
 
-      // Scripted smooth scroll + safe hover/click walkthrough within bounded time budget
-      const started = Date.now();
-      const budgetMs = Math.max(4_000, maxDurationMs);
+      // ONE continuous constant-velocity walkthrough with zero mid-scroll pauses:
+      // 1) Designed hero hold at y = 0 (first ~4.0s)
+      // 2) Uninterrupted constant-velocity linear top-to-bottom scroll through all sections
+      // 3) Designed bottom hold (~1.5s) — NEVER pause mid-scroll, NEVER loop back to top
+      const timeline = computeWalkthroughScrollTimeline({
+        budgetMs: targetDurationMs,
+        heroHoldMs,
+        endHoldMs,
+      });
 
-      const scrollInfo = (await page
-        .evaluate(`({
-          scrollHeight: document.documentElement.scrollHeight || document.body.scrollHeight || 0,
-          viewportHeight: window.innerHeight || 900
-        })`)
-        .catch(() => ({ scrollHeight: viewport.height, viewportHeight: viewport.height }))) as {
-        scrollHeight: number;
-        viewportHeight: number;
-      };
+      const scrollTimeline = (await page.evaluate(
+        `((cfg) => new Promise((resolve) => {
+          // Keep scroll instant per animation frame so CSS scroll-behavior: smooth or scroll-snap never lags/stalls rAF
+          const htmlEl = document.documentElement;
+          const bodyEl = document.body;
+          const prevHtmlScrollBehavior = htmlEl.style.scrollBehavior;
+          const prevHtmlScrollSnap = htmlEl.style.scrollSnapType;
+          const prevBodyScrollBehavior = bodyEl ? bodyEl.style.scrollBehavior : '';
+          const prevBodyScrollSnap = bodyEl ? bodyEl.style.scrollSnapType : '';
+          htmlEl.style.scrollBehavior = 'auto';
+          htmlEl.style.scrollSnapType = 'none';
+          if (bodyEl) {
+            bodyEl.style.scrollBehavior = 'auto';
+            bodyEl.style.scrollSnapType = 'none';
+          }
 
-      const maxScroll = Math.max(0, scrollInfo.scrollHeight - scrollInfo.viewportHeight);
-      const steps = maxScroll > 200 ? 5 : 2;
-      const stepDelayMs = Math.max(800, Math.min(1800, Math.floor((budgetMs * 0.65) / steps)));
+          // Invisible 1px repaint heartbeat so Chromium's screencast emits steady timestamps during hero/end holds
+          const pulse = document.createElement('div');
+          pulse.setAttribute('aria-hidden', 'true');
+          pulse.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none;z-index:-1;opacity:0.01;background:#000;';
+          (bodyEl || htmlEl).appendChild(pulse);
 
-      // Hold hero briefly
-      await page.waitForTimeout(1000);
+          const startTime = performance.now();
+          let tick = 0;
+          const samples = [];
+          let lastMaxScroll = 0;
 
-      // Safe hover on up to 2 visible interactive non-form elements on desktop
-      if (!isMobile && Date.now() - started < budgetMs - 2000) {
-        const hoverTargets = (await page
-          .evaluate(`(() => {
-            const unsafeText = /\\b(?:sign\\s*in|sign\\s*up|log\\s*in|logout|delete|submit|pay|checkout|buy)\\b/i;
-            const nodes = Array.from(document.querySelectorAll('a, button, [role="tab"], article, [class*="card" i]'));
-            const rects = [];
-            for (const el of nodes) {
-              if (el.closest('form')) continue;
-              const text = (el.textContent || '').trim();
-              if (unsafeText.test(text)) continue;
-              const r = el.getBoundingClientRect();
-              if (r.width >= 60 && r.height >= 28 && r.top >= 40 && r.bottom <= window.innerHeight - 40) {
-                rects.push({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) });
-                if (rects.length >= 2) break;
-              }
+          const finish = () => {
+            htmlEl.style.scrollBehavior = prevHtmlScrollBehavior;
+            htmlEl.style.scrollSnapType = prevHtmlScrollSnap;
+            if (bodyEl) {
+              bodyEl.style.scrollBehavior = prevBodyScrollBehavior;
+              bodyEl.style.scrollSnapType = prevBodyScrollSnap;
             }
-            return rects;
-          })()`)
-          .catch(() => [])) as Array<{ x: number; y: number }>;
+            pulse.remove();
+            resolve({
+              heroHoldMs: cfg.heroHoldMs,
+              scrollDurationMs: cfg.scrollDurationMs,
+              endHoldMs: cfg.endHoldMs,
+              totalMs: cfg.totalMs,
+              maxScroll: lastMaxScroll,
+              samples,
+            });
+          };
 
-        for (const pt of hoverTargets) {
-          if (Date.now() - started >= budgetMs - 1500) break;
-          await page.mouse.move(pt.x, pt.y, { steps: 12 }).catch(() => {});
-          await page.waitForTimeout(450);
-        }
-      }
+          const step = (now) => {
+            const elapsed = now - startTime;
+            tick += 1;
+            pulse.style.opacity = (tick % 2 === 0) ? '0.01' : '0.02';
 
-      // Smoothly scroll through sections
-      for (let step = 1; step <= steps; step += 1) {
-        if (Date.now() - started >= budgetMs - 1000) break;
-        const targetY = Math.round((maxScroll * step) / steps);
-        await page
-          .evaluate(`window.scrollTo({ top: ${targetY}, behavior: 'smooth' })`)
-          .catch(() => {});
-        await page.waitForTimeout(stepDelayMs);
+            const docH = Math.max(
+              htmlEl.scrollHeight || 0,
+              bodyEl ? bodyEl.scrollHeight || 0 : 0,
+            );
+            const maxScroll = Math.max(0, docH - (window.innerHeight || 780));
+            lastMaxScroll = maxScroll;
 
-        // Optionally click 1 safe read-only tab or disclosure toggle outside forms mid-scroll
-        if (step === 2 && Date.now() - started < budgetMs - 1500) {
-          await page
-            .evaluate(`(() => {
-              const unsafeText = /\\b(?:sign\\s*in|sign\\s*up|log\\s*in|logout|delete|submit|pay|checkout|buy)\\b/i;
-              const candidates = Array.from(
-                document.querySelectorAll('[role="tab"]:not([aria-selected="true"]), details > summary, button[aria-expanded="false"]')
-              );
-              for (const el of candidates) {
-                if (el.closest('form')) continue;
-                const text = (el.textContent || '').trim();
-                if (unsafeText.test(text)) continue;
-                const r = el.getBoundingClientRect();
-                if (r.width > 20 && r.height > 16 && r.top >= 20 && r.bottom <= window.innerHeight - 20) {
-                  el.click();
-                  break;
-                }
-              }
-            })()`)
-            .catch(() => {});
-          await page.waitForTimeout(600);
-        }
-      }
+            if (elapsed <= cfg.heroHoldMs) {
+              window.scrollTo(0, 0);
+            } else if (elapsed < cfg.heroHoldMs + cfg.scrollDurationMs) {
+              const progress = (elapsed - cfg.heroHoldMs) / cfg.scrollDurationMs;
+              window.scrollTo(0, Math.round(maxScroll * progress));
+            } else if (elapsed < cfg.totalMs) {
+              window.scrollTo(0, maxScroll);
+            } else {
+              window.scrollTo(0, maxScroll);
+              samples.push([Math.round(elapsed), Math.round(window.scrollY || htmlEl.scrollTop || 0)]);
+              finish();
+              return;
+            }
 
-      // Glide smoothly back toward top hero for clean ending frame
-      if (maxScroll > 200 && Date.now() - started < budgetMs - 600) {
-        await page
-          .evaluate(`window.scrollTo({ top: 0, behavior: 'smooth' })`)
-          .catch(() => {});
-        await page.waitForTimeout(800);
-      }
+            samples.push([Math.round(elapsed), Math.round(window.scrollY || htmlEl.scrollTop || 0)]);
+            requestAnimationFrame(step);
+          };
+
+          requestAnimationFrame(step);
+        }))(${JSON.stringify(timeline)})`,
+      )) as CaptureScrollTimeline | undefined;
 
       await page.close();
       await context.close();
@@ -830,24 +1889,34 @@ async function runPlaywrightVideoCapture(
       if (recordedPath) {
         const info = await stat(recordedPath).catch(() => null);
         if (info && info.size > 1024) {
-          return { videoPath: recordedPath, screenshot };
+          return { videoPath: recordedPath, screenshot, readyOffsetSec, scrollTimeline };
         }
       }
-      return { videoPath: null, screenshot, error: `Playwright ${label} recording produced no usable video` };
+      return {
+        videoPath: null,
+        screenshot,
+        readyOffsetSec,
+        scrollTimeline,
+        error: `Playwright ${label} recording produced no usable video`,
+      };
     } catch (error) {
       const msg = redactErrorMessage(error).slice(0, 220);
       await context.close().catch(() => {});
-      return { videoPath: null, screenshot, error: msg };
+      return { videoPath: null, screenshot, readyOffsetSec: 0, error: msg };
     }
   };
 
   try {
-    const desktop = await recordRun('desktop', DESKTOP_VIEWPORT, false, options.desktopDurationMs);
-    const mobile = await recordRun('mobile', MOBILE_VIEWPORT, true, options.mobileDurationMs);
+    const desktop = await recordRun(LIVE_CAPTURE_PROFILES.desktop, options.desktopDurationMs);
+    const mobile = await recordRun(LIVE_CAPTURE_PROFILES.mobile, options.mobileDurationMs);
     return {
       desktopVideoPath: desktop.videoPath,
       mobileVideoPath: mobile.videoPath,
       desktopScreenshot: desktop.screenshot,
+      desktopReadyOffsetSec: desktop.readyOffsetSec,
+      mobileReadyOffsetSec: mobile.readyOffsetSec,
+      desktopScrollTimeline: desktop.scrollTimeline,
+      mobileScrollTimeline: mobile.scrollTimeline,
       desktopError: desktop.error,
       mobileError: mobile.error,
     };
@@ -856,9 +1925,17 @@ async function runPlaywrightVideoCapture(
   }
 }
 
+export class BlankFrameCaptureError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BlankFrameCaptureError';
+  }
+}
+
 /**
- * Records an owned project's live website with Playwright (1440x900 desktop + 390x844 mobile),
- * enforcing ownership checks, robots.txt, read-only network/form locks, and hard timeouts.
+ * Records an owned project's live website with Playwright at exact mockup viewport pixel sizes
+ * (desktop 1440x837@0.75->1080x628 + mobile 390x780@1.4051->548x1096), enforcing ownership checks,
+ * robots.txt, read-only network/form locks, leading blank trim, and blank-frame retries.
  */
 export async function captureLiveSiteVideos(
   homepageUrl: string | null | undefined,
@@ -894,52 +1971,214 @@ export async function captureLiveSiteVideos(
   }
 
   const navigationTimeoutMs = options.navigationTimeoutMs ?? DEFAULT_CAPTURE_NAV_TIMEOUT_MS;
-  const desktopDurationMs = options.desktopDurationMs ?? DEFAULT_CAPTURE_DESKTOP_MS;
-  const mobileDurationMs = options.mobileDurationMs ?? DEFAULT_CAPTURE_MOBILE_MS;
-  const overallTimeoutMs = options.overallTimeoutMs ?? DEFAULT_CAPTURE_OVERALL_TIMEOUT_MS;
+  const targetDurationMs =
+    options.targetDurationSec !== undefined &&
+    Number.isFinite(options.targetDurationSec) &&
+    options.targetDurationSec > 0
+      ? Math.max(12_000, Math.round(options.targetDurationSec * 1000))
+      : undefined;
+  const desktopDurationMs =
+    options.desktopDurationMs ?? targetDurationMs ?? DEFAULT_CAPTURE_DESKTOP_MS;
+  const mobileDurationMs =
+    options.mobileDurationMs ?? targetDurationMs ?? DEFAULT_CAPTURE_MOBILE_MS;
+  const heroHoldMs = options.heroHoldMs ?? DEFAULT_CAPTURE_HERO_HOLD_MS;
+  const overallTimeoutMs =
+    options.overallTimeoutMs ??
+    Math.max(DEFAULT_CAPTURE_OVERALL_TIMEOUT_MS, desktopDurationMs + mobileDurationMs + 60_000);
+  const maxRetries = Math.max(0, options.maxCaptureRetries ?? 2);
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  const runCommand = options.runCommand ?? defaultExecCommand;
   const runner = options.captureFn ?? runPlaywrightVideoCapture;
+  const detectLeadTrim =
+    options.leadingBlankTrimDetector ??
+    ((videoPath: string, readyHintSec?: number) =>
+      findLeadingBlankTrimSec(videoPath, {
+        maxProbeSec: Math.min(10, Math.max(3, (readyHintSec ?? 3) + 1)),
+        ffmpegPath: ffmpegBin,
+        runCommand,
+      }));
+  const checkBlank =
+    options.blankFrameChecker ??
+    ((videoPath: string) =>
+      detectBlankFramesInVideo(videoPath, { ffmpegPath: ffmpegBin, runCommand }));
+  const checkCoverage =
+    options.contentCoverageChecker ??
+    ((videoPath: string) =>
+      detectContentCoverageInVideo(videoPath, { ffmpegPath: ffmpegBin, runCommand }));
 
-  try {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const res = await Promise.race([
-      runner(targetUrl.toString(), {
-        workDir: options.workDir,
-        navigationTimeoutMs,
-        desktopDurationMs,
-        mobileDurationMs,
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error(`Live site video capture timed out after ${overallTimeoutMs}ms`));
-        }, overallTimeoutMs);
-      }),
-    ]).finally(() => {
-      if (timer) clearTimeout(timer);
-    });
+  let lastBlankReason: string | null = null;
 
-    const hasAnyVideo = Boolean(res.desktopVideoPath || res.mobileVideoPath);
-    return {
-      desktopVideoPath: res.desktopVideoPath,
-      mobileVideoPath: res.mobileVideoPath,
-      desktopScreenshot: res.desktopScreenshot,
-      capturedUrl: hasAnyVideo ? targetUrl.toString() : null,
-      usedFallback: !hasAnyVideo,
-      fallbackReason: hasAnyVideo
-        ? undefined
-        : res.desktopError || res.mobileError || 'Playwright capture produced no video files',
-      desktopError: res.desktopError,
-      mobileError: res.mobileError,
-    };
-  } catch (error) {
-    return {
-      desktopVideoPath: null,
-      mobileVideoPath: null,
-      desktopScreenshot: null,
-      capturedUrl: null,
-      usedFallback: true,
-      fallbackReason: `Playwright capture aborted cleanly: ${redactErrorMessage(error).slice(0, 220)}`,
-    };
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt += 1) {
+    try {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const res = await Promise.race([
+        runner(targetUrl.toString(), {
+          workDir: options.workDir,
+          navigationTimeoutMs,
+          desktopDurationMs,
+          mobileDurationMs,
+          heroHoldMs,
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`Live site video capture timed out after ${overallTimeoutMs}ms`));
+          }, overallTimeoutMs);
+        }),
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+
+      const hasAnyVideo = Boolean(res.desktopVideoPath || res.mobileVideoPath);
+      if (!hasAnyVideo) {
+        return {
+          desktopVideoPath: null,
+          mobileVideoPath: null,
+          desktopScreenshot: res.desktopScreenshot,
+          capturedUrl: null,
+          usedFallback: true,
+          fallbackReason:
+            res.desktopError || res.mobileError || 'Playwright capture produced no video files',
+          desktopError: res.desktopError,
+          mobileError: res.mobileError,
+          captureAttempts: attempt,
+        };
+      }
+
+      // Trim ONLY verified leading blank frames (by inspecting actual encoded frames, NEVER blindly
+      // trimming wall-clock readyOffsetSec which can overshoot and delete the hero).
+      let desktopVideoPath = res.desktopVideoPath;
+      let mobileVideoPath = res.mobileVideoPath;
+      if (desktopVideoPath) {
+        const trimSec = await detectLeadTrim(desktopVideoPath, res.desktopReadyOffsetSec);
+        if (trimSec > 0.1) {
+          const trimmedDesktop = path.join(options.workDir, `desktop-trimmed-${attempt}.mp4`);
+          desktopVideoPath = await trimLeadingVideoSeconds(
+            desktopVideoPath,
+            trimmedDesktop,
+            trimSec,
+            ffmpegBin,
+            runCommand,
+          );
+        }
+      }
+      if (mobileVideoPath) {
+        const trimSec = await detectLeadTrim(mobileVideoPath, res.mobileReadyOffsetSec);
+        if (trimSec > 0.1) {
+          const trimmedMobile = path.join(options.workDir, `mobile-trimmed-${attempt}.mp4`);
+          mobileVideoPath = await trimLeadingVideoSeconds(
+            mobileVideoPath,
+            trimmedMobile,
+            trimSec,
+            ffmpegBin,
+            runCommand,
+          );
+        }
+      }
+
+      // Inspect sampled frames for blank near-white footage
+      const blankIssues: string[] = [];
+      if (desktopVideoPath) {
+        const desktopCheck = await checkBlank(desktopVideoPath);
+        if (desktopCheck.hasBlankFrames) {
+          blankIssues.push(
+            `desktop (${desktopCheck.blankFrameCount}/${desktopCheck.sampledFrameCount} sampled frames blank; whiteRatio=${desktopCheck.worstAnalysis?.whitePixelRatio ?? 1})`,
+          );
+        }
+      }
+      if (mobileVideoPath) {
+        const mobileCheck = await checkBlank(mobileVideoPath);
+        if (mobileCheck.hasBlankFrames) {
+          blankIssues.push(
+            `mobile (${mobileCheck.blankFrameCount}/${mobileCheck.sampledFrameCount} sampled frames blank; whiteRatio=${mobileCheck.worstAnalysis?.whitePixelRatio ?? 1})`,
+          );
+        }
+      }
+
+      if (blankIssues.length > 0) {
+        lastBlankReason = `Blank white frames detected in live capture for ${targetUrl.toString()} on attempt ${attempt}/${maxRetries + 1}: ${blankIssues.join('; ')}`;
+        if (attempt <= maxRetries) {
+          options.onProgress?.(`${lastBlankReason} — retrying capture...`);
+          continue;
+        }
+        throw new BlankFrameCaptureError(
+          `Live capture failed after ${maxRetries} retries due to blank frames: ${blankIssues.join('; ')}`,
+        );
+      }
+
+      // Render-time content-coverage guard: fail clearly if Playwright gray (128,128,128) covers >1%
+      // of pixels or fills the right-most / bottom-most 8px of the recorded viewport.
+      const coverageIssues: string[] = [];
+      if (desktopVideoPath) {
+        const dCov = await checkCoverage(desktopVideoPath);
+        if (dCov.failed) {
+          coverageIssues.push(
+            `desktop (${dCov.failedFrameCount}/${dCov.sampledFrameCount} sampled frames failed: ${dCov.reasons.join('; ')})`,
+          );
+        }
+      }
+      if (mobileVideoPath) {
+        const mCov = await checkCoverage(mobileVideoPath);
+        if (mCov.failed) {
+          coverageIssues.push(
+            `mobile (${mCov.failedFrameCount}/${mCov.sampledFrameCount} sampled frames failed: ${mCov.reasons.join('; ')})`,
+          );
+        }
+      }
+      if (coverageIssues.length > 0) {
+        throw new ContentCoverageError(
+          `Content-coverage guard failed on raw capture for ${targetUrl.toString()}: ${coverageIssues.join(' | ')}`,
+        );
+      }
+
+      const emptyMeta: { durationSec?: number; width?: number; height?: number } = {};
+      const [desktopMeta, mobileMeta] = await Promise.all([
+        desktopVideoPath
+          ? probeVideoMeta(desktopVideoPath, { ffmpegPath: ffmpegBin, runCommand })
+          : Promise.resolve(emptyMeta),
+        mobileVideoPath
+          ? probeVideoMeta(mobileVideoPath, { ffmpegPath: ffmpegBin, runCommand })
+          : Promise.resolve(emptyMeta),
+      ]);
+
+      return {
+        desktopVideoPath,
+        mobileVideoPath,
+        ...(desktopMeta.durationSec !== undefined ? { desktopDurationSec: desktopMeta.durationSec } : {}),
+        ...(mobileMeta.durationSec !== undefined ? { mobileDurationSec: mobileMeta.durationSec } : {}),
+        ...(desktopMeta.width && desktopMeta.height
+          ? { desktopVideoSize: { width: desktopMeta.width, height: desktopMeta.height } }
+          : {}),
+        ...(mobileMeta.width && mobileMeta.height
+          ? { mobileVideoSize: { width: mobileMeta.width, height: mobileMeta.height } }
+          : {}),
+        ...(res.desktopScrollTimeline ? { desktopScrollTimeline: res.desktopScrollTimeline } : {}),
+        ...(res.mobileScrollTimeline ? { mobileScrollTimeline: res.mobileScrollTimeline } : {}),
+        desktopScreenshot: res.desktopScreenshot,
+        capturedUrl: targetUrl.toString(),
+        usedFallback: false,
+        desktopError: res.desktopError,
+        mobileError: res.mobileError,
+        captureAttempts: attempt,
+      };
+    } catch (error) {
+      if (error instanceof BlankFrameCaptureError || error instanceof ContentCoverageError) {
+        throw error;
+      }
+      return {
+        desktopVideoPath: null,
+        mobileVideoPath: null,
+        desktopScreenshot: null,
+        capturedUrl: null,
+        usedFallback: true,
+        fallbackReason: `Playwright capture aborted cleanly: ${redactErrorMessage(error).slice(0, 220)}`,
+        captureAttempts: attempt,
+      };
+    }
   }
+
+  throw new BlankFrameCaptureError(
+    lastBlankReason ?? `Live capture failed after ${maxRetries} retries due to blank frames.`,
+  );
 }
 
 // ============================================================================
@@ -972,18 +2211,67 @@ export function getDeviceViewportRect(
 ): ViewportRect {
   if (orientation === 'vertical') {
     if (deviceType === 'phone') {
-      // Sleek centered mobile frame in vertical 1080x1920 safe zone (above y=1480 Reels UI)
-      return { x: 256, y: 248, width: 568, height: 1120, borderRadius: 44 };
+      // Centered mobile frame in 1080x1920; outer bezel (16px) ends at y=1260, 30px clear above captionZone.y=1290
+      return { x: 266, y: 148, width: 548, height: 1096, borderRadius: 44 };
     }
-    // Browser mockup framed cleanly in upper-middle vertical band (leaves room for large captions below)
-    return { x: 56, y: 380, width: 968, height: 644, borderRadius: 20 };
+    // Larger vertical browser mockup (outer bezel+chrome y=196..1128, 162px clear above captionZone.y=1290)
+    return { x: 40, y: 256, width: 1000, height: 860, borderRadius: 20 };
   }
 
-  // Landscape 1920x1080
+  // Landscape 1920x1080: outer bezel+chrome MUST stay strictly above captionZone.y=780
   if (deviceType === 'phone') {
-    return { x: 752, y: 112, width: 416, height: 820, borderRadius: 36 };
+    // Outer bezel (16px): y=58..750 (30px clear above captionZone.y=780)
+    return { x: 786, y: 74, width: 348, height: 660, borderRadius: 32 };
   }
-  return { x: 210, y: 120, width: 1500, height: 840, borderRadius: 18 };
+  // Browser mockup: outer bezel (12px) + 48px chrome -> y=50..750 (30px clear above captionZone.y=780)
+  return { x: 420, y: 110, width: 1080, height: 628, borderRadius: 16 };
+}
+
+/**
+ * Returns the full outer bounding rectangle of a device mockup (viewport + bezel + browser top chrome).
+ */
+export function getDeviceMockupOuterBounds(
+  orientation: VideoOrientation,
+  deviceType: 'browser' | 'phone',
+  customRect?: ViewportRect,
+): { x: number; y: number; width: number; height: number } {
+  const rect = customRect ?? getDeviceViewportRect(orientation, deviceType);
+  const bezelPad = deviceType === 'phone' ? 16 : 12;
+  const topChromeH = deviceType === 'browser' ? 48 : 0;
+  return {
+    x: rect.x - bezelPad,
+    y: rect.y - bezelPad - topChromeH,
+    width: rect.width + bezelPad * 2,
+    height: rect.height + bezelPad * 2 + topChromeH,
+  };
+}
+
+/**
+ * Validates that the live-capture device mockup outer bounds stay strictly inside the canvas
+ * and never intersect the reserved caption zone in either vertical or landscape orientation.
+ * Throws an actionable error to FAIL the render on any intersection.
+ */
+export function assertMockupClearOfCaptions(
+  orientation: VideoOrientation,
+  deviceType: 'browser' | 'phone',
+  customRect?: ViewportRect,
+): {
+  outerBounds: { x: number; y: number; width: number; height: number };
+  captionZone: { x: number; y: number; width: number; height: number };
+  captionClearancePx: number;
+} {
+  const outerBounds = getDeviceMockupOuterBounds(orientation, deviceType, customRect);
+  const checked = assertSlideBoundsClearOfCaptions({
+    slideId: `mockup-${orientation}-${deviceType}`,
+    orientation,
+    contentBounds: outerBounds,
+    maxZoom: 1.0,
+  });
+  return {
+    outerBounds,
+    captionZone: checked.captionZone,
+    captionClearancePx: checked.captionClearancePx,
+  };
 }
 
 export interface KenBurnsSlideshowOptions {
@@ -1087,14 +2375,23 @@ export interface MainCompositionOptions {
   orientation: VideoOrientation;
   introImagePath: string;
   outroImagePath: string;
-  /** Primary video clip (desktop Playwright capture OR Ken Burns fallback video) */
+  /** Primary video clip (desktop/mobile Playwright capture OR Ken Burns fallback video) */
   primaryVideoPath: string;
+  /** Measured duration in seconds of `primaryVideoPath`; when shorter than body duration, playback is slowed instead of looping */
+  primaryVideoDurationSec?: number;
+  /** Probed pixel dimensions of `primaryVideoPath`; when equal to the mockup viewport, ffmpeg applies zero scaling and zero cropping */
+  primaryVideoSize?: { width: number; height: number };
   /** Frame overlay PNG with transparent rounded cutout for primary clip (omit for full-bleed Ken Burns) */
   primaryFrameOverlayPath?: string;
   primaryDeviceType?: 'browser' | 'phone';
-  /** Optional secondary mobile Playwright clip + phone frame overlay */
+  /** Optional secondary Playwright clip + device frame overlay */
   secondaryVideoPath?: string;
+  /** Measured duration in seconds of `secondaryVideoPath`; when shorter than body duration, playback is slowed instead of looping */
+  secondaryVideoDurationSec?: number;
+  /** Probed pixel dimensions of `secondaryVideoPath`; when equal to the mockup viewport, ffmpeg applies zero scaling and zero cropping */
+  secondaryVideoSize?: { width: number; height: number };
   secondaryFrameOverlayPath?: string;
+  secondaryDeviceType?: 'browser' | 'phone';
   /** Normalized -16 LUFS voiceover audio path */
   voiceoverPath: string;
   /** Bundled CC0 background music track path */
@@ -1133,15 +2430,26 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
   const transition = Math.min(0.5, options.transitionSec ?? DEFAULT_TRANSITION_SEC);
   const totalDur = Math.max(12, Math.min(60, Number(options.totalDurationSec.toFixed(2))));
   const introDur = Math.min(3.5, Math.max(1.8, options.introDurationSec ?? DEFAULT_INTRO_DURATION_SEC));
-  const outroDur = Math.min(4.0, Math.max(2.2, options.outroDurationSec ?? DEFAULT_OUTRO_DURATION_SEC));
+  const outroDur = Math.min(4.2, Math.max(2.6, options.outroDurationSec ?? DEFAULT_OUTRO_DURATION_SEC));
+  const outroTransition = Math.min(0.4, transition);
   const voiceDelayMs = Math.max(0, Math.round(options.voiceDelayMs ?? DEFAULT_VOICE_DELAY_MS));
   const musicVol = options.musicVolume ?? 0.22;
 
-  // Body spans everything between intro and outro (accounting for two xfade overlaps)
-  const bodyTotalDur = Math.max(4, totalDur - introDur - outroDur + transition * 2);
+  // Body spans everything between intro and outro (accounting for intro + outro xfade overlaps)
+  const bodyTotalDur = Math.max(4, totalDur - introDur - outroDur + transition + outroTransition);
   const hasSecondary = Boolean(options.secondaryVideoPath);
-  const primaryBodyDur = hasSecondary ? Number((bodyTotalDur * 0.58 + transition * 0.5).toFixed(2)) : Number(bodyTotalDur.toFixed(2));
-  const secondaryBodyDur = hasSecondary ? Number((bodyTotalDur * 0.42 + transition * 0.5).toFixed(2)) : 0;
+  const primaryDevice = options.primaryDeviceType ?? 'browser';
+  const secondaryDevice = options.secondaryDeviceType ?? 'phone';
+  // Give the readable mobile phone capture 68% of vertical runtime when paired with desktop hero
+  const primaryShare =
+    options.orientation === 'vertical' && primaryDevice === 'phone' ? 0.68 : 0.58;
+  const secondaryShare = Number((1 - primaryShare).toFixed(2));
+  const primaryBodyDur = hasSecondary
+    ? Number((bodyTotalDur * primaryShare + transition * 0.5).toFixed(2))
+    : Number(bodyTotalDur.toFixed(2));
+  const secondaryBodyDur = hasSecondary
+    ? Number((bodyTotalDur * secondaryShare + transition * 0.5).toFixed(2))
+    : 0;
 
   const args: string[] = ['-hide_banner', '-y'];
   let nextIdx = 0;
@@ -1150,9 +2458,9 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
   const introIdx = nextIdx++;
   args.push('-loop', '1', '-t', introDur.toFixed(2), '-i', options.introImagePath);
 
-  // Input 1: Primary video (looped seamlessly if shorter than body segment)
+  // Input 1: Primary video (NEVER looped; if shorter than body segment, setpts slows the scroll smoothly)
   const primaryVidIdx = nextIdx++;
-  args.push('-stream_loop', '-1', '-t', primaryBodyDur.toFixed(2), '-i', options.primaryVideoPath);
+  args.push('-i', options.primaryVideoPath);
 
   // Optional: Primary device frame overlay PNG
   let primaryFrameIdx: number | null = null;
@@ -1161,12 +2469,12 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
     args.push('-loop', '1', '-t', primaryBodyDur.toFixed(2), '-i', options.primaryFrameOverlayPath);
   }
 
-  // Optional: Secondary mobile video + phone frame overlay PNG
+  // Optional: Secondary video + device frame overlay PNG (NEVER looped)
   let secondaryVidIdx: number | null = null;
   let secondaryFrameIdx: number | null = null;
   if (hasSecondary && options.secondaryVideoPath) {
     secondaryVidIdx = nextIdx++;
-    args.push('-stream_loop', '-1', '-t', secondaryBodyDur.toFixed(2), '-i', options.secondaryVideoPath);
+    args.push('-i', options.secondaryVideoPath);
     if (options.secondaryFrameOverlayPath) {
       secondaryFrameIdx = nextIdx++;
       args.push('-loop', '1', '-t', secondaryBodyDur.toFixed(2), '-i', options.secondaryFrameOverlayPath);
@@ -1197,54 +2505,106 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
 
   const filters: string[] = [];
 
-  // 1. Animated Intro: crisp fade-in + subtle smooth zoom-in
-  const introFrames = Math.max(fps, Math.round(introDur * fps));
+  // 1. Static Intro Plate: exact canvas size with crisp fade-in (no zoompan / no sub-pixel jitter)
   filters.push(
-    `[${introIdx}:v]scale=${W}:${H},setsar=1,fps=${fps},` +
-      `zoompan=z='min(1.0+0.0009*on,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${introFrames}:s=${W}x${H}:fps=${fps},` +
+    `[${introIdx}:v]scale=${W}:${H}:flags=lanczos,setsar=1,fps=${fps},` +
+      `trim=duration=${introDur.toFixed(2)},setpts=PTS-STARTPTS,` +
       `fade=t=in:st=0:d=0.45,format=yuv420p[v_intro]`,
   );
 
-  // 2. Primary body segment (inside device frame with smooth subtle zoom, or full-bleed Ken Burns)
+  const buildNoLoopPacing = (clipDurSec: number | undefined, targetDurSec: number): string => {
+    if (
+      clipDurSec !== undefined &&
+      Number.isFinite(clipDurSec) &&
+      clipDurSec > 0.5 &&
+      clipDurSec < targetDurSec - 0.1
+    ) {
+      const slowFactor = Math.min(4.0, Number((targetDurSec / clipDurSec).toFixed(4)));
+      return `setpts=${slowFactor}*PTS,`;
+    }
+    return '';
+  };
+
+  /**
+   * Builds a strictly static live-capture video filter chain with ZERO motion expressions,
+   * ZERO overscan, and ZERO cropping:
+   * - If capture pixel size equals mockup viewport (desktop 1080x628 -> browser 1080x628):
+   *   1:1 pixel pass-through (zero scale, zero crop, zero pad).
+   * - If capture has the exact same aspect ratio as mockup viewport (mobile 390x780 -> phone 548x1096,
+   *   both 1:2): ONE constant uniform lanczos upscale (`scale=548:1096:flags=lanczos`), no crop, no pad.
+   * - Otherwise (fallback aspect mismatch): uniform fit with lanczos + static pad.
+   */
+  const buildStaticCaptureChain = (
+    vidIdx: number,
+    pacing: string,
+    rect: ViewportRect,
+    clipSize: { width: number; height: number } | undefined,
+    outLabel: string,
+  ): string => {
+    const exactMatch =
+      clipSize !== undefined &&
+      clipSize.width === rect.width &&
+      clipSize.height === rect.height;
+    if (exactMatch) {
+      return `[${vidIdx}:v]${pacing}fps=${fps},setsar=1,tpad=stop_mode=clone:stop_duration=2[${outLabel}]`;
+    }
+    const sameAspectRatio =
+      clipSize !== undefined &&
+      clipSize.width > 0 &&
+      clipSize.height > 0 &&
+      Math.abs(clipSize.width / clipSize.height - rect.width / rect.height) < 0.005;
+    if (sameAspectRatio) {
+      return (
+        `[${vidIdx}:v]${pacing}fps=${fps},` +
+        `scale=${rect.width}:${rect.height}:flags=lanczos,` +
+        `setsar=1,tpad=stop_mode=clone:stop_duration=2[${outLabel}]`
+      );
+    }
+    return (
+      `[${vidIdx}:v]${pacing}fps=${fps},` +
+      `scale=${rect.width}:${rect.height}:force_original_aspect_ratio=decrease:flags=lanczos,` +
+      `pad=${rect.width}:${rect.height}:(ow-iw)/2:(oh-ih)/2:color=0x090d16,` +
+      `setsar=1,tpad=stop_mode=clone:stop_duration=2[${outLabel}]`
+    );
+  };
+
+  // 2. Primary body segment (static 1:1 device frame fit with zero motion expressions / zero crop, or full-bleed Ken Burns)
+  const primaryPacing = buildNoLoopPacing(options.primaryVideoDurationSec, primaryBodyDur);
   if (primaryFrameIdx !== null) {
-    const rect = getDeviceViewportRect(options.orientation, options.primaryDeviceType ?? 'browser');
-    const zoomW = Math.round(rect.width * 1.08);
-    const zoomH = Math.round(rect.height * 1.08);
-    // Smooth sinusoidal slow zoom/pan on interesting areas inside the viewport
+    assertMockupClearOfCaptions(options.orientation, primaryDevice);
+    const rect = getDeviceViewportRect(options.orientation, primaryDevice);
     filters.push(
       `color=c=0x090d16:s=${W}x${H}:r=${fps}:d=${primaryBodyDur.toFixed(2)}[p_bg]`,
-      `[${primaryVidIdx}:v]fps=${fps},scale=${zoomW}:${zoomH}:force_original_aspect_ratio=increase,` +
-        `crop=${rect.width}:${rect.height}:x='(iw-ow)/2+sin(t*0.55)*(iw-ow)*0.35':y='(ih-oh)/2+cos(t*0.4)*(ih-oh)*0.35',setsar=1[p_vid]`,
+      buildStaticCaptureChain(primaryVidIdx, primaryPacing, rect, options.primaryVideoSize, 'p_vid'),
       `[p_bg][p_vid]overlay=x=${rect.x}:y=${rect.y}:shortest=1[p_comp]`,
-      `[${primaryFrameIdx}:v]scale=${W}:${H},format=rgba[p_frame]`,
+      `[${primaryFrameIdx}:v]scale=${W}:${H}:flags=lanczos,format=rgba[p_frame]`,
       `[p_comp][p_frame]overlay=0:0:shortest=1,trim=duration=${primaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_primary]`,
     );
   } else {
     filters.push(
-      `[${primaryVidIdx}:v]fps=${fps},scale=${W}:${H},setsar=1,trim=duration=${primaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_primary]`,
+      `[${primaryVidIdx}:v]${primaryPacing}fps=${fps},scale=${W}:${H}:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=2,trim=duration=${primaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_primary]`,
     );
   }
 
-  // 3. Optional Secondary mobile segment inside phone frame
+  // 3. Optional Secondary segment inside device frame (static fit, zero motion expressions / zero crop / zero looping)
   let bodyLabel = 'v_body_primary';
   let actualBodyDur = primaryBodyDur;
 
   if (secondaryVidIdx !== null) {
-    const phoneRect = getDeviceViewportRect(options.orientation, 'phone');
-    const pZoomW = Math.round(phoneRect.width * 1.06);
-    const pZoomH = Math.round(phoneRect.height * 1.06);
+    assertMockupClearOfCaptions(options.orientation, secondaryDevice);
+    const secRect = getDeviceViewportRect(options.orientation, secondaryDevice);
+    const secondaryPacing = buildNoLoopPacing(options.secondaryVideoDurationSec, secondaryBodyDur);
     if (secondaryFrameIdx !== null) {
       filters.push(
         `color=c=0x090d16:s=${W}x${H}:r=${fps}:d=${secondaryBodyDur.toFixed(2)}[s_bg]`,
-        `[${secondaryVidIdx}:v]fps=${fps},scale=${pZoomW}:${pZoomH}:force_original_aspect_ratio=increase,` +
-          `crop=${phoneRect.width}:${phoneRect.height}:x='(iw-ow)/2':y='(ih-oh)/2+sin(t*0.5)*(ih-oh)*0.35',setsar=1[s_vid]`,
-        `[s_bg][s_vid]overlay=x=${phoneRect.x}:y=${phoneRect.y}:shortest=1[s_comp]`,
-        `[${secondaryFrameIdx}:v]scale=${W}:${H},format=rgba[s_frame]`,
+        buildStaticCaptureChain(secondaryVidIdx, secondaryPacing, secRect, options.secondaryVideoSize, 's_vid'),
+        `[s_bg][s_vid]overlay=x=${secRect.x}:y=${secRect.y}:shortest=1[s_comp]`,
+        `[${secondaryFrameIdx}:v]scale=${W}:${H}:flags=lanczos,format=rgba[s_frame]`,
         `[s_comp][s_frame]overlay=0:0:shortest=1,trim=duration=${secondaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_secondary]`,
       );
     } else {
       filters.push(
-        `[${secondaryVidIdx}:v]fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=0x090d16,setsar=1,trim=duration=${secondaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_secondary]`,
+        `[${secondaryVidIdx}:v]${secondaryPacing}fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=0x090d16,setsar=1,tpad=stop_mode=clone:stop_duration=2,trim=duration=${secondaryBodyDur.toFixed(2)},setpts=PTS-STARTPTS,format=yuv420p[v_body_secondary]`,
       );
     }
 
@@ -1256,21 +2616,20 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
     actualBodyDur = primaryBodyDur + secondaryBodyDur - transition;
   }
 
-  // 4. Animated Outro (m-abdullah.me + avatar) with gentle fade-out at the very end
-  const outroFrames = Math.max(fps, Math.round(outroDur * fps));
-  const outroFadeOutStart = Math.max(0.5, outroDur - 0.55);
+  // 4. Static Opaque Outro Plate (m-abdullah.me + avatar): exact canvas size, fully opaque >= 2.0s before tail fade (no zoompan)
+  const outroFadeOutStart = Math.max(2.0, outroDur - 0.35);
   filters.push(
-    `[${outroIdx}:v]scale=${W}:${H},setsar=1,fps=${fps},` +
-      `zoompan=z='min(1.0+0.0006*on,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${outroFrames}:s=${W}x${H}:fps=${fps},` +
-      `fade=t=out:st=${outroFadeOutStart.toFixed(2)}:d=0.50,format=yuv420p[v_outro]`,
+    `[${outroIdx}:v]scale=${W}:${H}:flags=lanczos,setsar=1,fps=${fps},` +
+      `trim=duration=${outroDur.toFixed(2)},setpts=PTS-STARTPTS,` +
+      `fade=t=out:st=${outroFadeOutStart.toFixed(2)}:d=0.35,format=yuv420p[v_outro]`,
   );
 
-  // 5. Crossfade Intro -> Body -> Outro
+  // 5. Crossfade Intro -> Body, then fade-through-black into Opaque Outro (never blends live page behind outro text)
   const introOffset = Math.max(0.5, introDur - transition);
-  const outroOffset = Math.max(introOffset + 1.0, introOffset + actualBodyDur - transition);
+  const outroOffset = Math.max(introOffset + 1.0, introOffset + actualBodyDur - outroTransition);
   filters.push(
     `[v_intro][${bodyLabel}]xfade=transition=fade:duration=${transition.toFixed(2)}:offset=${introOffset.toFixed(2)}[v_ib]`,
-    `[v_ib][v_outro]xfade=transition=fade:duration=${transition.toFixed(2)}:offset=${outroOffset.toFixed(2)}[v_seq]`,
+    `[v_ib][v_outro]xfade=transition=fadeblack:duration=${outroTransition.toFixed(2)}:offset=${outroOffset.toFixed(2)}[v_seq]`,
   );
 
   let videoStage = 'v_seq';
@@ -1413,8 +2772,8 @@ export function buildTeaserCutArgs(options: TeaserCutOptions): string[] {
     ];
   }
 
-  const transition = Math.min(0.45, options.transitionSec ?? DEFAULT_TRANSITION_SEC);
-  const outroTail = Math.min(3.2, Math.max(2.0, options.outroTailSec ?? 2.8));
+  const transition = Math.min(0.4, options.transitionSec ?? DEFAULT_TRANSITION_SEC);
+  const outroTail = Math.min(3.4, Math.max(2.6, options.outroTailSec ?? 3.0));
   const headDur = Number((targetDur - outroTail + transition).toFixed(2));
   const tailStart = Math.max(headDur, Number((options.sourceDurationSec - outroTail).toFixed(2)));
   const xfadeOffset = Number((headDur - transition).toFixed(2));
@@ -1423,7 +2782,7 @@ export function buildTeaserCutArgs(options: TeaserCutOptions): string[] {
   const filterComplex = [
     `[0:v]trim=start=0:duration=${headDur.toFixed(2)},setpts=PTS-STARTPTS[vh]`,
     `[0:v]trim=start=${tailStart.toFixed(2)}:duration=${outroTail.toFixed(2)},setpts=PTS-STARTPTS[vt]`,
-    `[vh][vt]xfade=transition=fade:duration=${transition.toFixed(2)}:offset=${xfadeOffset.toFixed(2)},format=yuv420p[v_out]`,
+    `[vh][vt]xfade=transition=fadeblack:duration=${transition.toFixed(2)}:offset=${xfadeOffset.toFixed(2)},format=yuv420p[v_out]`,
     `[0:a]atrim=start=0:duration=${headDur.toFixed(2)},asetpts=PTS-STARTPTS[ah]`,
     `[0:a]atrim=start=${tailStart.toFixed(2)}:duration=${outroTail.toFixed(2)},asetpts=PTS-STARTPTS[at]`,
     `[ah][at]acrossfade=d=${transition.toFixed(2)},afade=t=out:st=${audioFadeOutStart.toFixed(2)}:d=1.2[a_out]`,
@@ -1502,6 +2861,7 @@ async function renderDeviceFrameOverlayPng(
   const isVertical = orientation === 'vertical';
   const width = isVertical ? VERTICAL_VIDEO_SPEC.width : LANDSCAPE_VIDEO_SPEC.width;
   const height = isVertical ? VERTICAL_VIDEO_SPEC.height : LANDSCAPE_VIDEO_SPEC.height;
+  assertMockupClearOfCaptions(orientation, deviceType);
   const rect = getDeviceViewportRect(orientation, deviceType);
   const bezelPad = deviceType === 'phone' ? 16 : 12;
   const topChromeH = deviceType === 'browser' ? 48 : 0;
@@ -1788,6 +3148,16 @@ export interface RenderRepoVideosResult {
   captionFallbackReason?: string;
   captureMode: 'live-playwright' | 'carousel-ken-burns';
   captureFallbackReason?: string;
+  /** Recorded live-capture pixel dimensions (when live-playwright capture ran) */
+  captureDimensions?: {
+    desktop?: { width: number; height: number };
+    mobile?: { width: number; height: number };
+  };
+  /** Per-frame scrollY timelines recorded during Playwright live capture (used by video:diagnose stall check) */
+  captureScrollTimelines?: {
+    desktop?: CaptureScrollTimeline;
+    mobile?: CaptureScrollTimeline;
+  };
   /** Provenance of the voiceover audio used for this video (stored in video.json, secret-free) */
   voice?: VoiceProvenance;
   /** Source of the narration script (gemini | gemini-fallback-model | template) stored in video.json */
@@ -1957,6 +3327,18 @@ export async function renderRepoVideos(
     maxEndMs: Math.round((totalDurationSec - DEFAULT_OUTRO_DURATION_SEC + 0.3) * 1000),
   });
 
+  // Enforce caption-zone and mockup non-intersection bounds guard on BOTH English and Urdu ASS
+  assertAssCaptionsWithinZoneAndClearOfMockup({
+    assText: verticalAssText,
+    orientation: 'vertical',
+    deviceTypes: ['browser', 'phone'],
+  });
+  assertAssCaptionsWithinZoneAndClearOfMockup({
+    assText: landscapeAssText,
+    orientation: 'landscape',
+    deviceTypes: ['browser', 'phone'],
+  });
+
   let voiceProvenance: VoiceProvenance | undefined = input.voice;
   if (!voiceProvenance && !options.dryRun && input.voiceoverPath) {
     try {
@@ -1976,11 +3358,10 @@ export async function renderRepoVideos(
       orientation: 'vertical',
       introImagePath: '<tmp>/intro-vertical.png',
       outroImagePath: '<tmp>/outro-vertical.png',
-      primaryVideoPath: options.skipCapture ? '<tmp>/ken-burns-vertical.mp4' : '<tmp>/desktop.webm',
-      primaryFrameOverlayPath: options.skipCapture ? undefined : '<tmp>/frame-vertical-browser.png',
-      primaryDeviceType: 'browser',
-      secondaryVideoPath: options.skipCapture ? undefined : '<tmp>/mobile.webm',
-      secondaryFrameOverlayPath: options.skipCapture ? undefined : '<tmp>/frame-vertical-phone.png',
+      primaryVideoPath: options.skipCapture ? '<tmp>/ken-burns-vertical.mp4' : '<tmp>/mobile.webm',
+      primaryVideoSize: options.skipCapture ? undefined : LIVE_CAPTURE_PROFILES.mobile.recordSize,
+      primaryFrameOverlayPath: options.skipCapture ? undefined : '<tmp>/frame-vertical-phone.png',
+      primaryDeviceType: 'phone',
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: verticalAssPath,
@@ -1994,6 +3375,7 @@ export async function renderRepoVideos(
       introImagePath: '<tmp>/intro-landscape.png',
       outroImagePath: '<tmp>/outro-landscape.png',
       primaryVideoPath: options.skipCapture ? '<tmp>/ken-burns-landscape.mp4' : '<tmp>/desktop.webm',
+      primaryVideoSize: options.skipCapture ? undefined : LIVE_CAPTURE_PROFILES.desktop.recordSize,
       primaryFrameOverlayPath: options.skipCapture ? undefined : '<tmp>/frame-landscape-browser.png',
       primaryDeviceType: 'browser',
       voiceoverPath: input.voiceoverPath,
@@ -2115,13 +3497,24 @@ export async function renderRepoVideos(
         fallbackReason: 'Live capture skipped via --no-capture',
       };
     } else {
-      options.onProgress?.(`Capturing live site recordings (desktop 1440x900 + mobile 390x844)...`);
+      const targetCaptureSec = Math.ceil(totalDurationSec + 2);
+      const dProf = LIVE_CAPTURE_PROFILES.desktop;
+      const mProf = LIVE_CAPTURE_PROFILES.mobile;
+      options.onProgress?.(
+        `Capturing live site recordings (${targetCaptureSec}s continuous scroll, ` +
+          `desktop ${dProf.viewport.width}x${dProf.viewport.height}@${dProf.deviceScaleFactor}->${dProf.recordSize.width}x${dProf.recordSize.height} + ` +
+          `mobile ${mProf.viewport.width}x${mProf.viewport.height}@${mProf.deviceScaleFactor}->${mProf.recordSize.width}x${mProf.recordSize.height})...`,
+      );
       capture = await captureLiveSiteVideos(input.homepageUrl, {
         workDir,
         repoOwner: input.repoOwner,
         allowedOwner: options.allowedOwner,
+        targetDurationSec: targetCaptureSec,
+        ffmpegPath: ffmpegBin,
+        runCommand,
         captureFn: options.captureFn,
         fetchFn: options.fetchFn,
+        onProgress: options.onProgress,
       });
     }
 
@@ -2202,17 +3595,46 @@ export async function renderRepoVideos(
     const landscapeSlideMeasurements: MeasuredSlideLayout[] = [introL.measurement, outroL.measurement];
 
     let primaryVerticalVideo: string;
+    let primaryVerticalDurationSec: number | undefined;
+    let primaryVerticalSize: { width: number; height: number } | undefined;
     let primaryVerticalFrame: string | undefined;
     let primaryVerticalDevice: 'browser' | 'phone' | undefined;
     let secondaryVerticalVideo: string | undefined;
+    let secondaryVerticalDurationSec: number | undefined;
+    let secondaryVerticalSize: { width: number; height: number } | undefined;
     let secondaryVerticalFrame: string | undefined;
+    let secondaryVerticalDevice: 'browser' | 'phone' | undefined;
 
     let primaryLandscapeVideo: string;
+    let primaryLandscapeDurationSec: number | undefined;
+    let primaryLandscapeSize: { width: number; height: number } | undefined;
     let primaryLandscapeFrame: string | undefined;
     let primaryLandscapeDevice: 'browser' | 'phone' | undefined;
 
     if (!capture.usedFallback && (capture.desktopVideoPath || capture.mobileVideoPath)) {
-      if (capture.desktopVideoPath) {
+      if (capture.desktopVideoPath && capture.mobileVideoPath) {
+        const frameVPhone = path.join(workDir, 'frame-vertical-phone.png');
+        const frameLBrowser = path.join(workDir, 'frame-landscape-browser.png');
+        const [fvp, flb] = await Promise.all([
+          renderDeviceFrameOverlayPng('vertical', 'phone', palette, { title, urlLabel }),
+          renderDeviceFrameOverlayPng('landscape', 'browser', palette, { title, urlLabel }),
+        ]);
+        await Promise.all([writeFile(frameVPhone, fvp), writeFile(frameLBrowser, flb)]);
+
+        // Vertical: 1:1 548x1096 phone-frame capture for the ENTIRE vertical video (zero scale, zero crop)
+        primaryVerticalVideo = capture.mobileVideoPath;
+        primaryVerticalDurationSec = capture.mobileDurationSec;
+        primaryVerticalSize = capture.mobileVideoSize ?? LIVE_CAPTURE_PROFILES.mobile.recordSize;
+        primaryVerticalFrame = frameVPhone;
+        primaryVerticalDevice = 'phone';
+
+        // Landscape: 1:1 1080x628 desktop browser mockup cleanly above caption zone (zero scale, zero crop)
+        primaryLandscapeVideo = capture.desktopVideoPath;
+        primaryLandscapeDurationSec = capture.desktopDurationSec;
+        primaryLandscapeSize = capture.desktopVideoSize ?? LIVE_CAPTURE_PROFILES.desktop.recordSize;
+        primaryLandscapeFrame = frameLBrowser;
+        primaryLandscapeDevice = 'browser';
+      } else if (capture.desktopVideoPath) {
         const frameVBrowser = path.join(workDir, 'frame-vertical-browser.png');
         const frameLBrowser = path.join(workDir, 'frame-landscape-browser.png');
         const [fv, fl] = await Promise.all([
@@ -2222,21 +3644,15 @@ export async function renderRepoVideos(
         await Promise.all([writeFile(frameVBrowser, fv), writeFile(frameLBrowser, fl)]);
 
         primaryVerticalVideo = capture.desktopVideoPath;
+        primaryVerticalDurationSec = capture.desktopDurationSec;
+        primaryVerticalSize = capture.desktopVideoSize ?? LIVE_CAPTURE_PROFILES.desktop.recordSize;
         primaryVerticalFrame = frameVBrowser;
         primaryVerticalDevice = 'browser';
         primaryLandscapeVideo = capture.desktopVideoPath;
+        primaryLandscapeDurationSec = capture.desktopDurationSec;
+        primaryLandscapeSize = capture.desktopVideoSize ?? LIVE_CAPTURE_PROFILES.desktop.recordSize;
         primaryLandscapeFrame = frameLBrowser;
         primaryLandscapeDevice = 'browser';
-
-        if (capture.mobileVideoPath) {
-          const frameVPhone = path.join(workDir, 'frame-vertical-phone.png');
-          await writeFile(
-            frameVPhone,
-            await renderDeviceFrameOverlayPng('vertical', 'phone', palette, { title, urlLabel }),
-          );
-          secondaryVerticalVideo = capture.mobileVideoPath;
-          secondaryVerticalFrame = frameVPhone;
-        }
       } else {
         // Mobile capture only
         const frameVPhone = path.join(workDir, 'frame-vertical-phone.png');
@@ -2248,9 +3664,13 @@ export async function renderRepoVideos(
         await Promise.all([writeFile(frameVPhone, fv), writeFile(frameLPhone, fl)]);
 
         primaryVerticalVideo = capture.mobileVideoPath!;
+        primaryVerticalDurationSec = capture.mobileDurationSec;
+        primaryVerticalSize = capture.mobileVideoSize ?? LIVE_CAPTURE_PROFILES.mobile.recordSize;
         primaryVerticalFrame = frameVPhone;
         primaryVerticalDevice = 'phone';
         primaryLandscapeVideo = capture.mobileVideoPath!;
+        primaryLandscapeDurationSec = capture.mobileDurationSec;
+        primaryLandscapeSize = capture.mobileVideoSize ?? LIVE_CAPTURE_PROFILES.mobile.recordSize;
         primaryLandscapeFrame = frameLPhone;
         primaryLandscapeDevice = 'phone';
       }
@@ -2333,10 +3753,15 @@ export async function renderRepoVideos(
       introImagePath: introVerticalPath,
       outroImagePath: outroVerticalPath,
       primaryVideoPath: primaryVerticalVideo,
+      primaryVideoDurationSec: primaryVerticalDurationSec,
+      primaryVideoSize: primaryVerticalSize,
       primaryFrameOverlayPath: primaryVerticalFrame,
       primaryDeviceType: primaryVerticalDevice,
       secondaryVideoPath: secondaryVerticalVideo,
+      secondaryVideoDurationSec: secondaryVerticalDurationSec,
+      secondaryVideoSize: secondaryVerticalSize,
       secondaryFrameOverlayPath: secondaryVerticalFrame,
+      secondaryDeviceType: secondaryVerticalDevice,
       voiceoverPath: input.voiceoverPath,
       musicPath,
       assSubtitlePath: verticalAssPath,
@@ -2354,6 +3779,8 @@ export async function renderRepoVideos(
       introImagePath: introLandscapePath,
       outroImagePath: outroLandscapePath,
       primaryVideoPath: primaryLandscapeVideo,
+      primaryVideoDurationSec: primaryLandscapeDurationSec,
+      primaryVideoSize: primaryLandscapeSize,
       primaryFrameOverlayPath: primaryLandscapeFrame,
       primaryDeviceType: primaryLandscapeDevice,
       voiceoverPath: input.voiceoverPath,
@@ -2365,6 +3792,48 @@ export async function renderRepoVideos(
       totalDurationSec,
     });
     await runFfmpegChecked(ffmpegBin, landscapeArgs, 'landscape composition', runCommand);
+
+    // 5b. Render-time content-coverage guard on final MP4 mockup rects (fails clearly on Playwright gray canvas)
+    if (!capture.usedFallback) {
+      const mockupWindowStart = DEFAULT_INTRO_DURATION_SEC + 0.2;
+      const mockupWindowEnd = Math.max(mockupWindowStart + 1, totalDurationSec - DEFAULT_OUTRO_DURATION_SEC - 0.2);
+      const vRect = getDeviceViewportRect('vertical', primaryVerticalDevice ?? 'phone');
+      const lRect = getDeviceViewportRect('landscape', primaryLandscapeDevice ?? 'browser');
+      const [vCov, lCov] = await Promise.all([
+        detectContentCoverageInVideo(verticalPath, {
+          cropRect: { x: vRect.x, y: vRect.y, width: vRect.width, height: vRect.height },
+          windowStartSec: mockupWindowStart,
+          windowEndSec: mockupWindowEnd,
+          totalDurationSec,
+          ffmpegPath: ffmpegBin,
+          runCommand,
+        }),
+        detectContentCoverageInVideo(landscapePath, {
+          cropRect: { x: lRect.x, y: lRect.y, width: lRect.width, height: lRect.height },
+          windowStartSec: mockupWindowStart,
+          windowEndSec: mockupWindowEnd,
+          totalDurationSec,
+          ffmpegPath: ffmpegBin,
+          runCommand,
+        }),
+      ]);
+      const finalCovIssues: string[] = [];
+      if (vCov.failed) {
+        finalCovIssues.push(
+          `vertical.mp4 mockup (${vCov.failedFrameCount}/${vCov.sampledFrameCount} sampled frames failed: ${vCov.reasons.join('; ')})`,
+        );
+      }
+      if (lCov.failed) {
+        finalCovIssues.push(
+          `landscape.mp4 mockup (${lCov.failedFrameCount}/${lCov.sampledFrameCount} sampled frames failed: ${lCov.reasons.join('; ')})`,
+        );
+      }
+      if (finalCovIssues.length > 0) {
+        throw new ContentCoverageError(
+          `Render-time content-coverage guard failed for "${slug}": ${finalCovIssues.join(' | ')}`,
+        );
+      }
+    }
 
     // 6. Export 15-second Teaser Cut
     options.onProgress?.('Exporting 15s vertical teaser cut...');
@@ -2405,6 +3874,26 @@ export async function renderRepoVideos(
       ...(captionFallbackReason ? { captionFallbackReason } : {}),
       captureMode: capture.usedFallback ? 'carousel-ken-burns' : 'live-playwright',
       captureFallbackReason: capture.fallbackReason,
+      ...(!capture.usedFallback
+        ? {
+            captureDimensions: {
+              ...(capture.desktopVideoPath
+                ? { desktop: capture.desktopVideoSize ?? LIVE_CAPTURE_PROFILES.desktop.recordSize }
+                : {}),
+              ...(capture.mobileVideoPath
+                ? { mobile: capture.mobileVideoSize ?? LIVE_CAPTURE_PROFILES.mobile.recordSize }
+                : {}),
+            },
+            ...(capture.desktopScrollTimeline || capture.mobileScrollTimeline
+              ? {
+                  captureScrollTimelines: {
+                    ...(capture.desktopScrollTimeline ? { desktop: capture.desktopScrollTimeline } : {}),
+                    ...(capture.mobileScrollTimeline ? { mobile: capture.mobileScrollTimeline } : {}),
+                  },
+                }
+              : {}),
+          }
+        : {}),
       ...(voiceProvenance ? { voice: voiceProvenance } : {}),
       ...(input.scriptSource ? { scriptSource: input.scriptSource } : {}),
       slideLayouts: {

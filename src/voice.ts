@@ -1,6 +1,6 @@
 import { execFile as execFileCallback } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -15,24 +15,31 @@ import {
 } from './pronunciation.js';
 import { redactErrorMessage, redactText } from './redact.js';
 import {
+  countSpokenWords,
   isUrduScriptText,
   isUrduVoiceLanguage,
   type NarrationScript,
   type NarrationShot,
+  type ScriptSource,
   type VoiceLanguage,
 } from './script.js';
 import {
   alignAudioWithWhisper,
   anchorCaptionsToSpeechSegments,
+  buildAdaptiveSilenceCandidates,
   buildSilenceDetectArgs,
   buildWhisperCppArgs,
   CAPTION_ALIGN_MODES,
   CAPTION_DRIFT_THRESHOLD_MS,
+  countCaptionSentenceBlocks,
+  DEFAULT_ADAPTIVE_SILENCE_MAX_ATTEMPTS,
   DEFAULT_SILENCE_MIN_DURATION_SEC,
   DEFAULT_SILENCE_NOISE_DB,
   detectSpeechSegments,
+  detectSpeechSegmentsAdaptive,
   distributeWordsByCharWeight,
   evaluateCaptionSync,
+  isWhisperAlignerAvailable,
   normalizeCaptionAlignMode,
   parseFasterWhisperJson,
   parseSilenceDetectOutput,
@@ -40,10 +47,12 @@ import {
   parseWhisperCppJson,
   projectWhisperWordsToShots,
   splitTextIntoSentences,
+  type AdaptiveSilenceDetectResult,
   type CaptionAlignMode,
   type CaptionSyncCueMetric,
   type CaptionSyncReport,
   type SilenceInterval,
+  type SilenceThreshold,
   type SpeechSegment,
   type SrtCue,
   type WhisperAlignOptions,
@@ -53,15 +62,20 @@ import {
 export {
   alignAudioWithWhisper,
   anchorCaptionsToSpeechSegments,
+  buildAdaptiveSilenceCandidates,
   buildSilenceDetectArgs,
   buildWhisperCppArgs,
   CAPTION_ALIGN_MODES,
   CAPTION_DRIFT_THRESHOLD_MS,
+  countCaptionSentenceBlocks,
+  DEFAULT_ADAPTIVE_SILENCE_MAX_ATTEMPTS,
   DEFAULT_SILENCE_MIN_DURATION_SEC,
   DEFAULT_SILENCE_NOISE_DB,
   detectSpeechSegments,
+  detectSpeechSegmentsAdaptive,
   distributeWordsByCharWeight,
   evaluateCaptionSync,
+  isWhisperAlignerAvailable,
   normalizeCaptionAlignMode,
   parseFasterWhisperJson,
   parseSilenceDetectOutput,
@@ -69,10 +83,12 @@ export {
   parseWhisperCppJson,
   projectWhisperWordsToShots,
   splitTextIntoSentences,
+  type AdaptiveSilenceDetectResult,
   type CaptionAlignMode,
   type CaptionSyncCueMetric,
   type CaptionSyncReport,
   type SilenceInterval,
+  type SilenceThreshold,
   type SpeechSegment,
   type SrtCue,
   type WhisperAlignOptions,
@@ -230,6 +246,10 @@ export interface VoiceProvenance extends VoiceSettingsFingerprint {
   cacheHit: boolean;
   fallbackUsed: boolean;
   fallbackReasons: VoiceFallbackDetail[];
+  /** Clarifies when a provider does not numerically apply rate/pitch (e.g. gemini-tts) */
+  prosodyNote?: string;
+  /** Measured speaking pace (WPM) derived from durationMs and spoken word count when valid */
+  measuredWpm?: number;
 }
 
 export interface ExecFileResult {
@@ -459,6 +479,27 @@ export function assertSpokenScriptSupported(
 // Pure Audio Duration & Word-Level Timing Utilities
 // ============================================================================
 
+const SENTENCE_END_PUNCT_RE = /[.!?۔؟]$/;
+const TRAILING_SENTENCE_PUNCT_RE = /([.!?۔؟])["'”’)\]]*$/;
+
+/**
+ * Cleans a raw caption token while preserving trailing sentence-ending punctuation
+ * (`.` `?` `!` and Urdu `۔` `؟`) so sentences never run together in captions.
+ */
+export function cleanCaptionWordToken(raw: string): string {
+  const core = raw.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+  if (!core) return '';
+  const trailing = raw.match(TRAILING_SENTENCE_PUNCT_RE);
+  if (trailing?.[1] && !core.endsWith(trailing[1])) {
+    return `${core}${trailing[1]}`;
+  }
+  return core;
+}
+
+export function endsWithSentencePunctuation(word: string): boolean {
+  return SENTENCE_END_PUNCT_RE.test(word.trim());
+}
+
 /**
  * Splits narration text into spoken word tokens (preserving Unicode letters/marks for Urdu,
  * contractions, hyphenated terms, and domains like m-abdullah.me).
@@ -471,8 +512,163 @@ export function tokenizeSpokenWords(text: string): string[] {
     .filter((token) => token.length > 0);
 }
 
+function normalizeMatchToken(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')
+    .replace(/['’]/g, '');
+}
+
 /**
- * Estimates word-level timestamps proportionally by character length and punctuation pauses.
+ * Aligns literal caption tokens (preserving exact URLs like `m-abdullah.me.` and trailing
+ * sentence-end punctuation `. ? ! ۔ ؟`) onto provider-supplied word boundaries (e.g. Edge TTS,
+ * which strips punctuation and speaks respelled tokens like `"M Abdullah dot me"`).
+ */
+export function alignCaptionTokensToProviderWords(
+  captionText: string,
+  providerWords: readonly WordTimestamp[],
+  totalDurationMs: number,
+  language: VoiceLanguage = 'en',
+  dictionary?: PronunciationDictionary,
+): WordTimestamp[] {
+  const captionTokens = captionText
+    .trim()
+    .split(/\s+/)
+    .map((raw) => cleanCaptionWordToken(raw))
+    .filter((token) => token.length > 0);
+
+  if (captionTokens.length === 0) return [];
+  if (providerWords.length === 0) {
+    return estimateWordTimestamps(captionText, totalDurationMs);
+  }
+
+  const safeTotal = Math.max(
+    totalDurationMs,
+    providerWords[providerWords.length - 1]?.endMs ?? 500,
+    500,
+  );
+  const aligned: WordTimestamp[] = [];
+  let pIdx = 0;
+
+  for (let cIdx = 0; cIdx < captionTokens.length; cIdx += 1) {
+    const capWord = captionTokens[cIdx]!;
+    const capNorm = normalizeMatchToken(capWord);
+    const bareForDict = capWord.replace(SENTENCE_END_PUNCT_RE, '');
+
+    if (pIdx >= providerWords.length) {
+      const prevEnd = aligned[aligned.length - 1]?.endMs ?? 0;
+      const remaining = captionTokens.length - cIdx;
+      const step = Math.max(40, Math.floor(Math.max(remaining * 40, safeTotal - prevEnd) / remaining));
+      const startMs = Math.min(safeTotal - 1, prevEnd);
+      const endMs = cIdx === captionTokens.length - 1 ? safeTotal : Math.min(safeTotal, startMs + step);
+      aligned.push({ word: capWord, startMs, endMs: Math.max(startMs + 1, endMs) });
+      continue;
+    }
+
+    // Check if this literal caption token was expanded by pronunciation respelling (e.g. m-abdullah.me -> "M Abdullah dot me")
+    const respelled = dictionary
+      ? applyPronunciationDictionary(bareForDict, language, dictionary)
+      : bareForDict;
+    const expandedParts = tokenizeSpokenWords(respelled).map(normalizeMatchToken).filter(Boolean);
+
+    if (expandedParts.length > 1 && pIdx + expandedParts.length <= providerWords.length) {
+      const sliceMatches = expandedParts.every(
+        (part, offset) => normalizeMatchToken(providerWords[pIdx + offset]!.word) === part,
+      );
+      if (sliceMatches) {
+        const first = providerWords[pIdx]!;
+        const last = providerWords[pIdx + expandedParts.length - 1]!;
+        aligned.push({
+          word: capWord,
+          startMs: first.startMs,
+          endMs: Math.max(first.startMs + 20, last.endMs),
+        });
+        pIdx += expandedParts.length;
+        continue;
+      }
+    }
+
+    // Exact normalized match at current provider cursor
+    const currProv = providerWords[pIdx]!;
+    if (normalizeMatchToken(currProv.word) === capNorm) {
+      aligned.push({
+        word: capWord,
+        startMs: currProv.startMs,
+        endMs: Math.max(currProv.startMs + 20, currProv.endMs),
+      });
+      pIdx += 1;
+      continue;
+    }
+
+    // Handle multi-part provider splits (e.g. hyphenated token or contraction split into 2-4 provider events)
+    const capSubParts = bareForDict
+      .split(/[-.'’/]+/)
+      .map(normalizeMatchToken)
+      .filter(Boolean);
+    if (capSubParts.length > 1 && pIdx + capSubParts.length <= providerWords.length) {
+      const subMatches = capSubParts.every(
+        (part, offset) => normalizeMatchToken(providerWords[pIdx + offset]!.word) === part,
+      );
+      if (subMatches) {
+        const first = providerWords[pIdx]!;
+        const last = providerWords[pIdx + capSubParts.length - 1]!;
+        aligned.push({
+          word: capWord,
+          startMs: first.startMs,
+          endMs: Math.max(first.startMs + 20, last.endMs),
+        });
+        pIdx += capSubParts.length;
+        continue;
+      }
+    }
+
+    // Look ahead up to 4 provider words for resync
+    let foundAhead = -1;
+    const maxLookahead = Math.min(providerWords.length - 1, pIdx + 4);
+    for (let k = pIdx + 1; k <= maxLookahead; k += 1) {
+      if (normalizeMatchToken(providerWords[k]!.word) === capNorm) {
+        foundAhead = k;
+        break;
+      }
+    }
+    if (foundAhead >= 0) {
+      const matched = providerWords[foundAhead]!;
+      aligned.push({
+        word: capWord,
+        startMs: matched.startMs,
+        endMs: Math.max(matched.startMs + 20, matched.endMs),
+      });
+      pIdx = foundAhead + 1;
+      continue;
+    }
+
+    // Default: consume current provider word span for this caption token
+    aligned.push({
+      word: capWord,
+      startMs: currProv.startMs,
+      endMs: Math.max(currProv.startMs + 20, currProv.endMs),
+    });
+    pIdx += 1;
+  }
+
+  // Enforce strict monotonicity
+  for (let i = 1; i < aligned.length; i += 1) {
+    const prev = aligned[i - 1]!;
+    const curr = aligned[i]!;
+    if (curr.startMs < prev.endMs) {
+      curr.startMs = prev.endMs;
+      if (curr.endMs <= curr.startMs) {
+        curr.endMs = Math.min(safeTotal, curr.startMs + 20);
+      }
+    }
+  }
+
+  return aligned;
+}
+
+/**
+ * Estimates word-level timestamps proportionally by character length and punctuation pauses,
+ * preserving trailing sentence-ending punctuation (`. ? ! ۔ ؟`) on the last word of each sentence.
  * Always produces strictly monotonic non-overlapping ranges spanning [0, totalDurationMs].
  */
 export function estimateWordTimestamps(
@@ -487,10 +683,11 @@ export function estimateWordTimestamps(
 
   const items: Array<{ word: string; weight: number; pauseWeight: number }> = [];
   for (const raw of rawTokens) {
-    const cleanWord = raw.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+    const cleanWord = cleanCaptionWordToken(raw);
     if (!cleanWord) continue;
 
-    const charCount = [...cleanWord].length;
+    const bareWord = cleanWord.replace(SENTENCE_END_PUNCT_RE, '');
+    const charCount = [...(bareWord || cleanWord)].length;
     const baseWeight = Math.max(2, Math.min(14, charCount));
 
     let pauseWeight = 0.5;
@@ -831,6 +1028,9 @@ export function formatSrtFromWords(
     }
     batch.push(word);
     charCount += (batch.length > 1 ? 1 : 0) + word.word.length;
+    if (endsWithSentencePunctuation(word.word)) {
+      flush();
+    }
   }
   flush();
 
@@ -2286,6 +2486,10 @@ export interface RepoVoiceoverMetadata {
   rate: string;
   pitch: string;
   spokenTextHash: string;
+  /** Deterministic SHA-256 fingerprint of the ProjectBrief used to generate this script/voiceover */
+  briefHash?: string;
+  /** Source of the narration script saved alongside voiceover for deterministic video reuse */
+  scriptSource?: ScriptSource;
   requestedProviderMode?: VoiceProviderMode;
   loudnessLufs: number;
   twoPassLoudnorm: boolean;
@@ -2343,6 +2547,10 @@ export interface GenerateRepoVoiceoverOptions {
   /** Ignore all cached voiceovers (`--force-voice`) and always synthesize fresh audio */
   forceVoice?: boolean;
   disableCache?: boolean;
+  /** Deterministic brief fingerprint persisted into voice.json for deterministic `video` reuse */
+  briefHash?: string;
+  /** Script source persisted into voice.json for deterministic `video` reuse */
+  scriptSource?: ScriptSource;
   ffmpegPath?: string;
   runCommand?: CommandRunner;
   onInfo?: (message: string) => void;
@@ -2394,7 +2602,383 @@ export function buildExpectedVoiceFingerprint(params: {
   };
 }
 
+export const MIN_MEASURED_WPM = 80;
+export const MAX_MEASURED_WPM = 240;
+
+/**
+ * Computes actual speaking pace (WPM) from recorded voiceover metadata (`voice.json`).
+ * Returns undefined if duration is too short (< 5s) or computed pace is outside [80, 240] WPM.
+ */
+export function computeMeasuredWpmFromVoiceMetadata(
+  meta: Partial<Pick<RepoVoiceoverMetadata, 'durationMs' | 'ttsSpokenText' | 'script'>>,
+): number | undefined {
+  const durationMs = meta.durationMs;
+  if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 5_000) {
+    return undefined;
+  }
+  const spokenText = meta.script?.spokenScript?.trim() || meta.ttsSpokenText?.trim();
+  if (!spokenText) return undefined;
+  const wordCount = countSpokenWords(spokenText);
+  if (wordCount < 15) return undefined;
+  const wpm = Math.round((wordCount / (durationMs / 1000)) * 60);
+  if (wpm < MIN_MEASURED_WPM || wpm > MAX_MEASURED_WPM) {
+    return undefined;
+  }
+  return wpm;
+}
+
+/**
+ * Reads measured speaking pace (WPM) from an existing `voice.json` (or `voice-cache.json`)
+ * for the given repo and language variant when available.
+ */
+export async function readMeasuredSpeakingWpm(
+  mediaDir: string,
+  repoName: string,
+  language: VoiceLanguage,
+): Promise<number | undefined> {
+  const slug = sanitizeRepoSlug(repoName);
+  const subdir = isUrduVoiceLanguage(language) ? 'ur' : 'en';
+  const variantDir = path.join(path.resolve(mediaDir), slug, subdir);
+
+  // 1. Check primary sidecar voice.json
+  try {
+    const raw = await readFile(path.join(variantDir, 'voice.json'), 'utf8');
+    const parsed = JSON.parse(raw) as Partial<RepoVoiceoverMetadata>;
+    const wpm = computeMeasuredWpmFromVoiceMetadata(parsed);
+    if (wpm !== undefined) return wpm;
+  } catch {
+    // No sidecar voice.json yet
+  }
+
+  // 2. Fall back to most recent valid entry in voice-cache.json
+  try {
+    const raw = await readFile(path.join(variantDir, 'voice-cache.json'), 'utf8');
+    const parsed = JSON.parse(raw) as {
+      entries?: Record<string, { durationMs?: number; words?: WordTimestamp[]; updatedAt?: string }>;
+    };
+    const entries = Object.values(parsed.entries ?? {}).sort((a, b) =>
+      String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')),
+    );
+    for (const entry of entries) {
+      if (
+        typeof entry.durationMs === 'number' &&
+        entry.durationMs >= 5_000 &&
+        Array.isArray(entry.words) &&
+        entry.words.length >= 15
+      ) {
+        const wpm = Math.round((entry.words.length / (entry.durationMs / 1000)) * 60);
+        if (wpm >= MIN_MEASURED_WPM && wpm <= MAX_MEASURED_WPM) {
+          return wpm;
+        }
+      }
+    }
+  } catch {
+    // No voice-cache.json yet
+  }
+
+  return undefined;
+}
+
+export interface ApprovedVoiceoverCheckOptions {
+  mediaDir?: string;
+  repoName: string;
+  language: VoiceLanguage;
+  variantSubdir?: string;
+  briefHash: string;
+  briefGeneratedAt?: string;
+  regen?: boolean;
+  forceVoice?: boolean;
+  refreshBrief?: boolean;
+  explicitProvider?: VoiceProviderMode;
+  explicitVoice?: string;
+}
+
+export type ApprovedVoiceoverCheckResult =
+  | {
+      reuse: true;
+      audioPath: string;
+      metadataPath: string;
+      srtPath: string;
+      metadata: RepoVoiceoverMetadata;
+    }
+  | {
+      reuse: false;
+      reason: string;
+    };
+
+/**
+ * Checks whether an existing `media/<repo>/<lang>/voice.json` + audio file generated by
+ * `npm run voice` (or a prior run) can be deterministically reused by `npm run video`
+ * without calling Gemini for a new script or re-synthesizing TTS audio.
+ *
+ * Reuses the approved script + audio unless `--regen` / `--force-voice` / `--refresh-brief`
+ * was requested, the brief changed (hash mismatch or newer brief timestamp), explicit CLI
+ * provider/voice overrides conflict, or the sidecar/audio is missing or invalid.
+ */
+export interface ApprovedScriptLoadResult {
+  script: NarrationScript;
+  scriptSource?: ScriptSource;
+  briefHash?: string;
+  metadataPath: string;
+}
+
+/**
+ * Loads an already-approved NarrationScript from `media/<repo>/<lang>/voice.json` so
+ * `npm run voice -- --reuse-script` can re-synthesize audio and re-anchor captions
+ * without calling Gemini to generate a new script.
+ */
+export async function loadApprovedScriptFromVoiceJson(options: {
+  mediaDir?: string;
+  repoName: string;
+  language: VoiceLanguage;
+  variantSubdir?: string;
+}): Promise<ApprovedScriptLoadResult> {
+  const slug = sanitizeRepoSlug(options.repoName);
+  const subdir = options.variantSubdir?.trim()
+    ? sanitizeRepoSlug(options.variantSubdir)
+    : isUrduVoiceLanguage(options.language)
+      ? 'ur'
+      : 'en';
+  const metadataPath = path.join(
+    path.resolve(options.mediaDir ?? DEFAULT_MEDIA_DIR),
+    slug,
+    subdir,
+    'voice.json',
+  );
+
+  let raw: string;
+  try {
+    raw = await readFile(metadataPath, 'utf8');
+  } catch (error) {
+    throw new Error(
+      `Cannot reuse approved script: failed to read "${metadataPath}" (${redactErrorMessage(error)}). Run "npm run voice -- ${slug} --lang ${subdir}" once first.`,
+    );
+  }
+
+  let parsed: Partial<RepoVoiceoverMetadata>;
+  try {
+    parsed = JSON.parse(raw) as Partial<RepoVoiceoverMetadata>;
+  } catch {
+    throw new Error(`Cannot reuse approved script: "${metadataPath}" is not valid JSON.`);
+  }
+
+  const expectsUrdu = isUrduVoiceLanguage(options.language);
+  const langMatches =
+    typeof parsed.language === 'string' &&
+    (expectsUrdu
+      ? parsed.language === 'ur' || parsed.language === 'roman-ur'
+      : parsed.language === 'en');
+  if (parsed.version !== 1 || !langMatches) {
+    throw new Error(
+      `Cannot reuse approved script: "${metadataPath}" has version=${String(parsed.version)} language=${String(parsed.language)} (expected "${options.language}").`,
+    );
+  }
+
+  const script = parsed.script;
+  if (
+    !script ||
+    typeof script.fullScript !== 'string' ||
+    !script.fullScript.trim() ||
+    typeof script.spokenScript !== 'string' ||
+    !script.spokenScript.trim() ||
+    !Array.isArray(script.shots) ||
+    script.shots.length === 0
+  ) {
+    throw new Error(
+      `Cannot reuse approved script: "${metadataPath}" does not contain a valid NarrationScript.`,
+    );
+  }
+
+  return {
+    script,
+    scriptSource: parsed.scriptSource,
+    briefHash: typeof parsed.briefHash === 'string' && parsed.briefHash.trim() ? parsed.briefHash : undefined,
+    metadataPath,
+  };
+}
+
+export async function tryReuseApprovedVoiceover(
+  options: ApprovedVoiceoverCheckOptions,
+): Promise<ApprovedVoiceoverCheckResult> {
+  if (options.regen) {
+    return { reuse: false, reason: '--regen passed' };
+  }
+  if (options.forceVoice) {
+    return { reuse: false, reason: '--force-voice / FORCE_VOICE enabled' };
+  }
+  if (options.refreshBrief) {
+    return { reuse: false, reason: '--refresh-brief passed' };
+  }
+
+  const slug = sanitizeRepoSlug(options.repoName);
+  const subdir = options.variantSubdir?.trim()
+    ? sanitizeRepoSlug(options.variantSubdir)
+    : isUrduVoiceLanguage(options.language)
+      ? 'ur'
+      : 'en';
+  const variantDir = path.join(path.resolve(options.mediaDir ?? DEFAULT_MEDIA_DIR), slug, subdir);
+  const metadataPath = path.join(variantDir, 'voice.json');
+  const srtPath = path.join(variantDir, 'captions.srt');
+
+  let raw: string;
+  try {
+    raw = await readFile(metadataPath, 'utf8');
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as NodeJS.ErrnoException).code === 'ENOENT'
+    ) {
+      return { reuse: false, reason: 'no existing voice.json' };
+    }
+    return { reuse: false, reason: `could not read voice.json (${redactErrorMessage(error)})` };
+  }
+
+  let parsed: Partial<RepoVoiceoverMetadata>;
+  try {
+    parsed = JSON.parse(raw) as Partial<RepoVoiceoverMetadata>;
+  } catch {
+    return { reuse: false, reason: 'voice.json is invalid JSON' };
+  }
+
+  if (parsed.version !== 1) {
+    return { reuse: false, reason: 'voice.json version is unsupported or missing' };
+  }
+
+  const expectsUrdu = isUrduVoiceLanguage(options.language);
+  const langMatches =
+    typeof parsed.language === 'string' &&
+    (expectsUrdu
+      ? parsed.language === 'ur' || parsed.language === 'roman-ur'
+      : parsed.language === 'en');
+  if (!langMatches) {
+    return {
+      reuse: false,
+      reason: `voice.json language (${String(parsed.language ?? '<missing>')}) does not match requested "${options.language}"`,
+    };
+  }
+
+  const hasValidScript =
+    Boolean(parsed.script) &&
+    typeof parsed.script?.fullScript === 'string' &&
+    parsed.script.fullScript.trim().length > 0 &&
+    typeof parsed.script?.spokenScript === 'string' &&
+    parsed.script.spokenScript.trim().length > 0 &&
+    Array.isArray(parsed.script?.shots) &&
+    parsed.script.shots.length > 0;
+  const hasValidTimings =
+    typeof parsed.durationMs === 'number' &&
+    Number.isFinite(parsed.durationMs) &&
+    parsed.durationMs > 0 &&
+    Array.isArray(parsed.words) &&
+    parsed.words.length > 0;
+  const hasProviderMeta =
+    typeof parsed.provider === 'string' &&
+    parsed.provider.trim().length > 0 &&
+    typeof parsed.voice === 'string' &&
+    parsed.voice.trim().length > 0;
+
+  if (!hasValidScript || !hasValidTimings || !hasProviderMeta) {
+    return { reuse: false, reason: 'existing voice.json is incomplete or missing script/timings' };
+  }
+
+  // Detect brief changes via briefHash (preferred) or brief generatedAt timestamp (legacy voice.json)
+  if (typeof parsed.briefHash === 'string' && parsed.briefHash.trim().length > 0) {
+    if (parsed.briefHash.trim() !== options.briefHash.trim()) {
+      return { reuse: false, reason: 'brief changed' };
+    }
+  } else if (options.briefGeneratedAt && parsed.generatedAt) {
+    const briefMs = Date.parse(options.briefGeneratedAt);
+    const voiceMs = Date.parse(parsed.generatedAt);
+    if (Number.isFinite(briefMs) && Number.isFinite(voiceMs) && briefMs > voiceMs) {
+      return { reuse: false, reason: 'brief changed (updated after voice.json)' };
+    }
+  }
+
+  if (
+    options.explicitProvider &&
+    options.explicitProvider !== 'auto' &&
+    parsed.provider !== options.explicitProvider
+  ) {
+    return {
+      reuse: false,
+      reason: `--provider ${options.explicitProvider} differs from voice.json (${parsed.provider})`,
+    };
+  }
+
+  if (options.explicitVoice?.trim()) {
+    const wanted = options.explicitVoice.trim();
+    const recordedVoice = parsed.voice!.trim();
+    if (recordedVoice !== wanted && !recordedVoice.endsWith(`:${wanted}`)) {
+      return {
+        reuse: false,
+        reason: `--voice ${wanted} differs from voice.json (${recordedVoice})`,
+      };
+    }
+  }
+
+  // Verify the audio file exists and is non-empty
+  const audioCandidates = [
+    path.join(variantDir, 'voice.mp3'),
+    path.join(variantDir, 'voice.wav'),
+    ...(typeof parsed.audioPath === 'string' && parsed.audioPath.trim()
+      ? [path.resolve(parsed.audioPath.trim())]
+      : []),
+  ];
+
+  let foundAudioPath: string | null = null;
+  for (const candidate of audioCandidates) {
+    try {
+      const info = await stat(candidate);
+      if (info.isFile() && info.size > 0) {
+        foundAudioPath = candidate;
+        break;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  if (!foundAudioPath) {
+    return { reuse: false, reason: 'audio file referenced by voice.json is missing or empty' };
+  }
+
+  const reusedMeta: RepoVoiceoverMetadata = {
+    ...(parsed as RepoVoiceoverMetadata),
+    audioPath: foundAudioPath,
+    srtPath,
+    model:
+      typeof parsed.model === 'string' && parsed.model.trim()
+        ? parsed.model
+        : parsed.provider!,
+    rate: typeof parsed.rate === 'string' && parsed.rate.trim() ? parsed.rate : 'default',
+    pitch: typeof parsed.pitch === 'string' && parsed.pitch.trim() ? parsed.pitch : 'default',
+    spokenTextHash:
+      typeof parsed.spokenTextHash === 'string' && parsed.spokenTextHash.trim()
+        ? parsed.spokenTextHash
+        : computeScriptHash(parsed.ttsSpokenText || parsed.script!.spokenScript),
+    cacheHit: true,
+    fallbackUsed: Boolean(parsed.fallbackUsed),
+    fallbackReasons: Array.isArray(parsed.fallbackReasons) ? parsed.fallbackReasons : [],
+  };
+
+  return {
+    reuse: true,
+    audioPath: foundAudioPath,
+    metadataPath,
+    srtPath,
+    metadata: reusedMeta,
+  };
+}
+
 export function buildVoiceProvenance(metadata: RepoVoiceoverMetadata): VoiceProvenance {
+  const measuredWpm = computeMeasuredWpmFromVoiceMetadata(metadata);
+  const prosodyNote =
+    metadata.provider === 'gemini-tts'
+      ? 'rate mapped to qualitative style hint only; numeric rate and pitch are not applied by gemini-tts'
+      : undefined;
+
   return {
     audioPath: metadata.audioPath,
     language: metadata.language,
@@ -2412,6 +2996,8 @@ export function buildVoiceProvenance(metadata: RepoVoiceoverMetadata): VoiceProv
       category: r.category,
       reason: redactText(r.reason),
     })),
+    ...(prosodyNote ? { prosodyNote } : {}),
+    ...(measuredWpm !== undefined ? { measuredWpm } : {}),
   };
 }
 
@@ -2421,9 +3007,18 @@ export function formatVoiceProvenanceSummary(entries: readonly VoiceProvenance[]
   }
   const lines: string[] = ['=== Voice Provenance Summary ==='];
   for (const entry of entries) {
+    const rateDisplay =
+      entry.provider === 'gemini-tts'
+        ? `${entry.rate} (style hint only; numeric rate not applied)`
+        : entry.rate;
+    const pitchDisplay =
+      entry.provider === 'gemini-tts'
+        ? `${entry.pitch} (not applied by gemini-tts)`
+        : entry.pitch;
+    const paceDisplay = entry.measuredWpm !== undefined ? ` | Pace: ${entry.measuredWpm} WPM` : '';
     lines.push(`- [${entry.language}] ${entry.audioPath}`);
     lines.push(
-      `  Provider: ${entry.provider} | Voice: ${entry.voice} | Model: ${entry.model} | Rate: ${entry.rate} | Pitch: ${entry.pitch} | Cache: ${entry.cacheHit ? 'hit' : 'miss'} | TextHash: ${entry.spokenTextHash}`,
+      `  Provider: ${entry.provider} | Voice: ${entry.voice} | Model: ${entry.model} | Rate: ${rateDisplay} | Pitch: ${pitchDisplay}${paceDisplay} | Cache: ${entry.cacheHit ? 'hit' : 'miss'} | TextHash: ${entry.spokenTextHash}`,
     );
     if (entry.fallbackUsed && entry.fallbackReasons.length > 0) {
       const reasons = entry.fallbackReasons
@@ -2711,6 +3306,8 @@ export async function generateRepoVoiceover(
       rate,
       pitch,
       spokenTextHash,
+      ...(options.briefHash ? { briefHash: options.briefHash } : {}),
+      ...(options.scriptSource ? { scriptSource: options.scriptSource } : {}),
       requestedProviderMode,
       loudnessLufs: TARGET_LOUDNESS_LUFS,
       twoPassLoudnorm: true,
@@ -2916,7 +3513,15 @@ export async function generateRepoVoiceover(
   let timedShots: TimedNarrationShot[] = alignShotTimings(script.shots, spokenWords, finalDurationMs);
   let captionWords: WordTimestamp[] = separateCaptions
     ? buildCaptionWordsFromTimedShots(timedShots)
-    : spokenWords;
+    : synth.timingSource === 'provider'
+      ? alignCaptionTokensToProviderWords(
+          captionText,
+          spokenWords,
+          finalDurationMs,
+          script.language,
+          dictionary,
+        )
+      : estimateWordTimestamps(captionText, finalDurationMs);
   let speechSegmentCount: number | undefined;
 
   // When the TTS provider did not return real word boundaries (e.g. Gemini TTS or Piper),
@@ -2957,13 +3562,82 @@ export async function generateRepoVoiceover(
 
     if (!alignedByWhisper && captionAlign !== 'estimated') {
       try {
-        const detected = await detectSpeechSegments(normalized.outputPath, {
-          ffmpegPath: options.ffmpegPath,
-          totalDurationMs: finalDurationMs,
-          runCommand,
-        });
+        const targetBlockCount = countCaptionSentenceBlocks(script.shots);
+        const detected = await detectSpeechSegmentsAdaptive(
+          normalized.outputPath,
+          targetBlockCount,
+          {
+            ffmpegPath: options.ffmpegPath,
+            totalDurationMs: finalDurationMs,
+            runCommand,
+          },
+        );
         speechSegmentCount = detected.speechSegments.length;
-        if (detected.speechSegments.length > 0) {
+
+        // If adaptive silencedetect retries still did not match block count, try optional Whisper
+        // when available; otherwise keep closest silencedetect anchoring and emit a clear warning.
+        let resolvedByFallbackWhisper = false;
+        if (!detected.matched && captionAlign !== 'whisper') {
+          const triedSummary = detected.triedThresholds
+            .map((t) => `${t.noiseDb}dB/d=${t.minSilenceSec}->${t.segmentCount}`)
+            .join(', ');
+
+          const hasExplicitWhisperConfig = Boolean(
+            (options.whisperOptions?.whisperBin && options.whisperOptions?.whisperModelPath) ||
+              options.whisperOptions?.pythonBin ||
+              options.whisperOptions?.fasterWhisperModel,
+          );
+          const canProbeWhisper = !options.runCommand || hasExplicitWhisperConfig;
+
+          if (canProbeWhisper) {
+            const avail = await isWhisperAlignerAvailable({
+              whisperBin: options.whisperOptions?.whisperBin,
+              whisperModelPath: options.whisperOptions?.whisperModelPath,
+              pythonBin: options.whisperOptions?.pythonBin,
+              runCommand,
+            });
+            if (avail.available) {
+              try {
+                const whisperRes = await alignAudioWithWhisper(normalized.outputPath, {
+                  language: script.language,
+                  whisperBin: options.whisperOptions?.whisperBin,
+                  whisperModelPath: options.whisperOptions?.whisperModelPath,
+                  pythonBin: options.whisperOptions?.pythonBin,
+                  fasterWhisperModel: options.whisperOptions?.fasterWhisperModel,
+                  runCommand,
+                });
+                const projected = projectWhisperWordsToShots(
+                  script.shots,
+                  whisperRes.words,
+                  finalDurationMs,
+                );
+                if (projected.words.length > 0) {
+                  spokenWords = whisperRes.words;
+                  timedShots = projected.timedShots;
+                  captionWords = projected.words;
+                  timingSource = 'whisper';
+                  timingNote = `silencedetect remained mismatched after ${detected.attempts} attempts (${triedSummary} for ${targetBlockCount} blocks); aligned ${captionWords.length} caption words via ${whisperRes.engine}.`;
+                  options.onInfo?.(timingNote);
+                  resolvedByFallbackWhisper = true;
+                }
+              } catch (whisperErr) {
+                options.onWarning?.(
+                  `silencedetect segment count mismatch (${detected.speechSegments.length} segments vs ${targetBlockCount} sentence blocks after ${detected.attempts} attempts: ${triedSummary}); optional Whisper fallback failed (${redactErrorMessage(whisperErr)}) — keeping silencedetect anchoring.`,
+                );
+              }
+            } else {
+              options.onWarning?.(
+                `silencedetect segment count mismatch (${detected.speechSegments.length} segments vs ${targetBlockCount} sentence blocks after ${detected.attempts} attempts: ${triedSummary}); optional Whisper aligner not available — keeping silencedetect anchoring (consider CAPTION_ALIGN=whisper or npm run voice:sync-check).`,
+              );
+            }
+          } else {
+            options.onWarning?.(
+              `silencedetect segment count mismatch (${detected.speechSegments.length} segments vs ${targetBlockCount} sentence blocks after ${detected.attempts} attempts: ${triedSummary}); optional Whisper aligner not configured — keeping silencedetect anchoring.`,
+            );
+          }
+        }
+
+        if (!resolvedByFallbackWhisper && detected.speechSegments.length > 0) {
           const anchored = anchorCaptionsToSpeechSegments(
             script.shots,
             detected.speechSegments,
@@ -2973,7 +3647,10 @@ export async function generateRepoVoiceover(
             timedShots = anchored.timedShots;
             captionWords = anchored.words;
             timingSource = 'silencedetect';
-            timingNote = `Anchored ${anchored.unitRanges.length} caption sentence blocks to ${detected.speechSegments.length} ffmpeg silencedetect speech segments (${detected.silences.length} silences detected) and distributed words by character weight.`;
+            const thresholdTag = `${detected.usedThreshold.noiseDb}dB, d=${detected.usedThreshold.minSilenceSec}s`;
+            const attemptTag =
+              detected.attempts > 1 ? ` after ${detected.attempts} adaptive attempts` : '';
+            timingNote = `Anchored ${anchored.unitRanges.length} caption sentence blocks to ${detected.speechSegments.length} ffmpeg silencedetect speech segments (${thresholdTag}${attemptTag}; ${detected.silences.length} silences detected) and distributed words by character weight.`;
             options.onInfo?.(timingNote);
           }
         }
@@ -3006,6 +3683,8 @@ export async function generateRepoVoiceover(
     rate,
     pitch,
     spokenTextHash,
+    ...(options.briefHash ? { briefHash: options.briefHash } : {}),
+    ...(options.scriptSource ? { scriptSource: options.scriptSource } : {}),
     requestedProviderMode,
     loudnessLufs: normalized.targetLufs,
     twoPassLoudnorm: normalized.twoPass,

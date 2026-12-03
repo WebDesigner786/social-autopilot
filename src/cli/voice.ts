@@ -1,5 +1,6 @@
 import {
   collectProjectBriefInput,
+  computeBriefHash,
   getOrGenerateBrief,
   loadCachedBrief,
   type ProjectBrief,
@@ -10,6 +11,7 @@ import {
   getFasterWhisperModel,
   getFfmpegPath,
   getGeminiApiKey,
+  getGeminiFallbackModel,
   getGeminiModel,
   getGeminiTtsModel,
   getGeminiTtsVoice,
@@ -34,6 +36,7 @@ import {
   getWhisperBin,
   getWhisperModelPath,
   isDryRun,
+  isForceTemplateVideo,
   isForceVoice,
   loadDotEnv,
 } from '../env.js';
@@ -44,6 +47,7 @@ import {
   generateNarrationScript,
   isUrduVoiceLanguage,
   normalizeVoiceLang,
+  shouldSkipTtsForTemplateScript,
   type NarrationScript,
   type VoiceLanguage,
 } from '../script.js';
@@ -53,8 +57,10 @@ import {
   formatVoiceStartupCheck,
   generateRepoVoiceover,
   inspectEffectiveVoiceSettings,
+  loadApprovedScriptFromVoiceJson,
   normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
+  readMeasuredSpeakingWpm,
   TtsCallBudget,
   type TimedNarrationShot,
   type TimingSource,
@@ -73,6 +79,7 @@ interface ParsedVoiceCli {
   format: TtsAudioFormat;
   noAi: boolean;
   forceVoice: boolean;
+  reuseScript: boolean;
   refreshBrief: boolean;
   includeLiveSite: boolean;
 }
@@ -87,6 +94,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   let format: TtsAudioFormat = 'mp3';
   let noAi = false;
   let forceVoice = false;
+  let reuseScript = false;
   let refreshBrief = false;
   let includeLiveSite = true;
 
@@ -128,6 +136,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       noAi = true;
     } else if (token === '--force-voice' || token === '--refresh-voice') {
       forceVoice = true;
+    } else if (token === '--reuse-script') {
+      reuseScript = true;
     } else if (token === '--refresh-brief') {
       refreshBrief = true;
     } else if (token === '--no-live-site') {
@@ -140,7 +150,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--force-voice] [--no-ai] [--refresh-brief]',
+      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--reuse-script] [--force-voice] [--no-ai] [--refresh-brief]',
     );
   }
 
@@ -162,6 +172,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       format,
       noAi,
       forceVoice,
+      reuseScript,
       refreshBrief,
       includeLiveSite,
     };
@@ -178,6 +189,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
     format,
     noAi,
     forceVoice,
+    reuseScript,
     refreshBrief,
     includeLiveSite,
   };
@@ -334,64 +346,113 @@ async function main(): Promise<void> {
   let fullName = `${args.owner}/${args.repoName}`;
   let repoUrl = `https://github.com/${fullName}`;
   let homepageUrl: string | null = null;
-  let brief: ProjectBrief;
-
-  const cached = args.refreshBrief ? null : await loadCachedBrief(args.repoName, briefsDir);
-  if (cached) {
-    fullName = cached.fullName;
-    repoUrl = `https://github.com/${cached.fullName}`;
-    homepageUrl = cached.homepageUrl ?? extractHomepageFromBrief(cached.brief);
-    brief = cached.brief;
-    console.error(`Using cached project brief for "${cached.fullName}" from ${briefsDir}.`);
-  } else {
-    const briefInput = await collectProjectBriefInput(args.owner, args.repoName, {
-      token: githubToken,
-      includeLiveSite: args.includeLiveSite,
-    });
-    const briefResult = await getOrGenerateBrief(briefInput, {
-      apiKey: args.noAi ? undefined : geminiApiKey,
-      model: geminiModel,
-      briefsDir,
-      forceRefresh: args.refreshBrief,
-      dryRun,
-    });
-    fullName = briefInput.fullName;
-    repoUrl = briefInput.repoUrl;
-    homepageUrl = briefInput.homepageUrl;
-    brief = briefResult.cached.brief;
-  }
-
-  const scriptResult = await generateNarrationScript(
-    {
-      repoName: args.repoName,
-      fullName,
-      repoUrl,
-      homepageUrl,
-      brief,
-      language,
-    },
-    {
-      apiKey: args.noAi ? undefined : geminiApiKey,
-      model: geminiModel,
-    },
-  );
-
-  if (scriptResult.source === 'fallback' && scriptResult.fallbackReason) {
-    console.error(`Script fallback: ${scriptResult.fallbackReason}`);
-  }
-
+  let briefHash: string | undefined;
   const variantSubdir = normalizeVariantLang(language);
+
+  let script: NarrationScript;
+  let scriptSource: 'gemini' | 'gemini-fallback-model' | 'template';
+  let scriptDisplaySource: string;
+
+  if (args.reuseScript) {
+    const approved = await loadApprovedScriptFromVoiceJson({
+      mediaDir,
+      repoName: args.repoName,
+      language,
+      variantSubdir,
+    });
+    const cached = await loadCachedBrief(args.repoName, briefsDir);
+    if (cached) {
+      fullName = cached.fullName;
+      briefHash = computeBriefHash(cached.brief, args.repoName);
+    } else {
+      briefHash = approved.briefHash;
+    }
+    script = approved.script;
+    scriptSource = approved.scriptSource ?? 'gemini';
+    scriptDisplaySource = `approved-voice-json (${scriptSource})`;
+    console.error(
+      `[voice:${variantSubdir}] re-synthesizing from approved script (${approved.metadataPath})`,
+    );
+  } else {
+    let brief: ProjectBrief;
+    const cached = args.refreshBrief ? null : await loadCachedBrief(args.repoName, briefsDir);
+    if (cached) {
+      fullName = cached.fullName;
+      repoUrl = `https://github.com/${cached.fullName}`;
+      homepageUrl = cached.homepageUrl ?? extractHomepageFromBrief(cached.brief);
+      brief = cached.brief;
+      console.error(`Using cached project brief for "${cached.fullName}" from ${briefsDir}.`);
+    } else {
+      const briefInput = await collectProjectBriefInput(args.owner, args.repoName, {
+        token: githubToken,
+        includeLiveSite: args.includeLiveSite,
+      });
+      const briefResult = await getOrGenerateBrief(briefInput, {
+        apiKey: args.noAi ? undefined : geminiApiKey,
+        model: geminiModel,
+        briefsDir,
+        forceRefresh: args.refreshBrief,
+        dryRun,
+      });
+      fullName = briefInput.fullName;
+      repoUrl = briefInput.repoUrl;
+      homepageUrl = briefInput.homepageUrl;
+      brief = briefResult.cached.brief;
+    }
+
+    const measuredSpeakingWpm = isUrduVoiceLanguage(language)
+      ? await readMeasuredSpeakingWpm(mediaDir, args.repoName, language)
+      : undefined;
+    const scriptResult = await generateNarrationScript(
+      {
+        repoName: args.repoName,
+        fullName,
+        repoUrl,
+        homepageUrl,
+        brief,
+        language,
+        ...(measuredSpeakingWpm !== undefined ? { speakingWpm: measuredSpeakingWpm } : {}),
+      },
+      {
+        apiKey: args.noAi ? undefined : geminiApiKey,
+        model: geminiModel,
+        fallbackModel: getGeminiFallbackModel(),
+      },
+    );
+
+    if (scriptResult.source === 'fallback' && scriptResult.fallbackReason) {
+      console.error(`Script fallback: ${scriptResult.fallbackReason}`);
+    }
+
+    script = scriptResult.script;
+    scriptSource = scriptResult.scriptSource;
+    scriptDisplaySource = scriptResult.source;
+    briefHash = computeBriefHash(brief, args.repoName);
+
+    const templateSkip = shouldSkipTtsForTemplateScript(scriptResult.scriptSource, {
+      forceTemplateVideo: isForceTemplateVideo(),
+    });
+    if (templateSkip.skip) {
+      console.error(
+        `[voice:${variantSubdir}] TEMPLATE FALLBACK: skipping TTS synthesis (${scriptResult.fallbackReason ?? templateSkip.reason}). Video rendering skips template scripts unless FORCE_TEMPLATE_VIDEO=true.`,
+      );
+      return;
+    }
+  }
+
   const ttsBudget = new TtsCallBudget({
     maxTotalCalls,
     maxGeminiCalls,
   });
 
-  const voiceResult = await generateRepoVoiceover(args.repoName, scriptResult.script, {
+  const voiceResult = await generateRepoVoiceover(args.repoName, script, {
     mediaDir,
     variantSubdir,
     ttsBudget,
     dryRun,
     forceVoice,
+    briefHash,
+    scriptSource,
     voice: voiceOverride,
     rate: voiceRate,
     pitch: voicePitch,
@@ -427,8 +488,8 @@ async function main(): Promise<void> {
     onWarning: (msg) => console.error(`Warning: ${msg}`),
   });
 
-  printScriptAndShots(fullName, scriptResult.script, voiceResult.metadata.timedShots, {
-    scriptSource: scriptResult.source,
+  printScriptAndShots(fullName, script, voiceResult.metadata.timedShots, {
+    scriptSource: scriptDisplaySource,
     provider: voiceResult.metadata.provider,
     voice: voiceResult.metadata.voice,
     rate: voiceResult.metadata.rate,

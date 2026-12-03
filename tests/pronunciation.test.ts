@@ -3,11 +3,12 @@ import {
   applyPronunciationDictionary,
   DEFAULT_PRONUNCIATION_PATH,
   loadPronunciationDictionary,
+  respellHyphenatedDomainsForTts,
   type PronunciationDictionary,
 } from '../src/pronunciation.js';
 
 describe('brand/pronunciation.json & applyPronunciationDictionary', () => {
-  it('loads brand/pronunciation.json with seeded terms from existing briefs', async () => {
+  it('loads brand/pronunciation.json with seeded Urdu and English URL entries', async () => {
     const dict = await loadPronunciationDictionary(DEFAULT_PRONUNCIATION_PATH);
 
     const requiredTerms = [
@@ -30,10 +31,11 @@ describe('brand/pronunciation.json & applyPronunciationDictionary', () => {
     for (const term of requiredTerms) {
       expect(dict.ur[term], `missing Urdu pronunciation entry for "${term}"`).toBeTruthy();
     }
-    expect(Object.keys(dict.en)).toHaveLength(0);
+    expect(dict.ur['m-abdullah.me']).toBe('ایم عبداللہ ڈاٹ ایم ای');
+    expect(dict.en['m-abdullah.me']).toBe('M Abdullah dot me');
   });
 
-  it('replaces English tech terms with Urdu spoken transliterations longest-key-first', async () => {
+  it('replaces English tech terms and URLs with Urdu spoken transliterations longest-key-first', async () => {
     const dict = await loadPronunciationDictionary(DEFAULT_PRONUNCIATION_PATH);
     const input =
       'میں نے Wasooli کو Next.js، Supabase، TypeScript اور PostgreSQL کے ساتھ بنایا ہے۔ Raast QR اور WhatsApp یاد دہانیوں کے ساتھ PKR میں بلنگ کریں اور m-abdullah.me وزٹ کریں۔';
@@ -56,10 +58,30 @@ describe('brand/pronunciation.json & applyPronunciationDictionary', () => {
     expect(spoken).toContain('پوسٹ گریس کیو ایل');
     expect(spoken).toContain('راست کیو آر');
     expect(spoken).toContain('واٹس ایپ');
-    expect(spoken).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(spoken).toContain('ایم عبداللہ ڈاٹ ایم ای');
   });
 
-  it('respects token boundaries and leaves English text untouched', () => {
+  it('respells m-abdullah.me and generalizes any hyphenated domain into words + dot for TTS', async () => {
+    const dict = await loadPronunciationDictionary(DEFAULT_PRONUNCIATION_PATH);
+
+    const enText = 'Check out Wasooli at wasooli-gold.vercel.app and m-abdullah.me.';
+    const enSpoken = applyPronunciationDictionary(enText, 'en', dict);
+    expect(enSpoken).toBe('Check out Wasooli at wasooli gold dot vercel dot app and M Abdullah dot me.');
+
+    const urText = 'آپ wasooli-gold.vercel.app اور m-abdullah.me دیکھیں۔';
+    const urSpoken = applyPronunciationDictionary(urText, 'ur', dict);
+    expect(urSpoken).toContain('وصولی gold ڈاٹ ورسیل ڈاٹ app');
+    expect(urSpoken).toContain('ایم عبداللہ ڈاٹ ایم ای');
+    expect(urSpoken).not.toContain('wasooli-gold.vercel.app');
+    expect(urSpoken).not.toContain('-');
+
+    // Direct helper works for arbitrary hyphenated domains without touching non-hyphenated domains or hyphenated prose
+    expect(respellHyphenatedDomainsForTts('Try my-open-tool.dev and Next.js with full-stack code.', 'en')).toBe(
+      'Try my open tool dot dev and Next.js with full-stack code.',
+    );
+  });
+
+  it('respects token boundaries and leaves non-domain English prose untouched', () => {
     const dict: PronunciationDictionary = {
       en: {},
       ur: {
@@ -69,7 +91,6 @@ describe('brand/pronunciation.json & applyPronunciationDictionary', () => {
       },
     };
 
-    // English path must never be altered
     const english = 'Built Wasooli with Next.js for PKR billing and AI workflows.';
     expect(applyPronunciationDictionary(english, 'en', dict)).toBe(english);
 
@@ -83,6 +104,7 @@ describe('brand/pronunciation.json & applyPronunciationDictionary', () => {
   it('falls back cleanly when a custom pronunciation file does not exist', async () => {
     const dict = await loadPronunciationDictionary('brand/does-not-exist-pronunciation.json');
     expect(dict.ur['Next.js']).toBeTruthy();
-    expect(dict.ur['m-abdullah.me']).toBeTruthy();
+    expect(dict.ur['m-abdullah.me']).toBe('ایم عبداللہ ڈاٹ ایم ای');
+    expect(dict.en['m-abdullah.me']).toBe('M Abdullah dot me');
   });
 });

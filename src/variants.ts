@@ -1,7 +1,7 @@
 import { access, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { ProjectBrief } from './brief.js';
+import { computeBriefHash, type ProjectBrief } from './brief.js';
 import { sanitizeRepoSlug } from './card.js';
 import type { GeneratedCopy } from './copy.js';
 import type { GeminiRetryOptions } from './gemini.js';
@@ -15,6 +15,8 @@ import type { PlatformName } from './platforms/types.js';
 import { redactErrorMessage } from './redact.js';
 import {
   generateNarrationScript,
+  isUrduVoiceLanguage,
+  shouldSkipTtsForTemplateScript,
   type NarrationScript,
   type ScriptSource,
 } from './script.js';
@@ -32,6 +34,7 @@ import {
   doesVoiceMetadataMatchSettings,
   formatVoiceProvenanceSummary,
   generateRepoVoiceover,
+  readMeasuredSpeakingWpm,
   TtsCallBudget,
   type CaptionAlignMode,
   type CommandRunner,
@@ -475,8 +478,12 @@ export async function renderLanguageVariants(
       workDir: sharedCaptureWorkDir,
       repoOwner: input.repoOwner,
       allowedOwner: options.allowedOwner ?? input.repoOwner,
+      targetDurationSec: 46,
+      ffmpegPath: options.ffmpegPath,
+      runCommand: options.runCommand,
       captureFn: options.captureFn,
       fetchFn: options.fetchFn,
+      onProgress: options.onProgress,
     });
   }
 
@@ -505,6 +512,9 @@ export async function renderLanguageVariants(
         options.onProgress?.(`Rendering "${lang}" variant into media/${slug}/${lang}/...`);
 
         const forceVoice = Boolean(options.forceVoice || options.refreshVoice);
+        const measuredSpeakingWpm = isUrduVoiceLanguage(lang)
+          ? await readMeasuredSpeakingWpm(mediaDir, input.repoName, lang)
+          : undefined;
         const scriptRes = await generateNarrationScript(
           {
             repoName: input.repoName,
@@ -513,6 +523,7 @@ export async function renderLanguageVariants(
             homepageUrl: input.homepageUrl,
             brief: input.brief,
             language: lang,
+            ...(measuredSpeakingWpm !== undefined ? { speakingWpm: measuredSpeakingWpm } : {}),
           },
           {
             apiKey: options.noAi ? undefined : options.geminiApiKey,
@@ -523,11 +534,14 @@ export async function renderLanguageVariants(
           },
         );
 
-        if (scriptRes.scriptSource === 'template' && !options.forceTemplateVideo) {
+        const templateSkip = shouldSkipTtsForTemplateScript(scriptRes.scriptSource, {
+          forceTemplateVideo: options.forceTemplateVideo,
+        });
+        if (templateSkip.skip) {
           const reason =
             scriptRes.fallbackReason ?? 'Gemini unavailable; narration fell back to template.';
           options.onProgress?.(
-            `[variant:${lang}] TEMPLATE FALLBACK: skipping video render (${reason}). Set FORCE_TEMPLATE_VIDEO=true to override; cards remain enabled.`,
+            `[variant:${lang}] TEMPLATE FALLBACK: skipping TTS synthesis and video render (${reason}). Set FORCE_TEMPLATE_VIDEO=true to override; cards remain enabled.`,
           );
           variants[lang] = {
             lang,
@@ -536,17 +550,20 @@ export async function renderLanguageVariants(
             scriptFallbackReason: reason,
             fallbackToCarousel: true,
             captionsByPlatform,
-            error: `TEMPLATE FALLBACK: video skipped because narration script used deterministic template (${reason})`,
+            error: `TEMPLATE FALLBACK: TTS and video skipped because narration script used deterministic template (${reason})`,
           };
           continue;
         }
 
+        const briefHash = computeBriefHash(input.brief, input.repoName);
         const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
           mediaDir,
           variantSubdir: lang,
           ttsBudget,
           dryRun: options.dryRun,
           forceVoice,
+          briefHash,
+          scriptSource: scriptRes.scriptSource,
           voice: options.voiceOverride,
           rate: options.voiceRate,
           pitch: options.voicePitch,

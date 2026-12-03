@@ -1,14 +1,36 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { redactErrorMessage } from './redact.js';
 import type { NarrationShot, VoiceLanguage } from './script.js';
-import type { CommandRunner, TimedNarrationShot, WordTimestamp } from './voice.js';
+import {
+  cleanCaptionWordToken,
+  type CommandRunner,
+  type TimedNarrationShot,
+  type WordTimestamp,
+} from './voice.js';
 
 export const DEFAULT_SILENCE_NOISE_DB = -35;
 export const DEFAULT_SILENCE_MIN_DURATION_SEC = 0.25;
+export const DEFAULT_ADAPTIVE_SILENCE_MAX_ATTEMPTS = 6;
 export const CAPTION_DRIFT_THRESHOLD_MS = 300;
 export const MIN_SPEECH_SEGMENT_MS = 80;
+
+export interface SilenceThreshold {
+  noiseDb: number;
+  minSilenceSec: number;
+}
+
+export interface AdaptiveSilenceDetectResult {
+  silences: SilenceInterval[];
+  durationMs: number | null;
+  speechSegments: SpeechSegment[];
+  matched: boolean;
+  targetBlockCount: number;
+  attempts: number;
+  usedThreshold: SilenceThreshold;
+  triedThresholds: Array<SilenceThreshold & { segmentCount: number }>;
+}
 
 export const CAPTION_ALIGN_MODES = ['silencedetect', 'whisper', 'estimated'] as const;
 export type CaptionAlignMode = (typeof CAPTION_ALIGN_MODES)[number];
@@ -260,6 +282,143 @@ export async function detectSpeechSegments(
   return parseSilenceDetectOutput(res.stderr, options.totalDurationMs);
 }
 
+/**
+ * Builds an ordered ladder of adaptive silencedetect thresholds based on whether the
+ * initial pass found too few segments (needs shorter `d` and/or higher dB threshold)
+ * or too many segments (needs quieter dB threshold and/or longer `d`).
+ */
+export function buildAdaptiveSilenceCandidates(
+  initialCount: number,
+  targetBlockCount: number,
+): SilenceThreshold[] {
+  if (initialCount < targetBlockCount) {
+    return [
+      { noiseDb: -35, minSilenceSec: 0.15 },
+      { noiseDb: -30, minSilenceSec: 0.15 },
+      { noiseDb: -30, minSilenceSec: 0.2 },
+      { noiseDb: -35, minSilenceSec: 0.1 },
+      { noiseDb: -28, minSilenceSec: 0.12 },
+      { noiseDb: -40, minSilenceSec: 0.15 },
+    ];
+  }
+  return [
+    { noiseDb: -40, minSilenceSec: 0.25 },
+    { noiseDb: -40, minSilenceSec: 0.35 },
+    { noiseDb: -35, minSilenceSec: 0.4 },
+    { noiseDb: -40, minSilenceSec: 0.45 },
+    { noiseDb: -45, minSilenceSec: 0.35 },
+    { noiseDb: -30, minSilenceSec: 0.35 },
+  ];
+}
+
+/**
+ * Runs ffmpeg `silencedetect` starting at the default threshold (-35 dB, d=0.25s).
+ * Whenever the detected speech segment count does not match `targetBlockCount`, retries
+ * with adaptive thresholds (e.g. d=0.15, -30/-40 dB) until counts match or `maxAttempts`
+ * tries are exhausted, returning the exact match or the closest attempt.
+ */
+export async function detectSpeechSegmentsAdaptive(
+  audioPath: string,
+  targetBlockCount: number,
+  options: {
+    ffmpegPath?: string;
+    initialNoiseDb?: number;
+    initialMinSilenceSec?: number;
+    maxAttempts?: number;
+    totalDurationMs?: number;
+    runCommand: CommandRunner;
+  },
+): Promise<AdaptiveSilenceDetectResult> {
+  const maxAttempts = Math.max(1, Math.floor(options.maxAttempts ?? DEFAULT_ADAPTIVE_SILENCE_MAX_ATTEMPTS));
+  const initialThreshold: SilenceThreshold = {
+    noiseDb: options.initialNoiseDb ?? DEFAULT_SILENCE_NOISE_DB,
+    minSilenceSec: options.initialMinSilenceSec ?? DEFAULT_SILENCE_MIN_DURATION_SEC,
+  };
+
+  const first = await detectSpeechSegments(audioPath, {
+    ffmpegPath: options.ffmpegPath,
+    noiseDb: initialThreshold.noiseDb,
+    minSilenceSec: initialThreshold.minSilenceSec,
+    totalDurationMs: options.totalDurationMs,
+    runCommand: options.runCommand,
+  });
+
+  const triedThresholds: Array<SilenceThreshold & { segmentCount: number }> = [
+    { ...initialThreshold, segmentCount: first.speechSegments.length },
+  ];
+
+  if (
+    targetBlockCount <= 0 ||
+    first.speechSegments.length === targetBlockCount ||
+    maxAttempts === 1
+  ) {
+    return {
+      ...first,
+      matched: targetBlockCount > 0 && first.speechSegments.length === targetBlockCount,
+      targetBlockCount,
+      attempts: 1,
+      usedThreshold: initialThreshold,
+      triedThresholds,
+    };
+  }
+
+  let best = {
+    result: first,
+    threshold: initialThreshold,
+    distance: Math.abs(first.speechSegments.length - targetBlockCount),
+  };
+
+  const candidates = buildAdaptiveSilenceCandidates(first.speechSegments.length, targetBlockCount);
+  const seenKeys = new Set<string>([
+    `${initialThreshold.noiseDb}:${initialThreshold.minSilenceSec}`,
+  ]);
+
+  for (const candidate of candidates) {
+    if (triedThresholds.length >= maxAttempts) break;
+    const key = `${candidate.noiseDb}:${candidate.minSilenceSec}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+
+    const attemptRes = await detectSpeechSegments(audioPath, {
+      ffmpegPath: options.ffmpegPath,
+      noiseDb: candidate.noiseDb,
+      minSilenceSec: candidate.minSilenceSec,
+      totalDurationMs: options.totalDurationMs,
+      runCommand: options.runCommand,
+    });
+    const segCount = attemptRes.speechSegments.length;
+    triedThresholds.push({ ...candidate, segmentCount: segCount });
+
+    const dist = Math.abs(segCount - targetBlockCount);
+    const isBetter =
+      (segCount > 0 && best.result.speechSegments.length === 0) ||
+      (segCount > 0 && dist < best.distance);
+    if (isBetter) {
+      best = { result: attemptRes, threshold: candidate, distance: dist };
+    }
+
+    if (segCount === targetBlockCount) {
+      return {
+        ...attemptRes,
+        matched: true,
+        targetBlockCount,
+        attempts: triedThresholds.length,
+        usedThreshold: candidate,
+        triedThresholds,
+      };
+    }
+  }
+
+  return {
+    ...best.result,
+    matched: best.result.speechSegments.length === targetBlockCount,
+    targetBlockCount,
+    attempts: triedThresholds.length,
+    usedThreshold: best.threshold,
+    triedThresholds,
+  };
+}
+
 // ============================================================================
 // Sentence-to-Segment Anchoring & Character-Weighted Word Distribution
 // ============================================================================
@@ -320,12 +479,13 @@ export function distributeWordsByCharWeight(
 
   const items = rawTokens
     .map((raw) => {
-      const clean = raw.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
-      const hasMajorPause = /[.!?۔؟]$/.test(raw);
-      const hasMinorPause = /[,;:،]$/.test(raw);
+      const clean = cleanCaptionWordToken(raw);
+      const bare = clean.replace(/[.!?۔؟]$/, '');
+      const hasMajorPause = /[.!?۔؟]+["'”’)\]]*$/.test(raw);
+      const hasMinorPause = /[,;:،]+["'”’)\]]*$/.test(raw);
       return {
         word: clean,
-        charWeight: Math.max(2, clean.length),
+        charWeight: Math.max(2, (bare || clean).length),
         pauseWeight: hasMajorPause ? 2.5 : hasMinorPause ? 1.2 : 0.4,
       };
     })
@@ -395,6 +555,10 @@ function buildCaptionUnitsFromShots(shots: readonly NarrationShot[]): CaptionUni
   });
 
   return units;
+}
+
+export function countCaptionSentenceBlocks(shots: readonly NarrationShot[]): number {
+  return buildCaptionUnitsFromShots(shots).length;
 }
 
 /**
@@ -901,7 +1065,36 @@ const FASTER_WHISPER_SNIPPET = [
 ].join('\n');
 
 /**
- * Optional CPU-only Whisper word alignment (enabled ONLY when CAPTION_ALIGN=whisper).
+ * Lightweight probe checking whether an optional CPU Whisper aligner (`whisper.cpp` or
+ * Python `faster-whisper`) is installed and ready, without installing or downloading anything.
+ */
+export async function isWhisperAlignerAvailable(options: {
+  whisperBin?: string;
+  whisperModelPath?: string;
+  pythonBin?: string;
+  runCommand: CommandRunner;
+}): Promise<{ available: boolean; engine?: 'whisper.cpp' | 'faster-whisper' }> {
+  if (options.whisperBin && options.whisperModelPath) {
+    try {
+      await access(options.whisperModelPath);
+      return { available: true, engine: 'whisper.cpp' };
+    } catch {
+      // Model file not present
+    }
+  }
+
+  const pythonBin = options.pythonBin?.trim() || 'python3';
+  try {
+    await options.runCommand(pythonBin, ['-c', 'import faster_whisper'], { timeoutMs: 5_000 });
+    return { available: true, engine: 'faster-whisper' };
+  } catch {
+    return { available: false };
+  }
+}
+
+/**
+ * Optional CPU-only Whisper word alignment (enabled ONLY when CAPTION_ALIGN=whisper
+ * or when silencedetect segment count remains mismatched after adaptive retries).
  * Tries whisper.cpp first if WHISPER_BIN + WHISPER_MODEL_PATH are provided, then faster-whisper via Python.
  */
 export async function alignAudioWithWhisper(

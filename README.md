@@ -191,14 +191,15 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
     - Default (`auto`): English uses **`edge-tts` (`en-US-AndrewNeural`) → `piper`**; Urdu (`ur`/`roman-ur`) uses **`gemini-tts` (`gemini-3.8-flash-tts`, voice `Charon`) → `edge-tts` (`ur-PK-AsadNeural`) → `piper`**.
     - Selecting `VOICE_PROVIDER_EN=gemini-tts` routes English through **`gemini-tts → edge-tts → piper`** (each explicit mode preserves its fallback chain; raise `MAX_GEMINI_TTS_CALLS_PER_RUN=2` when rendering both uncached languages with Gemini in one run).
   - **Startup Check:** Every `voice`, `video`, and `run:prepare` video render prints effective voice settings (provider modes, fallback chains, voice/model names, prosody, call caps — never secrets) and warns when `GEMINI_API_KEY` or `GEMINI_TTS_MODEL` is missing.
-  - **Strict 6-Field Cache Validation + `--force-voice`:** Existing voiceovers (`voice.json` next to `voice.mp3` and `voice-cache.json`) are **never** reused unless all six recorded fields (`provider`, `voice`, `model`, `rate`, `pitch`, and `spokenTextHash`) match the current settings. Changing any of them regenerates automatically; `--force-voice` (or `FORCE_VOICE=true`) ignores all caches.
+  - **Deterministic Review Flow (`npm run voice` → `npm run video`) + `--regen`:** Once you generate and approve `media/<repo>/<lang>/voice.json` + audio with `npm run voice`, `npm run video` reuses that exact approved script and audio (logging `reusing approved voiceover`) unless you pass `--regen` (or `--force-voice` / `--refresh-brief`), change the brief, or no `voice.json` exists yet (CI behavior unchanged).
+  - **Strict 6-Field Cache Validation + `--force-voice`:** When regenerating TTS, existing cached entries (`voice.json` / `voice-cache.json`) are **never** reused unless all six recorded fields (`provider`, `voice`, `model`, `rate`, `pitch`, and `spokenTextHash`) match the current settings. Changing any of them regenerates automatically; `--force-voice` (or `FORCE_VOICE=true`) ignores all caches.
   - **Automatic Retry, Fallback & End-of-Run Provenance:** Retries transient errors (`429`, `5xx`, timeouts, empty/short audio) with exponential backoff before falling back, records structured secret-free provenance (`provider`, `voice`, `model`, `cacheHit`, `fallbackUsed`, `fallbackReasons` such as `429`, `missing-key`, `model-error`, `call-cap`) in both `voice.json` and `video.json`, and prints a Voice Provenance Summary at the end of every voice and video run.
   - **Provider Licensing & Free-Tier Notes:**
     - `gemini-tts` (`gemini-3.8-flash-tts` via `/v1beta/interactions`): Standard tier is listed as **free of charge** on Google AI Studio Free Tier (data used to improve Google products; strict RPM/RPD caps apply; Urdu is not officially listed in Gemini 3.8 TTS language table; no word timestamps returned).
     - `edge-tts` (`node-edge-tts`, MIT): Free Microsoft Edge neural voices with native `WordBoundary` timestamps. *Risk:* unofficial Edge Read Aloud WebSocket endpoint.
     - `piper` (offline CLI, `OHF-Voice/piper1-gpl` GPLv3 / archived `rhasspy/piper` MIT): Local `.onnx` neural fallback without word timestamps.
 - **Caption Sync Anchoring (`src/voice-sync.ts`) & Optional Whisper Alignment:**
-  - When a TTS provider returns no word timings (Gemini TTS or Piper), `CAPTION_ALIGN=silencedetect` (default) runs `ffmpeg silencedetect` (`-35 dB`, `0.25s`) on the rendered audio to detect actual speech segments, anchors each sentence's caption block to those segments, and distributes words within each segment by character weight.
+  - When a TTS provider returns no word timings (Gemini TTS or Piper), `CAPTION_ALIGN=silencedetect` (default) runs `ffmpeg silencedetect` (`-35 dB`, `0.25s`) on the rendered audio to detect speech segments, automatically retrying with adaptive thresholds (e.g. `d=0.15`, `-30/-40 dB`) if segment count does not match sentence-block count. If still mismatched after retries, it uses the optional Whisper aligner when installed, or keeps the closest silencedetect anchoring with a clear warning.
   - Run `npm run voice:sync-check -- <repo>` to inspect every caption cue against detected speech segments and flag any cue with **> 300 ms** drift.
   - **Optional `CAPTION_ALIGN=whisper` (disabled by default):** Supports CPU-only **MIT-licensed** `faster-whisper` (`small` `int8`, ~150–250 MB pip packages + ~450 MB weights, ~10–25s per 30–45s clip on GitHub Actions 4-vCPU `ubuntu-latest`) or `whisper.cpp` (`ggml-small.bin` ~466 MB / `ggml-base.bin` ~142 MB, ~10–25s CPU inference). Falls back cleanly to `silencedetect` if not installed.
 - **Runner Requirements & GitHub Actions Variables:**
@@ -214,6 +215,9 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
 
   # Urdu voiceover (Gemini TTS primary -> Edge ur-PK-AsadNeural -> Piper, cached by hash)
   VOICE_LANG=ur npm run voice -- wasooli
+
+  # Re-synthesize audio and re-anchor captions from the approved script in media/wasooli/<lang>/voice.json without calling Gemini for a script
+  npm run voice -- wasooli --lang ur --reuse-script
 
   # Measure caption cue drift against ffmpeg silencedetect speech segments (flags > 300ms)
   npm run voice:sync-check -- wasooli
@@ -232,14 +236,17 @@ Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (
   - `teaser-15s.mp4` (`1080×1920`, 15s punchy hook + highlight + `m-abdullah.me` outro)
   - `captions-vertical.ass`, `captions-landscape.ass`, and `video.json` manifest
 - **Safe Live Capture + Automatic Fallback:**
-  - Captures owned deployments only (`GITHUB_USERNAME` + `robots.txt` check) across both desktop (`1440×900`) and mobile (`390×844`) Playwright runs with read-only HTTP blocking (`POST`/`PUT`/`PATCH`/`DELETE` aborted), form-submission locks, cookie-banner dismissal, zero text entry, and hard timeouts.
+  - Captures owned deployments only (`GITHUB_USERNAME` + `robots.txt` check) with desktop `1440×837` @ DSF `0.75` → **`1080×628`** (1:1 browser mockup fit) and mobile `390×780` @ DSF `1` → **`390×780`** (equal to CSS viewport so Playwright never pads gray background; ffmpeg applies one constant uniform `lanczos` upscale to `548×1096`), single uninterrupted constant-velocity scroll (4s hero hold → linear scroll → 1.5s bottom hold, per-frame `scrollY` timeline persisted in `video.json`), render-time blank-frame & Playwright-gray content-coverage guards, read-only HTTP blocking (`POST`/`PUT`/`PATCH`/`DELETE` aborted), form-submission locks, cookie-banner dismissal, zero text entry, and hard timeouts.
   - Automatically falls back to **dedicated native-aspect-ratio slides (`1080×1920` vertical and `1920×1080` landscape)** rendered from the same `ProjectBrief` via the card template system (never stretching or cropping 4:5 carousel slides), with Ken Burns zoom capped at **`1.00 → 1.06`**, zero ellipsis truncation, and a measured foreground-pixel check that fails the render if slide text/cards/brand strip intersect the reserved caption zone.
 - **Composition & CC0 Music:**
-  - Studio animated intro (project title + one-liner), live screen recordings inside rounded browser/phone frames with gentle smooth zoom, large high-contrast word-by-word ASS captions, `-16 LUFS` voiceover, sidechain-ducked **CC0 1.0** background music ([assets/LICENSES.md](assets/LICENSES.md)), and branded outro with `m-abdullah.me` and your avatar.
+  - Static studio intro (project title + one-liner) and opaque branded outro (`m-abdullah.me` + avatar) with clean fades (no `zoompan` jitter), 1:1 live screen recordings inside rounded browser/phone frames (zero ffmpeg overscan/crop/motion expressions; uniform `lanczos` fit+pad if a fallback clip size differs), large high-contrast word-by-word ASS captions, `-16 LUFS` voiceover, sidechain-ducked **CC0 1.0** background music ([assets/LICENSES.md](assets/LICENSES.md)), and optional avatar PiP hook.
 - **Render & Preview locally or via GitHub Actions:**
   ```bash
-  # Render all 3 cuts locally (reuses cached brief + voiceover if present)
-  npm run video -- wasooli
+  # Render all 3 cuts locally (reuses approved media/<repo>/<lang>/voice.json unless --regen or brief changed)
+  npm run video -- wasooli --lang all
+
+  # Force regenerating both script and voiceover before rendering
+  npm run video -- wasooli --lang all --regen
 
   # Force dedicated slideshow fallback or preview ffmpeg plan without encoding
   npm run video -- wasooli --no-capture
@@ -247,7 +254,11 @@ Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (
 
   # Extract frames every 3 seconds from vertical/landscape/teaser cuts into media/<repo>/preview/ contact sheets
   npm run video:preview -- wasooli
+
+  # Diagnose mockup-screen jitter & coverage: frame-timestamp deltas, scrollY timeline stall check (advisory pixel streak), capture filter-graph motion check (expect 0), capture vs mockup size match, and Playwright-gray content-coverage guard
+  npm run video:diagnose -- wasooli
   ```
+  - **Template-fallback TTS guard & final-retry model switch:** On the final script validation retry, `generateNarrationScript` switches to `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash` by default). If a language script still falls back to `template` and `FORCE_TEMPLATE_VIDEO` is not `true`, both `npm run voice` and `npm run video` skip TTS synthesis and video rendering for that language rather than spending TTS quota on a skipped video.
   - On GitHub Actions, trigger **Actions → Render Project Video → Run workflow** (`.github/workflows/video.yml`), which installs `ffmpeg`, `fonts-dejavu-core`, and Playwright Chromium, renders all 3 cuts in ~2–4 minutes (`timeout-minutes: 20` safety cap), and uploads them as downloadable workflow artifacts (7-day retention).
 - **Honest Limit — Talking-Head AI Avatars:**
   - Free CPU-only GitHub Actions runners cannot generate photorealistic AI talking-head avatars. See [docs/avatar-lane.md](docs/avatar-lane.md) for the full explanation and how to drop a manually-recorded clip (`media/<repo>/avatar.mp4` or `--avatar-clip`) into the built-in PiP hook later.
@@ -497,6 +508,8 @@ Lightweight dry-run detection workflow running every 6 hours (`0 */6 * * *`) + `
 | `npm run voice:compare -- <repo-name>` | Render the same Urdu sample across all available voices/providers into `media/<repo-name>/compare/` with objective metrics |
 | `npm run voice:sync-check -- <repo-name>` | Compare caption cues against `ffmpeg silencedetect` speech segments and flag drift > 300 ms |
 | `npm run video -- <repo-name>` | Capture live site (or Ken Burns fallback) and render `vertical.mp4`, `landscape.mp4`, and `teaser-15s.mp4` under `media/<repo-name>/` |
+| `npm run video:preview -- <repo-name>` | Extract frames every 3s from rendered cuts into `media/<repo-name>/preview/` contact sheets |
+| `npm run video:diagnose -- <repo-name>` | Report frame-timestamp deltas, consecutive duplicate frames in the mockup region, and fractional/non-integer ffmpeg filter expressions |
 | `npm run media:publish -- <repo-name>` | Publish rendered cards/carousels/videos to `gh-pages` and auto-prune media older than `MEDIA_RETENTION_DAYS` |
 | `npm run run:prepare` | Run Job 1 (`prepare`) locally and write `drafts.json` (supports `--repo`, `--drafts`, `DRY_RUN=true`) |
 | `npm run run:publish` | Run Job 2 (`publish`) locally from `drafts.json` and enqueue Wave 2 into `state/queue.json` (supports `--drafts`, `DRY_RUN=true`) |

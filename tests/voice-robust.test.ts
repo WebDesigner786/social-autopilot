@@ -2,18 +2,21 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProjectBrief } from '../src/brief.js';
+import { computeBriefHash, type ProjectBrief } from '../src/brief.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
   anchorCaptionsToSpeechSegments,
+  buildAdaptiveSilenceCandidates,
   buildExpectedVoiceFingerprint,
   buildSilenceDetectArgs,
   buildVoiceProvenance,
   buildWhisperCppArgs,
   CAPTION_DRIFT_THRESHOLD_MS,
   classifyVoiceFallbackReason,
+  computeMeasuredWpmFromVoiceMetadata,
   computeVoiceCacheKey,
   createDefaultProviders,
+  detectSpeechSegmentsAdaptive,
   doesVoiceMetadataMatchSettings,
   evaluateCaptionSync,
   formatSrtFromWords,
@@ -29,10 +32,12 @@ import {
   parseSilenceDetectOutput,
   parseSrtCues,
   parseWhisperCppJson,
+  readMeasuredSpeakingWpm,
   resolveVoiceForProvider,
   resolveVoiceProviderModeForLanguage,
   runVoiceSyncCheck,
   synthesizeVoiceover,
+  tryReuseApprovedVoiceover,
   TtsCallBudget,
   type CommandRunner,
   type TtsProvider,
@@ -947,5 +952,312 @@ describe('workflow voice & Gemini TTS variable wiring', () => {
       expect(content, `${file} missing VOICE_PITCH`).toContain('VOICE_PITCH:');
       expect(content, `${file} missing CAPTION_ALIGN`).toContain('CAPTION_ALIGN:');
     }
+  });
+
+  it('reads measured WPM from voice.json and clarifies that gemini-tts does not numerically apply rate/pitch in provenance', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-voice-pace-'));
+    tempDirs.push(dir);
+    const urDir = path.join(dir, 'wasooli', 'ur');
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(urDir, { recursive: true });
+
+    // 78 words in 26.9s -> ~174 WPM
+    const sampleSpoken = Array.from({ length: 78 }, (_, i) => `لفظ${i}`).join(' ');
+    await writeFile(
+      path.join(urDir, 'voice.json'),
+      JSON.stringify({
+        version: 1,
+        language: 'ur',
+        provider: 'gemini-tts',
+        voice: 'Charon',
+        model: 'gemini-3.8-flash-tts',
+        rate: '-8%',
+        pitch: '+0Hz',
+        durationMs: 26_900,
+        ttsSpokenText: sampleSpoken,
+        spokenTextHash: 'abc123',
+        audioPath: path.join(urDir, 'voice.mp3'),
+      }),
+      'utf8',
+    );
+
+    expect(computeMeasuredWpmFromVoiceMetadata({ durationMs: 26_900, ttsSpokenText: sampleSpoken })).toBe(174);
+    expect(await readMeasuredSpeakingWpm(dir, 'wasooli', 'ur')).toBe(174);
+    expect(await readMeasuredSpeakingWpm(dir, 'nonexistent', 'ur')).toBeUndefined();
+
+    const geminiProv = buildVoiceProvenance({
+      version: 1,
+      repoName: 'wasooli',
+      language: 'ur',
+      provider: 'gemini-tts',
+      voice: 'Charon',
+      model: 'gemini-3.8-flash-tts',
+      rate: '-8%',
+      pitch: '+0Hz',
+      spokenTextHash: 'abc123',
+      requestedProviderMode: 'auto',
+      audioPath: path.join(urDir, 'voice.mp3'),
+      srtPath: path.join(urDir, 'captions.srt'),
+      durationMs: 26_900,
+      loudnessLufs: -16,
+      twoPassLoudnorm: true,
+      fallbackUsed: false,
+      fallbackReasons: [],
+      timingSource: 'silencedetect',
+      ttsSpokenText: sampleSpoken,
+      script: buildFallbackScript({
+        repoName: 'wasooli',
+        brief: SAMPLE_BRIEF,
+        language: 'ur',
+      }),
+      timedShots: [],
+      words: [],
+      generatedAt: new Date().toISOString(),
+    });
+    expect(geminiProv.prosodyNote).toMatch(/style hint only.*not applied by gemini-tts/i);
+    const summary = formatVoiceProvenanceSummary([geminiProv]);
+    expect(summary).toContain('Rate: -8% (style hint only; numeric rate not applied)');
+    expect(summary).toContain('Pitch: +0Hz (not applied by gemini-tts)');
+  });
+});
+
+describe('deterministic review flow (tryReuseApprovedVoiceover) & adaptive silencedetect retries', () => {
+  it('reuses approved media/<repo>/<lang>/voice.json unless --regen, brief changed, or missing (CI)', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-approved-reuse-'));
+    tempDirs.push(dir);
+    const briefHash = computeBriefHash(SAMPLE_BRIEF, 'wasooli');
+
+    // 1. CI case: no existing voice.json -> must regenerate
+    const ciCheck = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash,
+    });
+    expect(ciCheck.reuse).toBe(false);
+    if (!ciCheck.reuse) {
+      expect(ciCheck.reason).toMatch(/no existing voice\.json/i);
+    }
+
+    // Generate & save an approved voiceover via generateRepoVoiceover (persists briefHash)
+    const scriptEn = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'en',
+    });
+    const geminiFetch = vi.fn<typeof fetch>(async () => makeGeminiAudioResponse(26.0));
+    await generateRepoVoiceover('wasooli', scriptEn, {
+      mediaDir: dir,
+      variantSubdir: 'en',
+      providerEn: 'gemini-tts',
+      briefHash,
+      scriptSource: 'gemini',
+      geminiOptions: { apiKey: 'test-key', fetchFn: geminiFetch },
+      retryAttempts: 0,
+      runCommand: createMockFfmpegRunner(),
+    });
+
+    // 2. Approved voice.json exists and brief unchanged -> MUST reuse script + audio
+    const reused = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash,
+    });
+    expect(reused.reuse).toBe(true);
+    if (reused.reuse) {
+      expect(reused.metadata.script.fullScript).toBe(scriptEn.fullScript);
+      expect(reused.metadata.scriptSource).toBe('gemini');
+      expect(reused.metadata.cacheHit).toBe(true);
+    }
+
+    // 3. --regen flag forces regeneration
+    const regenCheck = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash,
+      regen: true,
+    });
+    expect(regenCheck.reuse).toBe(false);
+    if (!regenCheck.reuse) {
+      expect(regenCheck.reason).toContain('--regen');
+    }
+
+    // 4. Changed brief hash forces regeneration
+    const changedBriefHash = computeBriefHash(
+      { ...SAMPLE_BRIEF, oneLiner: 'Completely revised Wasooli product description.' },
+      'wasooli',
+    );
+    const briefChangedCheck = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash: changedBriefHash,
+    });
+    expect(briefChangedCheck.reuse).toBe(false);
+    if (!briefChangedCheck.reuse) {
+      expect(briefChangedCheck.reason).toMatch(/brief changed/i);
+    }
+
+    // 5. Legacy voice.json without briefHash: reuses if brief is older, regenerates if brief is newer
+    const metaPath = path.join(dir, 'wasooli', 'en', 'voice.json');
+    const rawMeta = JSON.parse(await readFile(metaPath, 'utf8')) as Record<string, unknown>;
+    delete rawMeta.briefHash;
+    rawMeta.generatedAt = '2026-12-01T08:00:00.000Z';
+    await writeFile(metaPath, JSON.stringify(rawMeta, null, 2), 'utf8');
+
+    const legacyReuse = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash,
+      briefGeneratedAt: '2026-11-30T10:00:00.000Z',
+    });
+    expect(legacyReuse.reuse).toBe(true);
+
+    const legacyStale = await tryReuseApprovedVoiceover({
+      mediaDir: dir,
+      repoName: 'wasooli',
+      language: 'en',
+      briefHash,
+      briefGeneratedAt: '2026-12-01T09:00:00.000Z',
+    });
+    expect(legacyStale.reuse).toBe(false);
+    if (!legacyStale.reuse) {
+      expect(legacyStale.reason).toMatch(/brief changed/i);
+    }
+  });
+
+  it('retries silencedetect with adaptive thresholds for too-few (3->5) and too-many (13->5) speech segments', async () => {
+    expect(buildAdaptiveSilenceCandidates(3, 5).some((c) => c.minSilenceSec === 0.15)).toBe(true);
+    expect(buildAdaptiveSilenceCandidates(13, 5).some((c) => c.noiseDb === -40)).toBe(true);
+
+    // Helper producing synthetic silencedetect stderr with exactly N speech segments in 26s
+    const makeSegmentsStderr = (count: number): string => {
+      const lines = ['Duration: 00:00:26.00'];
+      const slot = 25 / count;
+      lines.push('silence_start: 0.0', 'silence_end: 0.20 | silence_duration: 0.20');
+      for (let i = 1; i < count; i += 1) {
+        const sStart = (0.2 + i * slot - 0.3).toFixed(2);
+        const sEnd = (0.2 + i * slot).toFixed(2);
+        lines.push(`silence_start: ${sStart}`, `silence_end: ${sEnd} | silence_duration: 0.30`);
+      }
+      lines.push('silence_start: 25.60');
+      return lines.join('\n');
+    };
+
+    // Case 1: English too-few (initial -35dB/d=0.25 -> 3 segments; -30dB/d=0.15 -> 5 segments)
+    const triedEn: string[] = [];
+    const enRunner: CommandRunner = vi.fn(async (_cmd, args) => {
+      const af = args[args.indexOf('-af') + 1] ?? '';
+      triedEn.push(af);
+      if (af.includes('noise=-30dB:d=0.15')) {
+        return { stdout: '', stderr: makeSegmentsStderr(5) };
+      }
+      return { stdout: '', stderr: makeSegmentsStderr(3) };
+    });
+
+    const enRes = await detectSpeechSegmentsAdaptive('/tmp/en.mp3', 5, {
+      runCommand: enRunner,
+      totalDurationMs: 26_000,
+    });
+    expect(enRes.matched).toBe(true);
+    expect(enRes.speechSegments).toHaveLength(5);
+    expect(enRes.usedThreshold).toEqual({ noiseDb: -30, minSilenceSec: 0.15 });
+    expect(enRes.attempts).toBe(3); // -35/0.25 -> -35/0.15 -> -30/0.15
+    expect(triedEn[0]).toContain('noise=-35dB:d=0.25');
+
+    // Case 2: Urdu too-many (initial -35dB/d=0.25 -> 13 segments; -40dB/d=0.35 -> 5 segments)
+    const urRunner: CommandRunner = vi.fn(async (_cmd, args) => {
+      const af = args[args.indexOf('-af') + 1] ?? '';
+      if (af.includes('noise=-40dB:d=0.35')) {
+        return { stdout: '', stderr: makeSegmentsStderr(5) };
+      }
+      if (af.includes('noise=-40dB:d=0.25')) {
+        return { stdout: '', stderr: makeSegmentsStderr(9) };
+      }
+      return { stdout: '', stderr: makeSegmentsStderr(13) };
+    });
+
+    const urRes = await detectSpeechSegmentsAdaptive('/tmp/ur.mp3', 5, {
+      runCommand: urRunner,
+      totalDurationMs: 26_000,
+    });
+    expect(urRes.matched).toBe(true);
+    expect(urRes.speechSegments).toHaveLength(5);
+    expect(urRes.usedThreshold).toEqual({ noiseDb: -40, minSilenceSec: 0.35 });
+    expect(urRes.attempts).toBe(3);
+  });
+
+  it('falls back to optional Whisper when adaptive silencedetect stays mismatched, or logs a clear warning if Whisper is unavailable', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-adaptive-fallback-'));
+    tempDirs.push(dir);
+    const scriptUr = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'ur',
+    });
+
+    const alwaysMismatchedStderr =
+      'Duration: 00:00:26.00\nsilence_start: 0.0\nsilence_end: 0.30\nsilence_start: 12.0\nsilence_end: 12.40\nsilence_start: 25.50\n';
+
+    // Case A: Whisper available -> automatic fallback to Whisper after adaptive silencedetect retries exhaust
+    const runnerWithWhisper: CommandRunner = vi.fn(async (cmd, args) => {
+      if (cmd === 'python3') {
+        if (args[1] === 'import faster_whisper') {
+          return { stdout: '', stderr: '' };
+        }
+        return {
+          stdout: JSON.stringify({
+            words: Array.from({ length: 24 }, (_, i) => ({
+              word: `w${i}`,
+              startMs: 300 + i * 950,
+              endMs: 1100 + i * 950,
+            })),
+          }),
+          stderr: '',
+        };
+      }
+      return createMockFfmpegRunner('00:00:26.00', alwaysMismatchedStderr)(cmd, args);
+    });
+
+    const resWhisper = await generateRepoVoiceover('wasooli', scriptUr, {
+      mediaDir: dir,
+      variantSubdir: 'ur',
+      disableCache: true,
+      captionAlign: 'silencedetect',
+      whisperOptions: { pythonBin: 'python3', fasterWhisperModel: 'small' },
+      geminiOptions: { apiKey: 'test-key', fetchFn: async () => makeGeminiAudioResponse(26.0) },
+      runCommand: runnerWithWhisper,
+    });
+    expect(resWhisper.metadata.timingSource).toBe('whisper');
+    expect(resWhisper.metadata.timingNote).toMatch(/mismatched after \d+ attempts.*faster-whisper/i);
+
+    // Case B: Whisper unavailable -> keeps closest silencedetect anchoring and logs a clear warning
+    const warnings: string[] = [];
+    const runnerNoWhisper: CommandRunner = vi.fn(async (cmd, args) => {
+      if (cmd === 'python3') {
+        throw new Error('ModuleNotFoundError: No module named faster_whisper');
+      }
+      return createMockFfmpegRunner('00:00:26.00', alwaysMismatchedStderr)(cmd, args);
+    });
+
+    const resWarn = await generateRepoVoiceover('wasooli', scriptUr, {
+      mediaDir: dir,
+      variantSubdir: 'ur',
+      disableCache: true,
+      captionAlign: 'silencedetect',
+      whisperOptions: { pythonBin: 'python3', fasterWhisperModel: 'small' },
+      geminiOptions: { apiKey: 'test-key', fetchFn: async () => makeGeminiAudioResponse(26.0) },
+      runCommand: runnerNoWhisper,
+      onWarning: (w) => warnings.push(w),
+    });
+    expect(resWarn.metadata.timingSource).toBe('silencedetect');
+    expect(
+      warnings.some((w) => /silencedetect segment count mismatch.*Whisper aligner not available/i.test(w)),
+    ).toBe(true);
   });
 });

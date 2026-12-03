@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -1087,6 +1088,7 @@ export function buildBriefSystemPrompt(voiceGuide: string): string {
     '- NEVER invent metrics, user counts, speedups, testimonials, features, or "live" deployment status not supported by the input.',
     '- `problem` (displayed under "Why I Built This"): MUST be grounded in the README or live site text. If the provided data does not state a specific reason or pain point, write a neutral, factual one-liner about what the product does instead of a generic filler sentence.',
     '- `features`: 3 to 5 concise, user-facing product capabilities strictly supported by the live site, README, or package description.',
+    '- `techStack`: core application stack only (framework, language, database, styling); omit dev/test/lint/validation tooling (Vitest, Jest, ESLint, Prettier, Playwright, Zod, Yup, Joi, pytest, Husky, Biome, etc.) unless the product itself is a developer tool.',
     '- `buildStory`: strictly 2 to 3 sentences grounded in the README or live site text explaining the product and why it was built (or a neutral product summary if no build motivation is stated).',
     '- `keyNumbers`: ONLY concrete product numbers explicitly present in the live site or README (e.g., "60 seconds" for invoice creation). Return an empty array [] if no product numbers exist in the data. Do NOT use file counts, commit counts, or language percentages.',
     `- ` + `contentAngles: MUST contain exactly 5 entries covering each type once: ${CONTENT_ANGLE_TYPES.join(', ')}.`,
@@ -1100,6 +1102,10 @@ export function buildBriefUserPrompt(input: ProjectBriefInput): string {
   const readmeSections = extractReadmeProductSections(input.readme);
   const headings = input.liveSiteMeta?.headings ?? [];
 
+  const detectedStackForPrompt = filterDevToolsFromTechStack(
+    input.detectedStack,
+    isDeveloperToolProduct(input),
+  );
   return [
     'Create a structured JSON project brief strictly about the PRODUCT, prioritizing the product sources below in order:',
     '',
@@ -1132,7 +1138,7 @@ export function buildBriefUserPrompt(input: ProjectBriefInput): string {
     '=== TECH STACK ONLY (use ONLY for the techStack field — NEVER mention in features, problem, solution, or buildStory) ===',
     `Primary Language: ${input.language ?? 'Not specified'}`,
     `Language Breakdown: ${languageBreakdown.length > 0 ? languageBreakdown.join(', ') : 'Not available'}`,
-    `Detected Stack Dependencies: ${input.detectedStack.length > 0 ? input.detectedStack.join(', ') : 'None detected'}`,
+    `Detected Stack Dependencies: ${detectedStackForPrompt.length > 0 ? detectedStackForPrompt.join(', ') : 'None detected'}`,
     `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
   ].join('\n');
 }
@@ -1145,6 +1151,179 @@ function formatRepoTitle(repoName: string): string {
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ') || repoName;
+}
+
+export const DEV_TOOL_STACK_NAMES = new Set([
+  'vitest',
+  'jest',
+  'mocha',
+  'chai',
+  'jasmine',
+  'cypress',
+  'playwright',
+  'pytest',
+  'unittest',
+  'testing library',
+  'react testing library',
+  '@testing-library/react',
+  'supertest',
+  'msw',
+  'storybook',
+  'eslint',
+  'prettier',
+  'biome',
+  'oxlint',
+  'stylelint',
+  'husky',
+  'lint-staged',
+  'commitlint',
+  'semantic-release',
+  'zod',
+  'yup',
+  'joi',
+  'valibot',
+  'ajv',
+  'superstruct',
+  'class-validator',
+  'nodemon',
+  'tsx',
+  'ts-node',
+  'tsup',
+  'esbuild',
+  'knip',
+  'typedoc',
+  'concurrently',
+  'rimraf',
+  'cross-env',
+  'dotenv',
+  'black',
+  'flake8',
+  'ruff',
+  'mypy',
+  'isort',
+  'pre-commit',
+  'pylint',
+  'autopep8',
+  'bandit',
+]);
+
+const DEV_TOOL_PRODUCT_RE =
+  /\b(?:developer\s+tool|dev\s*tool|cli\s+(?:tool|utility|app)|command[- ]line\s+(?:tool|utility|interface)|sdk|library|framework|linter|formatter|test\s+runner|testing\s+framework|build\s+tool|bundler|compiler|transpiler|debugger|profiler|ide\s+plugin|vs\s*code\s+extension|webhook\s+(?:debugger|inspector|testing|pipeline)|incident\s+response|api\s+(?:client|gateway|testing|mock)|code\s+generator|static\s+analysis)\b/i;
+
+const DEV_TOOL_TOPICS = new Set([
+  'devtools',
+  'developer-tools',
+  'dev-tools',
+  'cli',
+  'sdk',
+  'linter',
+  'formatter',
+  'testing',
+  'test-runner',
+  'bundler',
+  'compiler',
+]);
+
+/**
+ * Returns true when the product itself is a developer tool (CLI, SDK, linter, test runner,
+ * webhook/incident engineering tool, etc.), so dev-tooling stack items remain relevant.
+ */
+export function isDeveloperToolProduct(
+  input: Pick<
+    ProjectBriefInput,
+    'repoName' | 'description' | 'packageDescription' | 'topics' | 'readme' | 'liveSiteMeta'
+  >,
+): boolean {
+  if (input.topics.some((t) => DEV_TOOL_TOPICS.has(t.trim().toLowerCase()))) {
+    return true;
+  }
+  const productText = [
+    input.liveSiteMeta?.title ?? '',
+    input.liveSiteMeta?.metaDescription ?? '',
+    ...(input.liveSiteMeta?.headings ?? []),
+    input.packageDescription ?? '',
+    input.description ?? '',
+    input.readme.slice(0, 1500),
+  ].join(' ');
+  return DEV_TOOL_PRODUCT_RE.test(productText);
+}
+
+/**
+ * Returns true when an already-generated ProjectBrief describes a developer tool product.
+ * Used when filtering cached briefs and validating narration scripts.
+ */
+export function isDeveloperToolBrief(
+  brief: Pick<
+    ProjectBrief,
+    'oneLiner' | 'problem' | 'solution' | 'features' | 'targetAudience' | 'buildStory'
+  >,
+  repoName?: string,
+): boolean {
+  const productText = [
+    repoName ?? '',
+    brief.oneLiner,
+    brief.problem,
+    brief.solution,
+    brief.targetAudience,
+    brief.buildStory,
+    ...brief.features,
+  ].join(' ');
+  return DEV_TOOL_PRODUCT_RE.test(productText);
+}
+
+/**
+ * Removes dev-only tooling and validation-library names (Vitest, ESLint, Prettier, Jest,
+ * Playwright, Zod, pytest, etc.) from a project brief's techStack unless the product itself
+ * is a developer tool.
+ */
+export function filterDevToolsFromTechStack(
+  stack: readonly string[],
+  isDevTool: boolean,
+): string[] {
+  if (isDevTool) {
+    return [...stack];
+  }
+  const filtered = stack.filter((item) => !DEV_TOOL_STACK_NAMES.has(item.trim().toLowerCase()));
+  if (filtered.length > 0) {
+    return filtered;
+  }
+  return stack.length > 0 ? [stack[0]!] : ['Software Development'];
+}
+
+/**
+ * Returns a copy of `brief` with dev/testing/linting/validation tools removed from `techStack`
+ * unless the product itself is a developer tool.
+ */
+export function sanitizeBriefTechStack(
+  brief: ProjectBrief,
+  isDevTool?: boolean,
+  repoName?: string,
+): ProjectBrief {
+  const devTool = isDevTool ?? isDeveloperToolBrief(brief, repoName);
+  const filteredStack = filterDevToolsFromTechStack(brief.techStack, devTool);
+  return {
+    ...brief,
+    techStack: filteredStack,
+  };
+}
+
+/**
+ * Computes a deterministic SHA-256 fingerprint of a ProjectBrief (after dev-tool techStack
+ * sanitization) so downstream voiceover reuse can detect when the brief content changed.
+ */
+export function computeBriefHash(brief: ProjectBrief, repoName?: string): string {
+  const normalized = sanitizeBriefTechStack(brief, undefined, repoName);
+  const canonical = JSON.stringify({
+    oneLiner: normalized.oneLiner.trim(),
+    problem: normalized.problem.trim(),
+    solution: normalized.solution.trim(),
+    features: normalized.features.map((f) => f.trim()),
+    techStack: normalized.techStack.map((t) => t.trim()),
+    targetAudience: normalized.targetAudience.trim(),
+    buildStory: normalized.buildStory.trim(),
+    keyNumbers: normalized.keyNumbers.map((k) => k.trim()),
+  });
+  return createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 24);
 }
 
 function deriveFallbackStack(input: ProjectBriefInput): string[] {
@@ -1168,7 +1347,7 @@ function deriveFallbackStack(input: ProjectBriefInput): string[] {
   if (stack.length === 0) {
     stack.push('Software Development');
   }
-  return stack;
+  return filterDevToolsFromTechStack(stack, isDeveloperToolProduct(input));
 }
 
 function ensureSentenceEnd(text: string): string {
@@ -1476,11 +1655,15 @@ export async function generateBrief(
     };
   }
 
+  const isDevTool = isDeveloperToolProduct(input);
   const firstRawText = firstCall.text;
   const firstValidation = validateBriefJson(firstRawText);
   if (firstValidation.success) {
     return {
-      brief: firstValidation.data,
+      brief: {
+        ...firstValidation.data,
+        techStack: filterDevToolsFromTechStack(firstValidation.data.techStack, isDevTool),
+      },
       source: 'gemini',
       model: firstCall.model,
       usedFallbackModel: firstCall.source === 'gemini-fallback-model',
@@ -1524,7 +1707,10 @@ export async function generateBrief(
   const retryValidation = validateBriefJson(retryCall.text);
   if (retryValidation.success) {
     return {
-      brief: retryValidation.data,
+      brief: {
+        ...retryValidation.data,
+        techStack: filterDevToolsFromTechStack(retryValidation.data.techStack, isDevTool),
+      },
       source: 'gemini',
       model: retryCall.model,
       usedFallbackModel:
@@ -1565,7 +1751,13 @@ export async function loadCachedBrief(
   try {
     const parsed = JSON.parse(raw) as unknown;
     const validated = cachedProjectBriefSchema.safeParse(parsed);
-    return validated.success ? validated.data : null;
+    if (!validated.success) {
+      return null;
+    }
+    return {
+      ...validated.data,
+      brief: sanitizeBriefTechStack(validated.data.brief, undefined, validated.data.repoName),
+    };
   } catch {
     return null;
   }

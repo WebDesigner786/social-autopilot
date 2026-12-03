@@ -1,7 +1,7 @@
 {
   "_comment": "Pronunciation respellings applied ONLY to spoken TTS text (never captions). Keys are matched case-insensitively, longest-first. Add or edit entries anytime for your projects.",
   "ur": {
-    "m-abdullah.me": "ایم ڈیش عبداللہ ڈاٹ می",
+    "m-abdullah.me": "ایم عبداللہ ڈاٹ ایم ای",
     "TanStack Query": "ٹین اسٹیک کوئری",
     "Tailwind CSS": "ٹیل ونڈ سی ایس ایس",
     "Lucide Icons": "لوسیڈ آئیکونز",
@@ -51,5 +51,7 @@
     "CSS": "سی ایس ایس",
     "QR": "کیو آر"
   },
-  "en": {}
+  "en": {
+    "m-abdullah.me": "M Abdullah dot me"
+  }
 }

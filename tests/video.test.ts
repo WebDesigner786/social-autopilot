@@ -7,31 +7,47 @@ import type { ProjectBrief } from '../src/brief.js';
 import { deriveProjectPalette } from '../src/card.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
+  analyzeFrameBufferForBlank,
+  analyzeFrameBufferForContentCoverage,
+  assertAssCaptionsWithinZoneAndClearOfMockup,
+  assertMockupClearOfCaptions,
   assertNoEllipsis,
   assertSlideBoundsClearOfCaptions,
+  BlankFrameCaptureError,
   buildKenBurnsSlideshowArgs,
   buildMainCompositionArgs,
   buildTeaserCutArgs,
   buildWordByWordCaptionCues,
   captureLiveSiteVideos,
+  computeWalkthroughScrollTimeline,
+  computeWalkthroughScrollY,
+  ContentCoverageError,
   escapeAssText,
   escapeFfmpegFilterPath,
+  estimateAssCaptionBounds,
+  findLeadingBlankTrimSec,
   formatAssTimestamp,
   formatSlideUrlNoEllipsis,
   generateAssCaptions,
+  getDeviceMockupOuterBounds,
+  getDeviceViewportRect,
   getVideoSlideSafeZones,
   groupWordsForCaptions,
   hexToAssColor,
   isCookieDismissLabel,
   isSafeInteractiveElement,
+  LIVE_CAPTURE_PROFILES,
   MAX_KEN_BURNS_ZOOM,
+  parseFfmpegVideoDimensions,
   projectRectUnderCenterZoom,
   rectsIntersect,
   REELS_SAFE_MARGINS,
+  renderCaptionSafeIntroPlate,
   renderDedicatedFallbackSlides,
   renderRepoVideos,
   resolveBundledMusicTrack,
   shortenCopyNoEllipsis,
+  URDU_RTL_CAPTION_PRESETS,
 } from '../src/video.js';
 import {
   buildFrameExtractArgs,
@@ -459,10 +475,13 @@ describe('bundled CC0 music resolution & full renderRepoVideos pipeline', () => 
     );
 
     expect(res.captureMode).toBe('live-playwright');
-    // vertical + landscape + teaser = 3 ffmpeg calls (no Ken Burns fallback needed)
-    expect(ffmpegCalls.length).toBe(3);
-    expect(ffmpegCalls[0]).toContain(desktopWebm);
-    expect(ffmpegCalls[0]).toContain(mobileWebm);
+    // vertical + landscape + teaser = 3 composition ffmpeg calls (plus blank-frame/duration/coverage probes)
+    const compositionCalls = ffmpegCalls.filter((args) => args[args.length - 1]?.endsWith('.mp4'));
+    expect(compositionCalls.length).toBe(3);
+    // Vertical uses readable phone-frame capture for the full vertical video; landscape uses desktop capture
+    expect(compositionCalls[0]).toContain(mobileWebm);
+    expect(compositionCalls[0]).not.toContain(desktopWebm);
+    expect(compositionCalls[1]).toContain(desktopWebm);
     expect(res.vertical.bytes).toBeGreaterThan(0);
     expect(res.landscape.bytes).toBeGreaterThan(0);
     expect(res.teaser.bytes).toBeGreaterThan(0);
@@ -692,5 +711,628 @@ describe('video:preview 3-second frame extraction & contact sheet generator (src
     expect(liveRes.sheets.find((s) => s.kind === 'teaser')?.frameCount).toBe(5);
     const previewManifest = JSON.parse(await readFile(liveRes.manifestPath, 'utf8'));
     expect(previewManifest.sheets).toHaveLength(3);
+  });
+});
+
+describe('visual defect guards: blank-frame detector, caption/mockup guard, opaque outro & mid-list tagline', () => {
+  it('detects blank white / near-white frames vs normal UI images (including inside a mockup crop rect)', async () => {
+    const whiteImg = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: { r: 254, g: 254, b: 255 } },
+    })
+      .png()
+      .toBuffer();
+
+    const blankRes = await analyzeFrameBufferForBlank(whiteImg);
+    expect(blankRes.isBlank).toBe(true);
+    expect(blankRes.whitePixelRatio).toBeGreaterThanOrEqual(0.96);
+    expect(blankRes.stdDevLuma).toBeLessThan(10);
+
+    // Normal UI image with dark background, colorful header, and text-like stripes
+    const uiSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+      <rect width="400" height="300" fill="#0f172a"/>
+      <rect x="24" y="24" width="352" height="60" rx="12" fill="#2563eb"/>
+      <rect x="24" y="108" width="220" height="28" rx="6" fill="#f8fafc"/>
+      <rect x="24" y="152" width="300" height="100" rx="10" fill="#1e293b"/>
+    </svg>`;
+    const normalImg = await sharp(Buffer.from(uiSvg)).png().toBuffer();
+    const normalRes = await analyzeFrameBufferForBlank(normalImg);
+    expect(normalRes.isBlank).toBe(false);
+    expect(normalRes.stdDevLuma).toBeGreaterThan(20);
+
+    // Dark canvas with a pure white mockup rectangle inside -> blank when cropped to mockup rect
+    const darkWithWhiteMockupSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+      <rect width="400" height="300" fill="#090d16"/>
+      <rect x="80" y="40" width="240" height="160" fill="#ffffff"/>
+    </svg>`;
+    const compositeImg = await sharp(Buffer.from(darkWithWhiteMockupSvg)).png().toBuffer();
+    const croppedBlank = await analyzeFrameBufferForBlank(compositeImg, {
+      x: 80,
+      y: 40,
+      width: 240,
+      height: 160,
+    });
+    expect(croppedBlank.isBlank).toBe(true);
+  });
+
+  it('retries live capture up to 2 times on blank frames and throws BlankFrameCaptureError if still blank', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-blank-retry-'));
+    tempDirs.push(dir);
+    const fakeDesktop = path.join(dir, 'desktop.webm');
+    await writeFile(fakeDesktop, Buffer.alloc(4096, 1));
+
+    const robotsOkFetch = vi.fn<typeof fetch>(async () => new Response('User-agent: *\nAllow: /', { status: 200 }));
+
+    // Case 1: Blank on attempt 1, non-blank on attempt 2 -> succeeds on retry
+    let captureCalls1 = 0;
+    let checkCalls1 = 0;
+    const recovered = await captureLiveSiteVideos('https://wasooli-gold.vercel.app', {
+      workDir: dir,
+      repoOwner: 'WebDesigner786',
+      allowedOwner: 'WebDesigner786',
+      fetchFn: robotsOkFetch,
+      maxCaptureRetries: 2,
+      captureFn: async () => {
+        captureCalls1 += 1;
+        return { desktopVideoPath: fakeDesktop, mobileVideoPath: null, desktopScreenshot: null };
+      },
+      blankFrameChecker: async () => {
+        checkCalls1 += 1;
+        return checkCalls1 === 1
+          ? {
+              hasBlankFrames: true,
+              blankFrameCount: 2,
+              sampledFrameCount: 4,
+              blankIndices: [0, 1],
+              worstAnalysis: { isBlank: true, meanLuma: 255, stdDevLuma: 0, whitePixelRatio: 1 },
+            }
+          : { hasBlankFrames: false, blankFrameCount: 0, sampledFrameCount: 4, blankIndices: [] };
+      },
+    });
+    expect(captureCalls1).toBe(2);
+    expect(recovered.usedFallback).toBe(false);
+    expect(recovered.captureAttempts).toBe(2);
+
+    // Case 2: Blank on all 3 attempts (initial + 2 retries) -> throws BlankFrameCaptureError
+    let captureCalls2 = 0;
+    await expect(
+      captureLiveSiteVideos('https://wasooli-gold.vercel.app', {
+        workDir: dir,
+        repoOwner: 'WebDesigner786',
+        allowedOwner: 'WebDesigner786',
+        fetchFn: robotsOkFetch,
+        maxCaptureRetries: 2,
+        captureFn: async () => {
+          captureCalls2 += 1;
+          return { desktopVideoPath: fakeDesktop, mobileVideoPath: null, desktopScreenshot: null };
+        },
+        blankFrameChecker: async () => ({
+          hasBlankFrames: true,
+          blankFrameCount: 3,
+          sampledFrameCount: 4,
+          blankIndices: [0, 1, 2],
+          worstAnalysis: { isBlank: true, meanLuma: 254, stdDevLuma: 0.4, whitePixelRatio: 0.998 },
+        }),
+      }),
+    ).rejects.toThrow(BlankFrameCaptureError);
+    expect(captureCalls2).toBe(3);
+  });
+
+  it('enforces caption/mockup non-intersection in both vertical and landscape orientations', () => {
+    for (const orientation of ['vertical', 'landscape'] as const) {
+      for (const deviceType of ['browser', 'phone'] as const) {
+        const res = assertMockupClearOfCaptions(orientation, deviceType);
+        expect(res.captionClearancePx).toBeGreaterThanOrEqual(24);
+        expect(rectsIntersect(res.outerBounds, res.captionZone)).toBe(false);
+      }
+    }
+
+    // Old overlapping landscape browser rect (bottom y=972 > captionZone.y=780) MUST throw
+    expect(() =>
+      assertMockupClearOfCaptions('landscape', 'browser', {
+        x: 210,
+        y: 120,
+        width: 1500,
+        height: 840,
+        borderRadius: 18,
+      }),
+    ).toThrow(/Caption zone overlap/i);
+
+    // Overlapping vertical phone rect (bottom > captionZone.y=1290) MUST throw
+    expect(() =>
+      assertMockupClearOfCaptions('vertical', 'phone', {
+        x: 256,
+        y: 248,
+        width: 568,
+        height: 1120,
+        borderRadius: 44,
+      }),
+    ).toThrow(/Caption zone overlap/i);
+
+    // Outer bounds include bezel + chrome
+    const lbOuter = getDeviceMockupOuterBounds('landscape', 'browser');
+    const lZones = getVideoSlideSafeZones('landscape');
+    expect(lbOuter.y + lbOuter.height).toBeLessThan(lZones.captionZone.y);
+    expect(getDeviceViewportRect('landscape', 'browser').width).toBe(1080);
+  });
+
+  it('uses fadeblack into opaque outro, never loops video clips (slows via setpts instead), and removes vertical horizontal crop', () => {
+    // 1. Desktop-only vertical fallback scales to fit full frame width with ZERO horizontal crop
+    const argsDesktopV = buildMainCompositionArgs({
+      orientation: 'vertical',
+      introImagePath: '/tmp/intro.png',
+      outroImagePath: '/tmp/outro.png',
+      primaryVideoPath: '/tmp/desktop.mp4',
+      primaryVideoDurationSec: 18,
+      primaryFrameOverlayPath: '/tmp/frame-browser.png',
+      primaryDeviceType: 'browser',
+      voiceoverPath: '/tmp/voice.mp3',
+      assSubtitlePath: '/tmp/captions.ass',
+      outputPath: '/tmp/vertical.mp4',
+      totalDurationSec: 36,
+    });
+    const fcDesktopV = argsDesktopV[argsDesktopV.indexOf('-filter_complex') + 1] ?? '';
+    expect(fcDesktopV).toContain('xfade=transition=fadeblack');
+    expect(fcDesktopV).not.toContain('crop=iw*0.72:ih*0.92');
+    expect(fcDesktopV).toContain('force_original_aspect_ratio=decrease');
+    expect(fcDesktopV).toContain('pad=1000:860:');
+    // Video clip is NEVER looped with -stream_loop -1; shorter clip is slowed with setpts instead
+    expect(argsDesktopV).not.toContain('-stream_loop');
+    expect(fcDesktopV).toMatch(/setpts=1\.\d+\*PTS/);
+
+    // 2. Phone-frame full vertical video with sufficient clip length has no looping and no setpts slowdown
+    const argsPhoneV = buildMainCompositionArgs({
+      orientation: 'vertical',
+      introImagePath: '/tmp/intro.png',
+      outroImagePath: '/tmp/outro.png',
+      primaryVideoPath: '/tmp/mobile.mp4',
+      primaryVideoDurationSec: 44,
+      primaryFrameOverlayPath: '/tmp/frame-phone.png',
+      primaryDeviceType: 'phone',
+      voiceoverPath: '/tmp/voice.mp3',
+      musicPath: '/repo/assets/music/soft-horizon.wav',
+      assSubtitlePath: '/tmp/captions.ass',
+      outputPath: '/tmp/vertical-phone.mp4',
+      totalDurationSec: 36,
+    });
+    const fcPhoneV = argsPhoneV[argsPhoneV.indexOf('-filter_complex') + 1] ?? '';
+    // -stream_loop -1 appears ONLY for background music, never before primaryVideoPath
+    const vidInputIdx = argsPhoneV.indexOf('/tmp/mobile.mp4');
+    expect(argsPhoneV.slice(0, vidInputIdx)).not.toContain('-stream_loop');
+    expect(fcPhoneV).not.toMatch(/setpts=\d+\.\d+\*PTS/);
+
+    // Teaser cut also transitions through fadeblack with >= 2.6s outro tail
+    const teaserArgs = buildTeaserCutArgs({
+      sourceVerticalPath: '/tmp/vertical.mp4',
+      sourceDurationSec: 36,
+      outputPath: '/tmp/teaser.mp4',
+    });
+    const fcT = teaserArgs[teaserArgs.indexOf('-filter_complex') + 1] ?? '';
+    expect(fcT).toContain('xfade=transition=fadeblack');
+  });
+
+  it('trims only verified leading blank frames (never deleting the painted hero) and sizes capture >= narration + outro', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-leadtrim-'));
+    tempDirs.push(dir);
+
+    const whitePng = await sharp({
+      create: { width: 120, height: 80, channels: 3, background: { r: 255, g: 255, b: 255 } },
+    })
+      .png()
+      .toBuffer();
+    const heroPng = await sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">
+          <rect width="120" height="80" fill="#0f172a"/>
+          <rect x="10" y="16" width="100" height="18" fill="#22c55e"/>
+          <rect x="10" y="42" width="80" height="14" fill="#f8fafc"/>
+        </svg>`,
+      ),
+    )
+      .png()
+      .toBuffer();
+
+    // Case 1: t=0 is already painted hero -> returns 0 (no trim even if wall-clock readyOffsetSec was huge)
+    const alreadyPaintedRunner: CommandRunner = vi.fn(async (_cmd, args) => {
+      const pattern = args[args.length - 1]!;
+      await writeFile(pattern.replace('%03d', '001'), heroPng);
+      await writeFile(pattern.replace('%03d', '002'), heroPng);
+      return { stdout: '', stderr: '' };
+    });
+    expect(await findLeadingBlankTrimSec('/tmp/raw.webm', { runCommand: alreadyPaintedRunner })).toBe(0);
+
+    // Case 2: first 2 frames (0.00s, 0.25s) are blank white, frame 3 (0.50s) is hero -> trims exactly 0.50s
+    const twoBlankRunner: CommandRunner = vi.fn(async (_cmd, args) => {
+      const pattern = args[args.length - 1]!;
+      await writeFile(pattern.replace('%03d', '001'), whitePng);
+      await writeFile(pattern.replace('%03d', '002'), whitePng);
+      await writeFile(pattern.replace('%03d', '003'), heroPng);
+      return { stdout: '', stderr: '' };
+    });
+    expect(
+      await findLeadingBlankTrimSec('/tmp/raw.webm', {
+        sampleIntervalSec: 0.25,
+        runCommand: twoBlankRunner,
+      }),
+    ).toBe(0.5);
+
+    // captureLiveSiteVideos passes targetDurationSec (>= narration + outro) into captureFn
+    const fakeVid = path.join(dir, 'clip.webm');
+    await writeFile(fakeVid, Buffer.alloc(2048, 1));
+    let seenDesktopMs = 0;
+    let seenMobileMs = 0;
+    const capRes = await captureLiveSiteVideos('https://wasooli-gold.vercel.app', {
+      workDir: dir,
+      repoOwner: 'WebDesigner786',
+      allowedOwner: 'WebDesigner786',
+      targetDurationSec: 45,
+      fetchFn: vi.fn(async () => new Response('User-agent: *\nAllow: /', { status: 200 })),
+      leadingBlankTrimDetector: async () => 0,
+      blankFrameChecker: async () => ({
+        hasBlankFrames: false,
+        blankFrameCount: 0,
+        sampledFrameCount: 4,
+        blankIndices: [],
+      }),
+      runCommand: vi.fn(async (_cmd, args) => {
+        await writeFile(args[args.length - 1]!, heroPng);
+        return { stdout: '', stderr: 'Duration: 00:00:45.00' };
+      }),
+      captureFn: async (_url, opts) => {
+        seenDesktopMs = opts.desktopDurationMs;
+        seenMobileMs = opts.mobileDurationMs;
+        return {
+          desktopVideoPath: fakeVid,
+          mobileVideoPath: fakeVid,
+          desktopScreenshot: null,
+          desktopReadyOffsetSec: 5.5,
+          mobileReadyOffsetSec: 5.5,
+        };
+      },
+    });
+    expect(seenDesktopMs).toBe(45_000);
+    expect(seenMobileMs).toBe(45_000);
+    expect(capRes.desktopDurationSec).toBe(45);
+    expect(capRes.mobileDurationSec).toBe(45);
+  });
+
+  it('renders bolder, ~35% larger Urdu RTL ASS captions and enforces caption/mockup bounds guard on Urdu ASS', () => {
+    // Size bump is within ~30-40% over English in both orientations
+    const verticalRatio = URDU_RTL_CAPTION_PRESETS.vertical.fontSize / REELS_SAFE_MARGINS.vertical.fontSize;
+    const landscapeRatio = URDU_RTL_CAPTION_PRESETS.landscape.fontSize / REELS_SAFE_MARGINS.landscape.fontSize;
+    expect(verticalRatio).toBeGreaterThanOrEqual(1.3);
+    expect(verticalRatio).toBeLessThanOrEqual(1.4);
+    expect(landscapeRatio).toBeGreaterThanOrEqual(1.3);
+    expect(landscapeRatio).toBeLessThanOrEqual(1.4);
+
+    const sampleUrduWords: WordTimestamp[] = [
+      'وصولی',
+      'پاکستانی',
+      'فری',
+      'لانسرز',
+      'کے',
+      'لیے',
+      'ساٹھ',
+      'سیکنڈ',
+      'میں',
+      'انوائس',
+      'اور',
+      'واٹس',
+      'ایپ',
+      'یاد',
+      'دہانی',
+      'm-abdullah.me',
+    ].map((word, idx) => ({ word, startMs: idx * 350, endMs: idx * 350 + 300 }));
+
+    const urVerticalAss = generateAssCaptions(sampleUrduWords, { orientation: 'vertical', rtl: true });
+    const urLandscapeAss = generateAssCaptions(sampleUrduWords, { orientation: 'landscape', rtl: true });
+
+    // Stronger bold (\b700 + Bold=-1) + outline + shadow
+    expect(urVerticalAss).toContain(`Style: Caption,Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`);
+    expect(urVerticalAss).toContain('{\\b700}\u200F\u2067');
+    expect(urLandscapeAss).toContain(`Style: Caption,Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.landscape.fontSize},`);
+
+    // Bounds guard passes for both vertical & landscape Urdu ASS and stays clear of both browser and phone mockups
+    const vBounds = assertAssCaptionsWithinZoneAndClearOfMockup({
+      assText: urVerticalAss,
+      orientation: 'vertical',
+      deviceTypes: ['browser', 'phone'],
+    });
+    expect(vBounds.isRtl).toBe(true);
+    expect(vBounds.fontSize).toBe(URDU_RTL_CAPTION_PRESETS.vertical.fontSize);
+    expect(vBounds.minMockupClearancePx).toBeGreaterThan(20);
+
+    const lBounds = assertAssCaptionsWithinZoneAndClearOfMockup({
+      assText: urLandscapeAss,
+      orientation: 'landscape',
+      deviceTypes: ['browser', 'phone'],
+    });
+    expect(lBounds.isRtl).toBe(true);
+    expect(lBounds.fontSize).toBe(URDU_RTL_CAPTION_PRESETS.landscape.fontSize);
+    expect(lBounds.minMockupClearancePx).toBeGreaterThan(15);
+
+    // Oversized Urdu ASS that spills outside captionZone / into mockup MUST fail the bounds guard
+    const badOversizedUrduAss = urVerticalAss.replace(
+      `Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`,
+      'Noto Naskh Arabic,160,',
+    );
+    expect(estimateAssCaptionBounds(badOversizedUrduAss, 'vertical').fontSize).toBe(160);
+    expect(() =>
+      assertAssCaptionsWithinZoneAndClearOfMockup({
+        assText: badOversizedUrduAss,
+        orientation: 'vertical',
+        deviceTypes: ['phone'],
+      }),
+    ).toThrow(/Caption zone violation.*Urdu RTL ASS/i);
+  });
+
+  it('never cuts a tagline mid-list and renders the full Wasooli one-liner cleanly on intro plates', async () => {
+    const wasooliOneLiner =
+      'Wasooli is a WhatsApp-first receivables copilot built for Pakistani freelancers, consultants, and micro-agencies to create PKR invoices in 60 seconds and collect payments faster with polite, scheduled reminders.';
+
+    // Even when forced to a tight maxChars, shortenCopyNoEllipsis MUST NOT cut mid-list to "...freelancers, consultants."
+    const shortened = shortenCopyNoEllipsis(wasooliOneLiner, 115);
+    expect(shortened).not.toMatch(/freelancers,\s*consultants\.?$/i);
+    expect(shortened).not.toMatch(/[,;]\s*$/);
+    expect(shortened).not.toMatch(/\u2026|\.{3}/);
+
+    // Intro plates wrap & adaptively size the full 208-char one-liner intact without intersecting captions
+    const palette = await deriveProjectPalette({ repoName: 'wasooli', language: 'TypeScript' });
+    const [introV, introL] = await Promise.all([
+      renderCaptionSafeIntroPlate({
+        orientation: 'vertical',
+        palette,
+        title: 'Wasooli',
+        oneLiner: wasooliOneLiner,
+        techStack: ['Next.js', 'TypeScript', 'Supabase', 'Tailwind CSS'],
+      }),
+      renderCaptionSafeIntroPlate({
+        orientation: 'landscape',
+        palette,
+        title: 'Wasooli',
+        oneLiner: wasooliOneLiner,
+        techStack: ['Next.js', 'TypeScript', 'Supabase', 'Tailwind CSS'],
+      }),
+    ]);
+
+    expect(introV.measurement.captionClearancePx).toBeGreaterThan(0);
+    expect(introL.measurement.captionClearancePx).toBeGreaterThan(0);
+  });
+
+  it('keeps mobile recordVideo.size equal to CSS viewport (390x780) with one uniform lanczos upscale to 548x1096, keeps desktop 1:1, removes all capture/plate motion expressions, and scrolls continuously', () => {
+    // 1. Mobile records at 390x780 (exact viewport, exact 1:2 aspect ratio, DSF 1 -> zero Playwright gray padding);
+    //    Desktop records at 1080x628 (scales DOWN from 1440x837@0.75 -> 1:1 match to browser mockup)
+    const phoneRect = getDeviceViewportRect('vertical', 'phone');
+    const browserRect = getDeviceViewportRect('landscape', 'browser');
+    const mProf = LIVE_CAPTURE_PROFILES.mobile;
+    const dProf = LIVE_CAPTURE_PROFILES.desktop;
+
+    expect(mProf.viewport).toEqual({ width: 390, height: 780 });
+    expect(mProf.recordSize).toEqual({ width: 390, height: 780 });
+    expect(mProf.deviceScaleFactor).toBe(1);
+    expect(mProf.recordSize.width).toBeLessThanOrEqual(mProf.viewport.width);
+    expect(mProf.recordSize.height).toBeLessThanOrEqual(mProf.viewport.height);
+    expect(mProf.recordSize.width / mProf.recordSize.height).toBeCloseTo(
+      phoneRect.width / phoneRect.height,
+      4,
+    );
+
+    expect(dProf.recordSize).toEqual({ width: browserRect.width, height: browserRect.height });
+    expect(dProf.recordSize.width).toBeLessThanOrEqual(dProf.viewport.width);
+    expect(dProf.recordSize.height).toBeLessThanOrEqual(dProf.viewport.height);
+    expect(Math.round(dProf.viewport.width * dProf.deviceScaleFactor)).toBe(browserRect.width);
+    expect(Math.round(dProf.viewport.height * dProf.deviceScaleFactor)).toBe(browserRect.height);
+
+    // 2. Vertical phone uses ONE constant uniform lanczos upscale 390x780 -> 548x1096 (no crop, no motion);
+    //    Landscape browser passes through 1080x628 1:1 with zero scale/crop; intro/outro plates are static
+    const verticalArgs = buildMainCompositionArgs({
+      orientation: 'vertical',
+      introImagePath: '/tmp/intro.png',
+      outroImagePath: '/tmp/outro.png',
+      primaryVideoPath: '/tmp/mobile.webm',
+      primaryVideoSize: mProf.recordSize,
+      primaryFrameOverlayPath: '/tmp/frame-phone.png',
+      primaryDeviceType: 'phone',
+      voiceoverPath: '/tmp/voice.mp3',
+      assSubtitlePath: '/tmp/captions-v.ass',
+      outputPath: '/tmp/vertical.mp4',
+      totalDurationSec: 36,
+    });
+    const landscapeArgs = buildMainCompositionArgs({
+      orientation: 'landscape',
+      introImagePath: '/tmp/intro.png',
+      outroImagePath: '/tmp/outro.png',
+      primaryVideoPath: '/tmp/desktop.webm',
+      primaryVideoSize: dProf.recordSize,
+      primaryFrameOverlayPath: '/tmp/frame-browser.png',
+      primaryDeviceType: 'browser',
+      voiceoverPath: '/tmp/voice.mp3',
+      assSubtitlePath: '/tmp/captions-l.ass',
+      outputPath: '/tmp/landscape.mp4',
+      totalDurationSec: 36,
+    });
+
+    const fcVert = verticalArgs[verticalArgs.indexOf('-filter_complex') + 1] ?? '';
+    const fcLand = landscapeArgs[landscapeArgs.indexOf('-filter_complex') + 1] ?? '';
+    for (const fc of [fcVert, fcLand]) {
+      expect(fc).not.toContain('zoompan=');
+      expect(fc).not.toContain('sin(');
+      expect(fc).not.toContain('cos(');
+      expect(fc).not.toContain('force_original_aspect_ratio=increase');
+      expect(fc).not.toContain('crop=');
+    }
+    expect(fcVert).toContain(
+      '[1:v]fps=30,scale=548:1096:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=2[p_vid]',
+    );
+    expect(fcLand).toContain('[1:v]fps=30,setsar=1,tpad=stop_mode=clone:stop_duration=2[p_vid]');
+
+    // 3. Mismatched fallback size (e.g. desktop 1080x628 inside vertical browser 1000x860) scales uniformly with lanczos + pad, never crops
+    const fallbackArgs = buildMainCompositionArgs({
+      orientation: 'vertical',
+      introImagePath: '/tmp/intro.png',
+      outroImagePath: '/tmp/outro.png',
+      primaryVideoPath: '/tmp/desktop.webm',
+      primaryVideoSize: dProf.recordSize,
+      primaryFrameOverlayPath: '/tmp/frame-browser.png',
+      primaryDeviceType: 'browser',
+      voiceoverPath: '/tmp/voice.mp3',
+      assSubtitlePath: '/tmp/captions-v.ass',
+      outputPath: '/tmp/vertical-fallback.mp4',
+      totalDurationSec: 36,
+    });
+    const fcFallback = fallbackArgs[fallbackArgs.indexOf('-filter_complex') + 1] ?? '';
+    expect(fcFallback).toContain('scale=1000:860:force_original_aspect_ratio=decrease:flags=lanczos');
+    expect(fcFallback).toContain('pad=1000:860:');
+    expect(fcFallback).not.toContain('crop=');
+    expect(fcFallback).not.toContain('force_original_aspect_ratio=increase');
+
+    // 4. Continuous scroll timeline: exact 4s hero hold, strictly monotonic linear scroll (0 mid-scroll pauses), exact 1.5s bottom hold
+    const timeline = computeWalkthroughScrollTimeline({
+      budgetMs: 40_000,
+      heroHoldMs: 4_000,
+      endHoldMs: 1_500,
+    });
+    expect(timeline.heroHoldMs).toBe(4_000);
+    expect(timeline.endHoldMs).toBe(1_500);
+    expect(timeline.scrollDurationMs).toBe(34_500);
+    expect(timeline.totalMs).toBe(40_000);
+
+    const maxScroll = 3500;
+    expect(computeWalkthroughScrollY(0, maxScroll, timeline)).toBe(0);
+    expect(computeWalkthroughScrollY(3_999, maxScroll, timeline)).toBe(0);
+    expect(computeWalkthroughScrollY(4_000, maxScroll, timeline)).toBe(0);
+    expect(computeWalkthroughScrollY(38_500, maxScroll, timeline)).toBe(maxScroll);
+    expect(computeWalkthroughScrollY(40_000, maxScroll, timeline)).toBe(maxScroll);
+
+    // At 30fps across the entire mid-scroll window (4.1s..38.4s), y increases every single frame (0 duplicate frames)
+    let prevY = -1;
+    let duplicateSteps = 0;
+    for (let ms = 4_100; ms <= 38_400; ms += 34) {
+      const y = computeWalkthroughScrollY(ms, maxScroll, timeline);
+      expect(y).toBeGreaterThanOrEqual(prevY);
+      if (y === prevY) duplicateSteps += 1;
+      prevY = y;
+    }
+    expect(duplicateSteps).toBe(0);
+
+    // 5. Video dimension parser handles real ffmpeg stream lines
+    expect(
+      parseFfmpegVideoDimensions(
+        '  Stream #0:0(eng): Video: vp8, yuv420p(tv, progressive), 548x1096, SAR 1:1 DAR 1:2, 25 tbr',
+      ),
+    ).toEqual({ width: 548, height: 1096 });
+    expect(
+      parseFfmpegVideoDimensions(
+        '  Stream #0:0: Video: h264 (High), yuv420p, 1080x628 [SAR 1:1 DAR 270:157], 30 fps',
+      ),
+    ).toEqual({ width: 1080, height: 628 });
+  });
+
+  it('detects Playwright gray background (>1% or uniform right/bottom 8px edge) and throws ContentCoverageError during capture', async () => {
+    // 1. Clean full-bleed UI frame passes coverage check
+    const cleanSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400">
+      <rect width="200" height="400" fill="#0f172a"/>
+      <rect x="12" y="20" width="176" height="60" fill="#2563eb"/>
+      <rect x="12" y="100" width="176" height="280" fill="#1e293b"/>
+    </svg>`;
+    const cleanBuf = await sharp(Buffer.from(cleanSvg)).png().toBuffer();
+    const cleanCov = await analyzeFrameBufferForContentCoverage(cleanBuf);
+    expect(cleanCov.failed).toBe(false);
+    expect(cleanCov.grayPixelRatio).toBe(0);
+    expect(cleanCov.rightEdgeUniformGray).toBe(false);
+    expect(cleanCov.bottomEdgeUniformGray).toBe(false);
+
+    // 2. Broken Playwright upscaled mobile frame: content in top-left 142x284, rest is rgb(128,128,128) gray
+    const grayCanvasSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="400">
+      <rect width="200" height="400" fill="#808080"/>
+      <rect x="0" y="0" width="142" height="284" fill="#0f172a"/>
+      <rect x="10" y="16" width="120" height="40" fill="#22c55e"/>
+    </svg>`;
+    const grayCanvasBuf = await sharp(Buffer.from(grayCanvasSvg)).png().toBuffer();
+    const grayCov = await analyzeFrameBufferForContentCoverage(grayCanvasBuf);
+    expect(grayCov.failed).toBe(true);
+    expect(grayCov.grayPixelRatio).toBeGreaterThan(0.4);
+    expect(grayCov.rightEdgeUniformGray).toBe(true);
+    expect(grayCov.bottomEdgeUniformGray).toBe(true);
+
+    // 3. Render-time guard in captureLiveSiteVideos throws ContentCoverageError with a clear message
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-cov-guard-'));
+    tempDirs.push(dir);
+    const fakeMobile = path.join(dir, 'mobile.webm');
+    await writeFile(fakeMobile, Buffer.alloc(2048, 1));
+
+    await expect(
+      captureLiveSiteVideos('https://wasooli-gold.vercel.app', {
+        workDir: dir,
+        repoOwner: 'WebDesigner786',
+        allowedOwner: 'WebDesigner786',
+        fetchFn: vi.fn(async () => new Response('User-agent: *\nAllow: /', { status: 200 })),
+        leadingBlankTrimDetector: async () => 0,
+        blankFrameChecker: async () => ({
+          hasBlankFrames: false,
+          blankFrameCount: 0,
+          sampledFrameCount: 4,
+          blankIndices: [],
+        }),
+        contentCoverageChecker: async () => ({
+          failed: true,
+          sampledFrameCount: 6,
+          failedFrameCount: 6,
+          failedIndices: [0, 1, 2, 3, 4, 5],
+          sampleTimestampsSec: [2, 6, 10, 14, 18, 22],
+          maxGrayPixelRatio: 0.49,
+          rightEdgeUniformGrayCount: 6,
+          bottomEdgeUniformGrayCount: 6,
+          reasons: ['Playwright background gray (128,128,128) covers 49.00% of viewport (> 1.0% limit)'],
+        }),
+        captureFn: async () => ({
+          desktopVideoPath: null,
+          mobileVideoPath: fakeMobile,
+          desktopScreenshot: null,
+        }),
+      }),
+    ).rejects.toThrow(ContentCoverageError);
+  });
+
+  it('keeps sentence-end punctuation and forces ASS caption-group breaks in English and Urdu within caption zone bounds', () => {
+    const enWords = estimateWordTimestamps(
+      'Stop chasing invoices manually. Freelancers need clarity! Built with Supabase. Check out m-abdullah.me.',
+      12_000,
+    );
+    const enGroups = groupWordsForCaptions(enWords, { maxWordsPerGroup: 4, maxCharsPerGroup: 28 });
+    const enGroupTexts = enGroups.map((g) => g.words.map((w) => w.word).join(' '));
+    expect(enGroupTexts.some((t) => t.endsWith('manually.'))).toBe(true);
+    expect(enGroupTexts.some((t) => t.endsWith('clarity!'))).toBe(true);
+    expect(enGroupTexts.some((t) => t.endsWith('Supabase.'))).toBe(true);
+    expect(enGroupTexts.some((t) => /manually\.?\s+Freelancers/i.test(t))).toBe(false);
+    expect(enGroupTexts.some((t) => /Supabase\.?\s+Check/i.test(t))).toBe(false);
+
+    const enAss = generateAssCaptions(enWords, { orientation: 'vertical' });
+    expect(enAss).toContain('manually.');
+    expect(enAss).toContain('m-abdullah.me.');
+    expect(() =>
+      assertAssCaptionsWithinZoneAndClearOfMockup({
+        assText: enAss,
+        orientation: 'vertical',
+        deviceTypes: ['phone'],
+      }),
+    ).not.toThrow();
+
+    const urWords = estimateWordTimestamps('میں نے وصولی بنایا ہے۔ کیا آپ وقت بچانا چاہتے ہیں؟', 8_000);
+    const urGroups = groupWordsForCaptions(urWords, { maxWordsPerGroup: 4, maxCharsPerGroup: 28 });
+    const urGroupTexts = urGroups.map((g) => g.words.map((w) => w.word).join(' '));
+    expect(urGroupTexts.some((t) => t.endsWith('ہے۔'))).toBe(true);
+    expect(urGroupTexts.some((t) => t.endsWith('ہیں؟'))).toBe(true);
+    expect(urGroupTexts.some((t) => /ہے۔\s+کیا/.test(t))).toBe(false);
+
+    const urAss = generateAssCaptions(urWords, { orientation: 'vertical', rtl: true });
+    expect(urAss).toContain('ہے۔');
+    expect(urAss).toContain('ہیں؟');
+    expect(() =>
+      assertAssCaptionsWithinZoneAndClearOfMockup({
+        assText: urAss,
+        orientation: 'vertical',
+        deviceTypes: ['phone'],
+      }),
+    ).not.toThrow();
   });
 });

@@ -310,11 +310,37 @@ function stripTrailingDanglingWords(phrase: string): string {
 }
 
 /**
- * Shortens slide copy cleanly WITHOUT ever emitting an ellipsis (`...` or `…`):
+ * Returns true if cutting `fullText` at `cutIndex` would slice right through the middle
+ * of a comma-separated list (e.g. "...freelancers, consultants," before "and micro-agencies").
+ */
+function isMidListCut(fullText: string, cutIndex: number): boolean {
+  const after = fullText.slice(cutIndex).replace(/^[,;:\s]+/, '');
+  if (/^(?:and|or|&|plus|as\s+well\s+as)\b/i.test(after)) {
+    return true;
+  }
+
+  // Check if we're cutting inside an "A, B, C, and D" enumeration
+  const beforeTail = fullText.slice(Math.max(0, cutIndex - 45), cutIndex);
+  const afterHead = fullText.slice(cutIndex, Math.min(fullText.length, cutIndex + 70));
+  if (/,/.test(beforeTail) && /,\s*(?:and|or)\b/i.test(afterHead)) {
+    return true;
+  }
+
+  // Avoid ending on a trailing comma-separated list item where the next token is another noun item before "and/or"
+  if (fullText[cutIndex] === ',' && /^,\s+[A-Za-z0-9-]+(?:\s+[A-Za-z0-9-]+){0,2},?\s+(?:and|or)\b/i.test(afterHead)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Shortens slide copy cleanly WITHOUT ever emitting an ellipsis (`...` or `…`)
+ * and WITHOUT ever cutting a sentence in the middle of a list:
  * 1. Returns full text unchanged if it already fits within `maxChars`.
  * 2. Keeps as many complete sentences as fit within `maxChars`.
- * 3. Falls back to the longest clean clause boundary (comma, semicolon, dash) <= `maxChars`.
- * 4. Falls back to whole-word boundary while removing trailing dangling connectors.
+ * 3. Falls back to the longest clean non-list clause boundary <= `maxChars`.
+ * 4. Falls back to whole-word boundary while removing trailing dangling connectors and unfinished lists.
  */
 export function shortenCopyNoEllipsis(text: string, maxChars: number): string {
   const cleaned = text
@@ -345,11 +371,15 @@ export function shortenCopyNoEllipsis(text: string, maxChars: number): string {
     }
   }
 
-  // 2. Try clause boundaries (comma, semicolon, em-dash, en-dash, hyphen separator)
+  // 2. Try clause boundaries (comma, semicolon, em-dash, en-dash, hyphen separator) — skipping mid-list commas
   const slice = cleaned.slice(0, maxChars + 1);
   const clauseMatchIndices: number[] = [];
   for (const m of slice.matchAll(/(?:[,;:]|\s[—–-]\s)/g)) {
-    if (m.index !== undefined && m.index >= Math.floor(maxChars * 0.42)) {
+    if (
+      m.index !== undefined &&
+      m.index >= Math.floor(maxChars * 0.38) &&
+      !isMidListCut(cleaned, m.index)
+    ) {
       clauseMatchIndices.push(m.index);
     }
   }
@@ -363,7 +393,7 @@ export function shortenCopyNoEllipsis(text: string, maxChars: number): string {
     }
   }
 
-  // 3. Whole-word shortening (never cutting mid-word, never appending ellipsis)
+  // 3. Whole-word shortening (never cutting mid-word, never mid-list, never appending ellipsis)
   const words = cleaned.split(/\s+/);
   const kept: string[] = [];
   for (const word of words) {
@@ -378,6 +408,17 @@ export function shortenCopyNoEllipsis(text: string, maxChars: number): string {
   if (kept.length === 0) {
     // Single token longer than maxChars (e.g. a very long identifier/URL)
     return cleaned.slice(0, Math.max(1, maxChars));
+  }
+
+  // If the word cut landed inside a comma-separated list, walk back before the list's intro preposition
+  while (kept.length > 3) {
+    const joinedSoFar = kept.join(' ');
+    const cutPos = joinedSoFar.length;
+    if (isMidListCut(cleaned, cutPos) || /,\s*$/.test(joinedSoFar)) {
+      kept.pop();
+    } else {
+      break;
+    }
   }
 
   const joined = stripTrailingDanglingWords(kept.join(' '));
@@ -596,7 +637,8 @@ export async function renderCaptionSafeIntroPlate(params: {
   const { palette } = params;
 
   const displayTitle = shortenCopyNoEllipsis(params.title, isVertical ? 32 : 42);
-  const displayOneLiner = shortenCopyNoEllipsis(params.oneLiner, isVertical ? 128 : 145);
+  // Allow full complete one-liner to wrap cleanly with adaptive font sizing instead of truncating mid-list
+  const displayOneLiner = shortenCopyNoEllipsis(params.oneLiner, 240);
   const pills = params.techStack
     .slice(0, 4)
     .map((t) => shortenCopyNoEllipsis(t, 20))
@@ -617,12 +659,16 @@ export async function renderCaptionSafeIntroPlate(params: {
   const oneLinerFontSize = isVertical
     ? pickAdaptiveFontSize(displayOneLiner, [
         { maxChars: 75, fontSize: 38 },
-        { maxChars: 110, fontSize: 33 },
-      ], 29)
+        { maxChars: 115, fontSize: 33 },
+        { maxChars: 165, fontSize: 28 },
+        { maxChars: 215, fontSize: 24 },
+      ], 22)
     : pickAdaptiveFontSize(displayOneLiner, [
         { maxChars: 90, fontSize: 32 },
-        { maxChars: 125, fontSize: 28 },
-      ], 25);
+        { maxChars: 135, fontSize: 28 },
+        { maxChars: 185, fontSize: 24 },
+        { maxChars: 225, fontSize: 21 },
+      ], 19);
 
   const foregroundTree = h(
     'div',

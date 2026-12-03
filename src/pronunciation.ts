@@ -14,7 +14,7 @@ export interface PronunciationDictionary {
 
 export const FALLBACK_PRONUNCIATION_DICTIONARY: PronunciationDictionary = {
   ur: {
-    'm-abdullah.me': 'ایم ڈیش عبداللہ ڈاٹ می',
+    'm-abdullah.me': 'ایم عبداللہ ڈاٹ ایم ای',
     'Next.js': 'نیکسٹ جے ایس',
     Supabase: 'سوپا بیس',
     TypeScript: 'ٹائپ اسکرپٹ',
@@ -24,7 +24,9 @@ export const FALLBACK_PRONUNCIATION_DICTIONARY: PronunciationDictionary = {
     Raast: 'راست',
     WhatsApp: 'واٹس ایپ',
   },
-  en: {},
+  en: {
+    'm-abdullah.me': 'M Abdullah dot me',
+  },
 };
 
 function sanitizeStringMap(raw: unknown): PronunciationMap {
@@ -69,11 +71,45 @@ function escapeRegExp(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const HYPHENATED_DOMAIN_RE =
+  /(?<![\p{L}\p{N}_/@])(?:https?:\/\/)?(?:www\.)?([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,12})(?![\p{L}\p{N}_-])/gu;
+
+/**
+ * Resells any domain containing a hyphen (e.g. `my-app.vercel.app`, `m-abdullah.me` if not
+ * explicitly overridden in `pronunciation.json`) into spoken words separated by `"dot"` (or
+ * `"ڈاٹ"` for Urdu) so TTS never pronounces hyphens as underscores or collapses labels.
+ */
+export function respellHyphenatedDomainsForTts(text: string, language: VoiceLanguage): string {
+  const dotWord = language === 'en' ? ' dot ' : ' ڈاٹ ';
+  return text.replace(HYPHENATED_DOMAIN_RE, (fullMatch, host: string) => {
+    if (!host || !host.includes('-')) {
+      return fullMatch;
+    }
+    const labels = host
+      .split('.')
+      .map((label) =>
+        label
+          .split('-')
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .join(' '),
+      )
+      .filter(Boolean);
+    if (labels.length < 2) {
+      return fullMatch;
+    }
+    return labels.join(dotWord);
+  });
+}
+
 /**
  * Applies language-specific spoken respellings to TTS input text ONLY (never captions).
- * - For English (`en`), returns text unchanged unless custom `en` entries are configured.
- * - For Urdu (`ur` and `roman-ur`, both spoken in Urdu script), applies `dictionary.ur`
- *   (plus any optional `dictionary['roman-ur']` overrides), longest-term-first.
+ * Order of operations (longest-key-first within each stage):
+ * 1. Explicit dotted/domain dictionary overrides (e.g. `m-abdullah.me`, `Next.js`, `Node.js`)
+ *    so custom domain pronunciations always win.
+ * 2. Generalized hyphenated-domain respelling (`wasooli-gold.vercel.app` -> words + `dot` / `ڈاٹ`)
+ *    BEFORE single-word dictionary keys run, so individual words inside a domain don't leave raw `-`/`.` behind.
+ * 3. All remaining dictionary overrides (e.g. `Wasooli` -> `وصولی`, `Vercel` -> `ورسیل`).
  */
 export function applyPronunciationDictionary(
   spokenText: string,
@@ -85,22 +121,28 @@ export function applyPronunciationDictionary(
       ? dictionary.en
       : { ...dictionary.ur, ...(dictionary['roman-ur'] ?? {}) };
 
-  const keys = Object.keys(entries)
+  const allKeys = Object.keys(entries)
     .filter((k) => k.trim().length > 0)
     .sort((a, b) => b.length - a.length);
 
-  if (keys.length === 0) {
-    return spokenText;
-  }
+  const dottedKeys = allKeys.filter((k) => k.includes('.'));
+  const nonDottedKeys = allKeys.filter((k) => !k.includes('.'));
 
-  let output = spokenText;
-  for (const key of keys) {
-    const replacement = entries[key];
-    if (!replacement) continue;
-    const escaped = escapeRegExp(key);
-    const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'giu');
-    output = output.replace(re, replacement);
-  }
+  const applyKeys = (text: string, keys: readonly string[]): string => {
+    let out = text;
+    for (const key of keys) {
+      const replacement = entries[key];
+      if (!replacement) continue;
+      const escaped = escapeRegExp(key);
+      const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'giu');
+      out = out.replace(re, replacement);
+    }
+    return out;
+  };
+
+  let output = applyKeys(spokenText, dottedKeys);
+  output = respellHyphenatedDomainsForTts(output, language);
+  output = applyKeys(output, nonDottedKeys);
 
   return output;
 }

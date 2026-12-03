@@ -1,25 +1,31 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildBriefUserPrompt,
   buildFallbackBrief,
+  computeBriefHash,
   CONTENT_ANGLE_TYPES,
   countSentences,
   extractHtmlHeadings,
   extractHtmlTitleAndDescription,
   extractReadmeProductSections,
   fetchLiveSiteMetadata,
+  filterDevToolsFromTechStack,
   formatLanguageBreakdown,
   generateBrief,
   getOrGenerateBrief,
+  isDeveloperToolBrief,
+  isDeveloperToolProduct,
+  loadCachedBrief,
   parsePackageJsonDescription,
   parsePackageJsonStack,
   parsePyprojectTomlDescription,
   parsePyprojectTomlStack,
   parseRequirementsTxtStack,
   projectBriefSchema,
+  saveCachedBrief,
   summarizeRepoTree,
   validateBriefProductQuality,
   validateProductBriefText,
@@ -457,5 +463,139 @@ describe('product-first brief quality rules, source prioritization & regeneratio
     expect(fellBack.fallbackReason).toContain('minimal product fallback brief');
     expect(fellBack.brief.confidenceNote).toContain('Minimal fallback brief');
     expect(projectBriefSchema.safeParse(fellBack.brief).success).toBe(true);
+  });
+
+  it('removes dev-tool names (Vitest, ESLint, Prettier, Playwright, etc.) from techStack unless the product is a developer tool', async () => {
+    const consumerInput = makeBriefInput({
+      repoName: 'wasooli',
+      fullName: 'WebDesigner786/wasooli',
+      description: 'WhatsApp-first PKR invoicing and payment reminders for Pakistani freelancers.',
+      packageDescription: 'PKR invoicing and scheduled WhatsApp reminders',
+      topics: ['invoicing', 'fintech', 'nextjs'],
+      readme: '# Wasooli\n\nCreate PKR invoices in 60 seconds and send polite WhatsApp payment reminders.',
+      detectedStack: ['Next.js', 'TypeScript', 'Supabase', 'Tailwind CSS', 'Vitest', 'ESLint', 'Prettier', 'Playwright'],
+      liveSiteMeta: {
+        url: 'https://wasooli-gold.vercel.app',
+        title: 'Wasooli — PKR Invoicing',
+        metaDescription: 'Create PKR invoices in 60 seconds with Raast QR and WhatsApp reminders.',
+      },
+    });
+
+    expect(isDeveloperToolProduct(consumerInput)).toBe(false);
+    expect(
+      filterDevToolsFromTechStack(['Next.js', 'TypeScript', 'Vitest', 'ESLint', 'Prettier'], false),
+    ).toEqual(['Next.js', 'TypeScript']);
+
+    const consumerFallback = buildFallbackBrief(consumerInput);
+    expect(consumerFallback.techStack).toContain('Next.js');
+    expect(consumerFallback.techStack).not.toContain('Vitest');
+    expect(consumerFallback.techStack).not.toContain('ESLint');
+    expect(consumerFallback.techStack).not.toContain('Prettier');
+    expect(consumerFallback.techStack).not.toContain('Playwright');
+
+    // Gemini output also gets dev-tools stripped for non-developer products
+    const geminiWithDevTools: ProjectBrief = {
+      ...makeValidBrief(),
+      techStack: ['Next.js', 'TypeScript', 'Supabase', 'Vitest', 'ESLint', 'Prettier'],
+    };
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(geminiBriefResponse(geminiWithDevTools));
+    const generated = await generateBrief(consumerInput, { apiKey: 'test-key', fetchFn });
+    expect(generated.source).toBe('gemini');
+    expect(generated.brief.techStack).toEqual(['Next.js', 'TypeScript', 'Supabase']);
+
+    // Developer tool product keeps Vitest/ESLint/Playwright
+    const devToolInput = makeBriefInput({
+      repoName: 'lint-buddy',
+      description: 'A fast CLI linter and test runner for TypeScript developer tools.',
+      topics: ['cli', 'devtools', 'linter'],
+      detectedStack: ['TypeScript', 'Vitest', 'ESLint', 'Prettier'],
+      liveSiteMeta: null,
+    });
+    expect(isDeveloperToolProduct(devToolInput)).toBe(true);
+    const devToolFallback = buildFallbackBrief(devToolInput);
+    expect(devToolFallback.techStack).toContain('Vitest');
+    expect(devToolFallback.techStack).toContain('ESLint');
+  });
+
+  it('applies filterDevToolsFromTechStack when loading cached briefs (strips Zod/Vitest for Wasooli, keeps for dev tools) and computes stable briefHash', async () => {
+    const dir = await makeTempDir();
+
+    // Cached non-developer product brief (e.g. legacy briefs/wasooli.json still containing Zod & Vitest)
+    const wasooliBrief: ProjectBrief = {
+      ...makeValidBrief(),
+      oneLiner:
+        'Wasooli is a WhatsApp-first receivables copilot built for Pakistani freelancers, consultants, and micro-agencies.',
+      problem: 'Freelancers struggle to track late payments and chase clients manually on WhatsApp.',
+      solution: 'Wasooli creates PKR invoices in 60 seconds and queues polite WhatsApp reminders.',
+      targetAudience: 'Pakistani freelancers, consultants, and micro-agencies',
+      buildStory:
+        'I built Wasooli to remove the friction of tracking late PKR payments on WhatsApp. It brings invoicing and follow-ups into one simple workflow.',
+      techStack: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Supabase', 'Zod', 'Vitest'],
+    };
+
+    expect(isDeveloperToolBrief(wasooliBrief, 'wasooli')).toBe(false);
+
+    await saveCachedBrief(
+      {
+        version: 1,
+        repoName: 'wasooli',
+        fullName: 'WebDesigner786/wasooli',
+        homepageUrl: 'https://wasooli-gold.vercel.app',
+        generatedAt: '2026-11-30T10:02:51.014Z',
+        source: 'gemini',
+        model: 'gemini-3.5-flash-lite',
+        brief: wasooliBrief,
+      },
+      dir,
+    );
+
+    const loadedWasooli = await loadCachedBrief('wasooli', dir);
+    expect(loadedWasooli).not.toBeNull();
+    expect(loadedWasooli!.brief.techStack).toEqual([
+      'Next.js',
+      'TypeScript',
+      'Tailwind CSS',
+      'Supabase',
+    ]);
+    expect(loadedWasooli!.brief.techStack).not.toContain('Zod');
+    expect(loadedWasooli!.brief.techStack).not.toContain('Vitest');
+
+    // Brief hash is deterministic and changes when brief content changes
+    const h1 = computeBriefHash(wasooliBrief, 'wasooli');
+    const h2 = computeBriefHash(loadedWasooli!.brief, 'wasooli');
+    expect(h1).toBe(h2);
+    expect(
+      computeBriefHash({ ...wasooliBrief, oneLiner: 'Updated one-liner for Wasooli PKR invoices.' }, 'wasooli'),
+    ).not.toBe(h1);
+
+    // Cached developer-tool brief keeps Zod & Vitest
+    const devBrief: ProjectBrief = {
+      ...makeValidBrief(),
+      oneLiner: 'SignalMend is a developer-first incident response and webhook pipeline for engineering teams.',
+      problem: 'Developers struggle to parse noisy infrastructure webhooks into actionable alerts.',
+      solution: 'SignalMend validates webhook signatures and routes incident alerts to Slack.',
+      targetAudience: 'Developers and engineering teams running incident response pipelines.',
+      buildStory:
+        'I built SignalMend as a self-hosted webhook pipeline for developer teams. It tracks incidents and alerts cleanly.',
+      techStack: ['Next.js', 'TypeScript', 'Prisma', 'Zod', 'Vitest'],
+    };
+    expect(isDeveloperToolBrief(devBrief, 'signalmend')).toBe(true);
+
+    await writeFile(
+      path.join(dir, 'signalmend.json'),
+      JSON.stringify({
+        version: 1,
+        repoName: 'signalmend',
+        fullName: 'WebDesigner786/signalmend',
+        generatedAt: '2026-11-29T14:15:27.988Z',
+        source: 'gemini',
+        model: 'gemini-3.5-flash-lite',
+        brief: devBrief,
+      }),
+      'utf8',
+    );
+    const loadedDev = await loadCachedBrief('signalmend', dir);
+    expect(loadedDev?.brief.techStack).toContain('Zod');
+    expect(loadedDev?.brief.techStack).toContain('Vitest');
   });
 });

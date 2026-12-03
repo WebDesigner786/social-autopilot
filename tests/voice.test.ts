@@ -6,11 +6,15 @@ import type { ProjectBrief } from '../src/brief.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
   addSentencePausesForSpeech,
+  alignCaptionTokensToProviderWords,
   alignShotTimings,
   assertSpokenScriptSupported,
   buildLoudnormPass1Args,
   buildLoudnormPass2Args,
+  cleanCaptionWordToken,
   compareUrduVoices,
+  computeScriptHash,
+  computeVoiceCacheKey,
   DEFAULT_URDU_VOICE_PITCH,
   DEFAULT_URDU_VOICE_RATE,
   estimateCbrMp3DurationMs,
@@ -19,6 +23,7 @@ import {
   formatSrtFromWords,
   GeminiTtsProvider,
   generateRepoVoiceover,
+  loadApprovedScriptFromVoiceJson,
   loadVoiceGuide,
   normalizeAudioLoudness,
   normalizeProviderWordTimestamps,
@@ -29,6 +34,7 @@ import {
   parseLoudnormStats,
   parseWavDurationMs,
   PiperTtsProvider,
+  prepareSpokenTextForTts,
   rateToPiperLengthScale,
   synthesizeVoiceover,
   TARGET_LOUDNESS_LUFS,
@@ -141,8 +147,10 @@ describe('word-level timing & caption utilities', () => {
       }
     }
 
-    // Sentence boundary after "Wasooli." should create a larger gap than normal inter-word gap
-    const wasooliIdx = words.findIndex((w) => w.word === 'Wasooli');
+    // Sentence boundary after "Wasooli." preserves trailing "." and creates a larger pause gap
+    const wasooliIdx = words.findIndex((w) => w.word === 'Wasooli.');
+    expect(wasooliIdx).toBeGreaterThan(-1);
+    expect(words[words.length - 1]!.word).toBe('m-abdullah.me.');
     const sentenceGap = words[wasooliIdx + 1]!.startMs - words[wasooliIdx]!.endMs;
     const normalGap = words[1]!.startMs - words[0]!.endMs;
     expect(sentenceGap).toBeGreaterThan(normalGap);
@@ -207,6 +215,172 @@ describe('word-level timing & caption utilities', () => {
     );
     expect(srt).toContain('00:00:00,000 --> 00:00:00,800\nBuilt Wasooli');
     expect(srt).toContain('00:00:00,850 --> 00:00:01,900\nat m-abdullah.me');
+  });
+
+  it('preserves sentence-end punctuation (. ? ! ۔ ؟), breaks SRT cues at sentence ends, and aligns literal URLs onto respelled provider words', () => {
+    expect(cleanCaptionWordToken('manually.')).toBe('manually.');
+    expect(cleanCaptionWordToken('fast?')).toBe('fast?');
+    expect(cleanCaptionWordToken('live!')).toBe('live!');
+    expect(cleanCaptionWordToken('ہے۔')).toBe('ہے۔');
+    expect(cleanCaptionWordToken('ہیں؟')).toBe('ہیں؟');
+    expect(cleanCaptionWordToken('m-abdullah.me.')).toBe('m-abdullah.me.');
+    expect(cleanCaptionWordToken('manually,')).toBe('manually');
+
+    const enWords = estimateWordTimestamps(
+      'Chasing invoices manually. Freelancers lose time. Built with Supabase. Check out m-abdullah.me.',
+      12_000,
+    );
+    const enSrt = formatSrtFromWords(enWords, { maxWordsPerCue: 5, maxCharsPerCue: 40 });
+    expect(enSrt).toContain('manually.');
+    expect(enSrt).toContain('Supabase.');
+    expect(enSrt).toContain('m-abdullah.me.');
+    expect(enSrt).not.toContain('manually Freelancers');
+    expect(enSrt).not.toContain('manually. Freelancers');
+    expect(enSrt).not.toContain('Supabase Check');
+    expect(enSrt).not.toContain('Supabase. Check');
+
+    const urWords = estimateWordTimestamps('میں نے وصولی بنایا ہے۔ اب آپ وقت بچائیں؟', 6_000);
+    const urSrt = formatSrtFromWords(urWords, { maxWordsPerCue: 6, maxCharsPerCue: 50 });
+    expect(urSrt).toContain('ہے۔\n');
+    expect(urSrt).toContain('بچائیں؟');
+    expect(urSrt).not.toContain('ہے۔ اب');
+
+    // Align literal English captions onto Edge TTS words spoken with pronunciation respelling
+    const providerWords: WordTimestamp[] = [
+      { word: 'Built', startMs: 0, endMs: 250 },
+      { word: 'Wasooli', startMs: 260, endMs: 700 },
+      { word: 'Check', startMs: 900, endMs: 1150 },
+      { word: 'out', startMs: 1160, endMs: 1320 },
+      { word: 'M', startMs: 1350, endMs: 1550 },
+      { word: 'Abdullah', startMs: 1560, endMs: 2100 },
+      { word: 'dot', startMs: 2110, endMs: 2300 },
+      { word: 'me', startMs: 2310, endMs: 2600 },
+    ];
+    const aligned = alignCaptionTokensToProviderWords(
+      'Built Wasooli. Check out m-abdullah.me.',
+      providerWords,
+      2600,
+      'en',
+      { en: { 'm-abdullah.me': 'M Abdullah dot me' }, ur: {} },
+    );
+    expect(aligned.map((w) => w.word)).toEqual(['Built', 'Wasooli.', 'Check', 'out', 'm-abdullah.me.']);
+    expect(aligned[4]!.startMs).toBe(1350);
+    expect(aligned[4]!.endMs).toBe(2600);
+  });
+
+  it('loads approved script from voice.json for --reuse-script and invalidates TTS cache key when post-pronunciation text changes', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-reuse-script-'));
+    tempDirs.push(dir);
+    const mediaDir = path.join(dir, 'media');
+    const script = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'en',
+    });
+
+    const mockFfmpeg: CommandRunner = vi.fn(async (_cmd, args) => {
+      const out = args[args.length - 1]!;
+      if (out !== '-') {
+        await writeFile(out, Buffer.from('ID3-mp3-data'));
+      }
+      return { stdout: '', stderr: 'Duration: 00:00:32.00' };
+    });
+
+    let synthCalls = 0;
+    const provider: TtsProvider = {
+      name: 'edge-tts',
+      supportsWordTimestamps: true,
+      async isAvailable() {
+        return true;
+      },
+      async synthesize(req) {
+        synthCalls += 1;
+        return {
+          audio: Buffer.from(`mp3-${synthCalls}`),
+          format: 'mp3',
+          provider: 'edge-tts',
+          voice: 'en-US-AndrewNeural',
+          model: 'edge-neural',
+          language: req.language,
+          durationMs: 32_000,
+          words: estimateWordTimestamps(req.text, 32_000),
+          timingSource: 'provider',
+        };
+      },
+    };
+
+    // First run with old empty English pronunciation dictionary
+    const run1 = await generateRepoVoiceover('wasooli', script, {
+      mediaDir,
+      variantSubdir: 'en',
+      briefHash: 'brief-hash-1',
+      scriptSource: 'gemini',
+      pronunciationDictionary: { en: {}, ur: {} },
+      providers: [provider],
+      runCommand: mockFfmpeg,
+    });
+    expect(synthCalls).toBe(1);
+    expect(run1.metadata.ttsSpokenText).toContain('m abdullah dot me');
+
+    // Load approved script from voice.json (no Gemini call)
+    const loaded = await loadApprovedScriptFromVoiceJson({
+      mediaDir,
+      repoName: 'wasooli',
+      language: 'en',
+    });
+    expect(loaded.script.spokenScript).toBe(script.spokenScript);
+    expect(loaded.scriptSource).toBe('gemini');
+    expect(loaded.briefHash).toBe('brief-hash-1');
+
+    // Re-synthesize with updated pronunciation dictionary -> post-pronunciation hash & cacheKey MUST differ (no false cache hit!)
+    const run2 = await generateRepoVoiceover('wasooli', loaded.script, {
+      mediaDir,
+      variantSubdir: 'en',
+      briefHash: loaded.briefHash,
+      scriptSource: loaded.scriptSource,
+      pronunciationDictionary: { en: { 'm-abdullah.me': 'M Abdullah dot me' }, ur: {} },
+      providers: [provider],
+      runCommand: mockFfmpeg,
+    });
+    expect(synthCalls).toBe(2);
+    expect(run2.metadata.cacheHit).toBe(false);
+    expect(run2.metadata.spokenTextHash).not.toBe(run1.metadata.spokenTextHash);
+    expect(run2.metadata.cacheKey).not.toBe(run1.metadata.cacheKey);
+    expect(run2.metadata.ttsSpokenText).toContain('M Abdullah dot me');
+    // Captions MUST still display literal m-abdullah.me!
+    expect(run2.metadata.words.some((w) => w.word.includes('m-abdullah.me'))).toBe(true);
+    expect(run2.metadata.words.some((w) => w.word === 'dot')).toBe(false);
+
+    // Verify hash/key functions reflect post-pronunciation text directly
+    const oldText = prepareSpokenTextForTts('Visit m-abdullah.me.', 'ur', {
+      en: {},
+      ur: { 'm-abdullah.me': 'ایم ڈیش عبداللہ ڈاٹ می' },
+    });
+    const newText = prepareSpokenTextForTts('Visit m-abdullah.me.', 'ur', {
+      en: {},
+      ur: { 'm-abdullah.me': 'ایم عبداللہ ڈاٹ ایم ای' },
+    });
+    expect(computeScriptHash(oldText)).not.toBe(computeScriptHash(newText));
+    expect(
+      computeVoiceCacheKey({
+        spokenText: oldText,
+        provider: 'gemini-tts',
+        voice: 'Charon',
+        model: 'gemini-3.8-flash-tts',
+        rate: '-8%',
+        pitch: '+0Hz',
+      }),
+    ).not.toBe(
+      computeVoiceCacheKey({
+        spokenText: newText,
+        provider: 'gemini-tts',
+        voice: 'Charon',
+        model: 'gemini-3.8-flash-tts',
+        rate: '-8%',
+        pitch: '+0Hz',
+      }),
+    );
   });
 });
 
@@ -600,7 +774,7 @@ describe('Urdu voice tuning, pauses, script guard, Gemini TTS & compare runner',
     });
 
     // TTS received Urdu script with pronunciation.json respellings (never raw English domain or Roman Urdu)
-    expect(receivedTtsText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(receivedTtsText).toContain('ایم عبداللہ ڈاٹ ایم ای');
     expect(receivedTtsText).toContain('وصولی');
     expect(receivedTtsText).not.toContain('m-abdullah.me');
     expect(receivedRate).toBe(DEFAULT_URDU_VOICE_RATE);
@@ -609,9 +783,9 @@ describe('Urdu voice tuning, pauses, script guard, Gemini TTS & compare runner',
     // Captions (SRT + metadata.words) stay in Roman Urdu with m-abdullah.me intact
     const srtText = await readFile(result.srtPath, 'utf8');
     expect(srtText.toLowerCase()).toContain('m-abdullah.me');
-    expect(srtText).not.toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(srtText).not.toContain('ایم عبداللہ ڈاٹ ایم ای');
     expect(result.metadata.spokenWords?.length).toBeGreaterThan(0);
-    expect(result.metadata.ttsSpokenText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(result.metadata.ttsSpokenText).toContain('ایم عبداللہ ڈاٹ ایم ای');
   });
 
   it('renders comparison samples into media/<repo>/compare/ with objective metrics', async () => {
@@ -695,7 +869,7 @@ describe('Urdu voice tuning, pauses, script guard, Gemini TTS & compare runner',
     expect(report.compareDir).toBe(path.join(dir, 'wasooli', 'compare'));
     expect(report.sampleSpokenText).toContain('وصولی');
     expect(report.sampleSpokenText).toContain('نیکسٹ جے ایس');
-    expect(report.sampleSpokenText).toContain('ایم ڈیش عبداللہ ڈاٹ می');
+    expect(report.sampleSpokenText).toContain('ایم عبداللہ ڈاٹ ایم ای');
     expect(report.sampleCaptionText).toContain('m-abdullah.me');
 
     expect(report.entries.map((e) => e.status)).toEqual(['ok', 'ok', 'skipped', 'failed']);

@@ -1,3 +1,4 @@
+import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import {
   collectPayloadMediaUrls,
   formatMediaNotReadyError,
@@ -468,7 +469,34 @@ export function buildVariantScheduleSummaries(item: DraftItem): VariantScheduleS
   return summaries;
 }
 
-export function formatPrepareStepSummary(drafts: DraftsFile): string {
+/** Exact Wave-1 captions per platform/language, as the publishers will send them. */
+export function buildFinalCaptionPreviews(
+  item: DraftItem,
+  env: NodeJS.ProcessEnv = process.env,
+): FinalCaptionPreview[] {
+  const lp = item.languagePlan;
+  if (!lp) return [];
+  return lp.activeAssignments.map((a) => {
+    const publisher = ALL_PLATFORMS.find((p) => p.name === a.platform);
+    const payload = buildPayloadForPlatform(item, a.platform, {
+      lang: a.lang,
+      coverImageUrl: a.coverImageUrl,
+      forceTemplateVideo: isForceTemplateVideo(env),
+    });
+    return buildFinalCaptionPreview(
+      a.platform,
+      payload,
+      env,
+      publisher?.isEnabled(env) ?? false,
+      a.lang,
+    );
+  });
+}
+
+export function formatPrepareStepSummary(
+  drafts: DraftsFile,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
   const modeBadge = drafts.dryRun
     ? 'DRY RUN (no cards committed, publish will not post)'
     : 'LIVE (awaiting production approval)';
@@ -563,6 +591,26 @@ export function formatPrepareStepSummary(drafts: DraftsFile): string {
         const noteStr = s.fallbackNote ? `_${s.fallbackNote}_` : '';
         const videoCell = [...links, noteStr].filter(Boolean).join(' · ') || '_Cards / Carousel_';
         lines.push(`| **${s.lang.toUpperCase()}** | ${statusCell} | ${nowCell} | ${laterCell} | ${videoCell} |`);
+      }
+    }
+
+    const finalCaptions = buildFinalCaptionPreviews(item, env);
+    if (finalCaptions.length > 0) {
+      lines.push(
+        '',
+        '#### Final Captions To Be Posted Now (Wave 1, exactly as sent)',
+        '',
+        '> Video posts fall back to carousel/image at post time if the video upload fails; the AI voiceover line is only added to video posts.',
+      );
+      for (const c of finalCaptions) {
+        lines.push(
+          '',
+          `**${c.platform}** (${c.lang?.toUpperCase() ?? '—'}) · format \`${c.format}\`${c.enabled ? '' : ' · _platform disabled (ENABLE flag false)_'}${c.mediaUrl ? ` · [media](${c.mediaUrl})` : ''} · ${c.caption.length} chars`,
+          '',
+          '```text',
+          c.caption,
+          '```',
+        );
       }
     }
 
@@ -1382,7 +1430,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   await mkdir(path.dirname(path.resolve(options.draftsPath)), { recursive: true });
   await writeFile(options.draftsPath, `${JSON.stringify(drafts, null, 2)}\n`, 'utf8');
 
-  const summaryMarkdown = formatPrepareStepSummary(drafts);
+  const summaryMarkdown = formatPrepareStepSummary(drafts, env);
   await appendStepSummary(summaryMarkdown, options.stepSummaryPath);
   await writeGitHubOutputs(
     {
@@ -1408,6 +1456,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         ...(firstItem.scriptSource ? { scriptSource: firstItem.scriptSource } : {}),
         ...(hasTemplateFallback ? { templateFallbackWarning: true } : {}),
         variantSchedule: buildVariantScheduleSummaries(firstItem),
+        finalCaptions: buildFinalCaptionPreviews(firstItem, env),
         runUrl: buildGitHubActionsRunUrl(env),
         dryRun: options.dryRun,
       },

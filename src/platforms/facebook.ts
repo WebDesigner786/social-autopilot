@@ -37,7 +37,7 @@ export function ensureFacebookCaptionHasLink(text: string, primaryLink: string):
   return `${trimmedText}\n\n${trimmedLink}`;
 }
 
-function selectFacebookVideoAsset(payload: PlatformPostPayload): VideoAssetRef | undefined {
+export function selectFacebookVideoAsset(payload: PlatformPostPayload): VideoAssetRef | undefined {
   if (payload.preferredFormat === 'image') return undefined;
   return payload.landscapeVideo ?? payload.verticalVideo;
 }

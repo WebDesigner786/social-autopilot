@@ -15,7 +15,7 @@ import {
 } from './types.js';
 
 /** LinkedIn post commentary limit (characters). */
-const LINKEDIN_COMMENTARY_MAX = 3000;
+export const LINKEDIN_COMMENTARY_MAX = 3000;
 
 export const LINKEDIN_ENV_FLAG = 'ENABLE_LINKEDIN';
 export const LINKEDIN_API_BASE = 'https://api.linkedin.com/rest';

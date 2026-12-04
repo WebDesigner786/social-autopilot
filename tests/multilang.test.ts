@@ -824,6 +824,14 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     expect(draftsTelegram).toContain('NOW -> facebook, instagram');
     expect(draftsTelegram).toContain('after 2026-11-30T14:00:00.000Z');
 
+    // Approval previews show the exact final caption per platform, linking the video, with the AI voiceover line
+    expect(summaryText).toContain('Final Captions To Be Posted Now');
+    expect(summaryText).toContain('**facebook** (UR) · format `video`');
+    expect(summaryText).toContain('Voiceover: AI-generated (text-to-speech).');
+    expect(summaryText).toMatch(/\[media\]\(https:\/\/[^)]+\/media\/[^)]+\/ur\/[^)]+\.mp4\)/);
+    expect(draftsTelegram).toContain('Final captions (posted after approval):');
+    expect(draftsTelegram).toMatch(/▶ instagram \(UR\) — video\nMedia: https:\/\/\S+\/ur\/vertical\.mp4/);
+
     // 2. Publish Wave 1 -> records formats[platform]["video:<lang>"] = "ok" and queues Wave 2
     const publishedPayloads: Array<{ platform: PlatformName; payload: PlatformPostPayload }> = [];
     const mockPlatforms: PlatformPublisher[] = ALL_PLATFORMS.map((base) => ({

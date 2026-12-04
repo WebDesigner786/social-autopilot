@@ -19,7 +19,7 @@ import {
 } from './types.js';
 
 /** Instagram caption hard limit (characters). */
-const INSTAGRAM_CAPTION_MAX = 2200;
+export const INSTAGRAM_CAPTION_MAX = 2200;
 
 export const INSTAGRAM_ENV_FLAG = 'ENABLE_INSTAGRAM';
 export const INSTAGRAM_POLL_TIMEOUT_MS = 60_000;

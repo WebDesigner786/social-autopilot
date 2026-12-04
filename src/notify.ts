@@ -1,3 +1,4 @@
+import type { FinalCaptionPreview } from './final-caption.js';
 import type { FetchLike } from './github.js';
 import type { VariantLang } from './lang-plan.js';
 import type { PlatformName } from './platforms/types.js';
@@ -40,6 +41,8 @@ export interface DraftsReadyNotice {
   scriptSource?: 'gemini' | 'gemini-fallback-model' | 'template';
   templateFallbackWarning?: boolean;
   variantSchedule?: readonly VariantScheduleSummary[];
+  /** Exact captions each platform will post now (Wave 1), with the media it will use */
+  finalCaptions?: readonly FinalCaptionPreview[];
   runUrl?: string;
   dryRun: boolean;
 }
@@ -199,10 +202,22 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
     }
   }
 
+  if (notice.finalCaptions && notice.finalCaptions.length > 0) {
+    lines.push('', 'Final captions (posted after approval):');
+    for (const c of notice.finalCaptions) {
+      const body = c.caption.length > 700 ? `${c.caption.slice(0, 697).trimEnd()}...` : c.caption;
+      lines.push(
+        '',
+        `▶ ${c.platform}${c.lang ? ` (${c.lang.toUpperCase()})` : ''} — ${c.format}${c.enabled ? '' : ' [platform disabled]'}`,
+        ...(c.mediaUrl ? [`Media: ${c.mediaUrl}`] : []),
+        body,
+      );
+    }
+  } else {
+    lines.push('', 'Preview:', previewSnippet);
+  }
+
   lines.push(
-    '',
-    'Preview:',
-    previewSnippet,
     '',
     `Portrait card: ${notice.portraitUrl}`,
     `Landscape card: ${notice.landscapeUrl}`,

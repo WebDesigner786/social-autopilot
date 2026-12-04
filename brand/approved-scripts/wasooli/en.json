@@ -1,0 +1,52 @@
+{
+  "repo": "wasooli",
+  "language": "en",
+  "approvedAt": "2026-12-03T19:23:27.495Z",
+  "scriptSource": "gemini",
+  "briefHash": "16181578d7abc2c99015d92d",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video).",
+  "script": {
+    "language": "en",
+    "hook": "Stop chasing late client payments manually.",
+    "problem": "Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow.",
+    "whatItDoes": "Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders.",
+    "proofDetail": "Built with Next.js, TypeScript, Tailwind CSS, and Supabase.",
+    "callToAction": "Check out my portfolio at m-abdullah.me.",
+    "fullScript": "Stop chasing late client payments manually. Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow. Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders. Built with Next.js, TypeScript, Tailwind CSS, and Supabase. Check out my portfolio at m-abdullah.me.",
+    "spokenScript": "Stop chasing late client payments manually. Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow. Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders. Built with Next.js, TypeScript, Tailwind CSS, and Supabase. Check out my portfolio at m-abdullah.me.",
+    "captionScript": "Stop chasing late client payments manually. Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow. Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders. Built with Next.js, TypeScript, Tailwind CSS, and Supabase. Check out my portfolio at m-abdullah.me.",
+    "estimatedDurationSec": 28.4,
+    "shots": [
+      {
+        "text": "Stop chasing late client payments manually.",
+        "spokenText": "Stop chasing late client payments manually.",
+        "startHint": 0,
+        "screenAction": "Show dashboard displaying pending receivables and invoice lists."
+      },
+      {
+        "text": "Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow.",
+        "spokenText": "Freelancers often struggle to track late payments and spend unnecessary time chasing clients on WhatsApp without a structured workflow.",
+        "startHint": 4,
+        "screenAction": "Highlight chat interface with disorganized payment follow-up messages."
+      },
+      {
+        "text": "Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders.",
+        "spokenText": "Wasooli simplifies receivables by combining fast PKR invoicing, clean payment sharing links with Raast and IBAN details, and a dedicated queue for polite WhatsApp reminders.",
+        "startHint": 12,
+        "screenAction": "Demonstrate creating a PKR invoice and generating payment sharing links."
+      },
+      {
+        "text": "Built with Next.js, TypeScript, Tailwind CSS, and Supabase.",
+        "spokenText": "Built with Next.js, TypeScript, Tailwind CSS, and Supabase.",
+        "startHint": 24,
+        "screenAction": "Show code architecture overview and tech stack badges."
+      },
+      {
+        "text": "Check out my portfolio at m-abdullah.me.",
+        "spokenText": "Check out my portfolio at m-abdullah.me.",
+        "startHint": 32,
+        "screenAction": "Display live portfolio site on screen with URL."
+      }
+    ]
+  }
+}

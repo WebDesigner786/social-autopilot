@@ -1,0 +1,52 @@
+{
+  "repo": "wasooli",
+  "language": "ur",
+  "approvedAt": "2026-12-03T19:23:45.739Z",
+  "scriptSource": "gemini",
+  "briefHash": "16181578d7abc2c99015d92d",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video).",
+  "script": {
+    "language": "ur",
+    "hook": "کیا آپ کو فیس لینے میں مشکل پیش آتی ہے؟",
+    "problem": "پاکستانی فری لانسرز اور کنسلٹنٹس کو تاخیر کا شکار ادایئگیوں کو ٹریک کرنے میں مشکل ہوتی ہے۔",
+    "whatItDoes": "وصولی ایک واٹس ایپ پر مبنی ریسیوی ایبلز کو پائلٹ ہے جو ساٹھ سیکنڈ میں پی کے آر انوائس بناتی ہے اور شیڈولڈ واٹس ایپ ریمائنڈرز کے ذریعے ادایئگیوں کی وصولی آسان بناتی ہے۔",
+    "proofDetail": "یہ پراجیکٹ نیکسٹ جے ایس، ٹائپ اسکرپٹ، ٹیل ونڈ سی ایس ایس، اور سوپا بیس پر بنایا گیا ہے۔",
+    "callToAction": "m-abdullah.me پر میرا مکمل پورٹ فولیو وزٹ کریں۔",
+    "fullScript": "kya aap ko fees lene mein mushkil paish aati hai? pakistani freelancers aur consultants ko dair se milne wali payments ko track karne mein mushkil hoti hai. wasooli sath second mein PKR invoice banati hai aur scheduled whatsapp reminders ke zariye payments asaan banati hai. yeh project Next.js, TypeScript, Tailwind CSS, aur Supabase par banaya gaya hai. m-abdullah.me par mera mukammal portfolio visit karein.",
+    "spokenScript": "کیا آپ کو فیس لینے میں مشکل پیش آتی ہے؟ پاکستانی فری لانسرز اور کنسلٹنٹس کو تاخیر کا شکار ادایئگیوں کو ٹریک کرنے میں مشکل ہوتی ہے۔ وصولی ایک واٹس ایپ پر مبنی ریسیوی ایبلز کو پائلٹ ہے جو ساٹھ سیکنڈ میں پی کے آر انوائس بناتی ہے اور شیڈولڈ واٹس ایپ ریمائنڈرز کے ذریعے ادایئگیوں کی وصولی آسان بناتی ہے۔ یہ پراجیکٹ نیکسٹ جے ایس، ٹائپ اسکرپٹ، ٹیل ونڈ سی ایس ایس، اور سوپا بیس پر بنایا گیا ہے۔ m-abdullah.me پر میرا مکمل پورٹ فولیو وزٹ کریں۔",
+    "captionScript": "kya aap ko fees lene mein mushkil paish aati hai? pakistani freelancers aur consultants ko dair se milne wali payments ko track karne mein mushkil hoti hai. wasooli sath second mein PKR invoice banati hai aur scheduled whatsapp reminders ke zariye payments asaan banati hai. yeh project Next.js, TypeScript, Tailwind CSS, aur Supabase par banaya gaya hai. m-abdullah.me par mera mukammal portfolio visit karein.",
+    "estimatedDurationSec": 35.7,
+    "shots": [
+      {
+        "text": "kya aap ko fees lene mein mushkil paish aati hai?",
+        "spokenText": "کیا آپ کو فیس لینے میں مشکل پیش آتی ہے؟",
+        "startHint": 0,
+        "screenAction": "Show title screen highlighting Wasooli and the hook question."
+      },
+      {
+        "text": "pakistani freelancers aur consultants ko dair se milne wali payments ko track karne mein mushkil hoti hai.",
+        "spokenText": "پاکستانی فری لانسرز اور کنسلٹنٹس کو تاخیر کا شکار ادایئگیوں کو ٹریک کرنے میں مشکل ہوتی ہے۔",
+        "startHint": 3,
+        "screenAction": "Show dashboard screen highlighting late payment tracking challenges."
+      },
+      {
+        "text": "wasooli sath second mein PKR invoice banati hai aur scheduled whatsapp reminders ke zariye payments asaan banati hai.",
+        "spokenText": "وصولی ایک واٹس ایپ پر مبنی ریسیوی ایبلز کو پائلٹ ہے جو ساٹھ سیکنڈ میں پی کے آر انوائس بناتی ہے اور شیڈولڈ واٹس ایپ ریمائنڈرز کے ذریعے ادایئگیوں کی وصولی آسان بناتی ہے۔",
+        "startHint": 10,
+        "screenAction": "Demonstrate creating a 60-second PKR invoice with payment details."
+      },
+      {
+        "text": "yeh project Next.js, TypeScript, Tailwind CSS, aur Supabase par banaya gaya hai.",
+        "spokenText": "یہ پراجیکٹ نیکسٹ جے ایس، ٹائپ اسکرپٹ، ٹیل ونڈ سی ایس ایس، اور سوپا بیس پر بنایا گیا ہے۔",
+        "startHint": 21,
+        "screenAction": "Show code architecture and tech stack overview."
+      },
+      {
+        "text": "m-abdullah.me par mera mukammal portfolio visit karein.",
+        "spokenText": "m-abdullah.me پر میرا مکمل پورٹ فولیو وزٹ کریں۔",
+        "startHint": 31,
+        "screenAction": "Show end screen displaying m-abdullah.me URL."
+      }
+    ]
+  }
+}

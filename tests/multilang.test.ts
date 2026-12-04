@@ -532,6 +532,8 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
       {
         mediaDir,
         cardsDir,
+        // Isolate from the real committed brand/approved-scripts/wasooli pins
+        approvedScriptsDir: path.join(dir, 'approved-scripts'),
         videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
         skipCapture: true,
         noAi: true,
@@ -603,6 +605,8 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
       {
         mediaDir,
         cardsDir,
+        // Isolate from the real committed brand/approved-scripts/wasooli pins
+        approvedScriptsDir: path.join(dir, 'approved-scripts'),
         videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
         skipCapture: true,
         noAi: true,
@@ -1148,6 +1152,7 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
       draftsPath,
       cardsDir,
       mediaDir,
+      approvedScriptsDir: path.join(dir, 'approved-scripts'),
       briefsDir: path.join(dir, 'briefs'),
       cardsRepo: 'WebDesigner786/social-autopilot',
       cardsBranch: 'main',

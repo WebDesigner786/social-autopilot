@@ -44,7 +44,6 @@ import { normalizeVariantLang } from '../lang-plan.js';
 import { redactErrorMessage } from '../redact.js';
 import {
   countSpokenWords,
-  generateNarrationScript,
   isUrduVoiceLanguage,
   normalizeVoiceLang,
   shouldSkipTtsForTemplateScript,
@@ -68,6 +67,8 @@ import {
   type VoiceProviderMode,
 } from '../voice.js';
 
+import { resolveNarrationScript } from '../approved-script.js';
+
 interface ParsedVoiceCli {
   owner: string;
   repoName: string;
@@ -80,6 +81,7 @@ interface ParsedVoiceCli {
   noAi: boolean;
   forceVoice: boolean;
   reuseScript: boolean;
+  regenScript: boolean;
   refreshBrief: boolean;
   includeLiveSite: boolean;
 }
@@ -95,6 +97,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   let noAi = false;
   let forceVoice = false;
   let reuseScript = false;
+  let regenScript = false;
   let refreshBrief = false;
   let includeLiveSite = true;
 
@@ -138,6 +141,8 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       forceVoice = true;
     } else if (token === '--reuse-script') {
       reuseScript = true;
+    } else if (token === '--regen-script' || token === '--regen') {
+      regenScript = true;
     } else if (token === '--refresh-brief') {
       refreshBrief = true;
     } else if (token === '--no-live-site') {
@@ -150,7 +155,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--reuse-script] [--force-voice] [--no-ai] [--refresh-brief]',
+      'Missing repository name. Usage: npm run voice -- <repo-name> [--lang en|ur|roman-ur] [--provider auto|edge-tts|piper|gemini-tts] [--voice <name>] [--rate -8%] [--pitch +0Hz] [--format mp3|wav] [--reuse-script] [--regen-script] [--force-voice] [--no-ai] [--refresh-brief]',
     );
   }
 
@@ -173,6 +178,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
       noAi,
       forceVoice,
       reuseScript,
+      regenScript,
       refreshBrief,
       includeLiveSite,
     };
@@ -190,6 +196,7 @@ function parseVoiceCli(argv: readonly string[], defaultOwner: string): ParsedVoi
     noAi,
     forceVoice,
     reuseScript,
+    regenScript,
     refreshBrief,
     includeLiveSite,
   };
@@ -403,7 +410,8 @@ async function main(): Promise<void> {
     const measuredSpeakingWpm = isUrduVoiceLanguage(language)
       ? await readMeasuredSpeakingWpm(mediaDir, args.repoName, language)
       : undefined;
-    const scriptResult = await generateNarrationScript(
+    const currentBriefHash = computeBriefHash(brief, args.repoName);
+    const scriptResult = await resolveNarrationScript(
       {
         repoName: args.repoName,
         fullName,
@@ -418,6 +426,11 @@ async function main(): Promise<void> {
         model: geminiModel,
         fallbackModel: getGeminiFallbackModel(),
       },
+      {
+        bypassPinned: args.regenScript,
+        briefHash: currentBriefHash,
+        logger: (msg) => console.error(msg),
+      },
     );
 
     if (scriptResult.source === 'fallback' && scriptResult.fallbackReason) {
@@ -426,8 +439,10 @@ async function main(): Promise<void> {
 
     script = scriptResult.script;
     scriptSource = scriptResult.scriptSource;
-    scriptDisplaySource = scriptResult.source;
-    briefHash = computeBriefHash(brief, args.repoName);
+    scriptDisplaySource = scriptResult.pinned
+      ? `pinned-approved (${scriptResult.pinnedPath})`
+      : scriptResult.source;
+    briefHash = currentBriefHash;
 
     const templateSkip = shouldSkipTtsForTemplateScript(scriptResult.scriptSource, {
       forceTemplateVideo: isForceTemplateVideo(),

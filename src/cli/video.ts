@@ -52,7 +52,6 @@ import {
 import { normalizeVariantLang, VARIANT_LANGS, type VariantLang } from '../lang-plan.js';
 import { redactErrorMessage } from '../redact.js';
 import {
-  generateNarrationScript,
   isUrduVoiceLanguage,
   normalizeVoiceLang,
   shouldSkipTtsForTemplateScript,
@@ -82,6 +81,8 @@ import {
   type WordTimestamp,
 } from '../voice.js';
 
+import { loadPinnedApprovedScript, resolveNarrationScript } from '../approved-script.js';
+
 interface ParsedVideoCli {
   owner: string;
   repoName: string;
@@ -93,6 +94,7 @@ interface ParsedVideoCli {
   noAi: boolean;
   skipCapture: boolean;
   regen: boolean;
+  regenScript: boolean;
   forceVoice: boolean;
   refreshBrief: boolean;
 }
@@ -127,6 +129,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   let noAi = false;
   let skipCapture = false;
   let regen = false;
+  let regenScript = false;
   let forceVoice = false;
   let refreshBrief = false;
 
@@ -163,6 +166,8 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
       skipCapture = true;
     } else if (token === '--regen') {
       regen = true;
+    } else if (token === '--regen-script') {
+      regenScript = true;
     } else if (token === '--force-voice' || token === '--refresh-voice') {
       forceVoice = true;
     } else if (token === '--refresh-brief') {
@@ -175,7 +180,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
   const trimmed = repoArg?.trim();
   if (!trimmed) {
     throw new Error(
-      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur|all] [--provider auto|gemini-tts|edge-tts|piper] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--regen] [--force-voice]',
+      'Missing repository name. Usage: npm run video -- <repo-name> [--lang en|ur|roman-ur|all] [--provider auto|gemini-tts|edge-tts|piper] [--no-capture] [--no-ai] [--music <track|none>] [--avatar-clip <path>] [--regen] [--regen-script] [--force-voice]',
     );
   }
 
@@ -197,6 +202,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
       noAi,
       skipCapture,
       regen,
+      regenScript,
       forceVoice,
       refreshBrief,
     };
@@ -213,6 +219,7 @@ function parseVideoCli(argv: readonly string[], defaultOwner: string): ParsedVid
     noAi,
     skipCapture,
     regen,
+    regenScript,
     forceVoice,
     refreshBrief,
   };
@@ -390,7 +397,20 @@ async function main(): Promise<void> {
       explicitVoice: args.voice,
     });
 
-    if (approvedCheck.reuse) {
+    const bypassPinnedScript = args.regen || args.regenScript;
+    let reuseApproved = approvedCheck.reuse;
+    let regenerateReason = approvedCheck.reuse ? '' : approvedCheck.reason;
+    if (approvedCheck.reuse && !bypassPinnedScript) {
+      // A committed pinned script wins over a local voice.json made from a different script.
+      const pinned = await loadPinnedApprovedScript(args.repoName, language);
+      const pinnedSpoken = (pinned?.file.script as { spokenScript?: unknown } | undefined)?.spokenScript;
+      if (pinned && pinnedSpoken !== approvedCheck.metadata.script.spokenScript) {
+        reuseApproved = false;
+        regenerateReason = `local voiceover script differs from pinned approved script ${pinned.path}`;
+      }
+    }
+
+    if (approvedCheck.reuse && reuseApproved) {
       const meta = approvedCheck.metadata;
       const elapsedVoiceMs = Date.now() - variantVoiceStartMs;
       totalVoiceMs += elapsedVoiceMs;
@@ -413,12 +433,12 @@ async function main(): Promise<void> {
       continue;
     }
 
-    console.error(`[video:${variantSubdir}] regenerating (${approvedCheck.reason})`);
+    console.error(`[video:${variantSubdir}] regenerating (${regenerateReason})`);
 
     const measuredSpeakingWpm = isUrduVoiceLanguage(language)
       ? await readMeasuredSpeakingWpm(mediaDir, args.repoName, language)
       : undefined;
-    const scriptRes = await generateNarrationScript(
+    const scriptRes = await resolveNarrationScript(
       {
         repoName: args.repoName,
         fullName,
@@ -432,6 +452,11 @@ async function main(): Promise<void> {
         apiKey: args.noAi ? undefined : geminiApiKey,
         model: geminiModel,
         fallbackModel: getGeminiFallbackModel(),
+      },
+      {
+        bypassPinned: bypassPinnedScript,
+        briefHash,
+        logger: (msg) => console.error(msg),
       },
     );
 

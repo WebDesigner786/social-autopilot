@@ -168,6 +168,93 @@ const MARKDOWN_SYNTAX_RE = /(?:```|\[[^\]]+\]\([^)]+\)|^#{1,6}\s)/m;
 const URDU_SCRIPT_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
 const LATIN_LETTER_RE = /[A-Za-z]/g;
 
+/**
+ * Dotted tokens masked when counting sentences, and also the standalone Latin tokens
+ * allowed inside Urdu-script spoken narration (see `findUrduMixedScriptIssues`).
+ */
+const PORTFOLIO_DOMAIN_PATTERN = String.raw`\bm-abdullah\.me\b`;
+const DOTTED_FRAMEWORK_PATTERN = String.raw`\b(?:Node|Next|React|Vue|Nuxt|Express|Nest|Svelte|Three|D3|Socket)\.(?:js|io)\b`;
+
+/**
+ * Standalone Latin brand/tech words allowed inside Urdu-script spokenScript (case-insensitive),
+ * in addition to the portfolio domain, dotted framework names and the repo/product name.
+ */
+export const URDU_ALLOWED_LATIN_TOKENS = [
+  'TypeScript',
+  'JavaScript',
+  'Tailwind',
+  'CSS',
+  'HTML',
+  'Supabase',
+  'Firebase',
+  'PostgreSQL',
+  'Postgres',
+  'MongoDB',
+  'Prisma',
+  'Vite',
+  'Vercel',
+  'GitHub',
+  'Python',
+  'WhatsApp',
+  'PKR',
+  'IBAN',
+  'Raast',
+  'API',
+  'AI',
+] as const;
+
+const URDU_LETTER_TEST_RE = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LATIN_LETTER_TEST_RE = /[A-Za-z]/;
+const TOKEN_EDGE_PUNCTUATION_RE = /^[\s"'\u201C\u201D\u2018\u2019()[\]{}\u00AB\u00BB\u060C\u061B\u06D4\u061F!?.,;:]+|[\s"'\u201C\u201D\u2018\u2019()[\]{}\u00AB\u00BB\u060C\u061B\u06D4\u061F!?.,;:]+$/gu;
+
+export interface UrduMixedScriptIssues {
+  /** Tokens where Latin letters are glued to Urdu/Arabic-script letters, e.g. "\u06A9\u0644ients" */
+  mixedTokens: string[];
+  /** Standalone Latin tokens that are not on the allowed brand/tech whitelist */
+  disallowedLatinTokens: string[];
+}
+
+/**
+ * Scans Urdu-script spoken narration for (a) tokens mixing Latin and Urdu letters and
+ * (b) standalone Latin words outside the whitelist. Both break Urdu TTS and RTL captions.
+ */
+export function findUrduMixedScriptIssues(
+  text: string,
+  extraAllowedTokens: readonly string[] = [],
+): UrduMixedScriptIssues {
+  const allowed = new Set(
+    [...URDU_ALLOWED_LATIN_TOKENS, ...extraAllowedTokens.flatMap((t) => t.split(/\s+/))]
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const wholeTokenPatterns = [
+    new RegExp(`^${PORTFOLIO_DOMAIN_PATTERN}$`, 'i'),
+    new RegExp(`^${DOTTED_FRAMEWORK_PATTERN}$`, 'i'),
+  ];
+  const mixedTokens: string[] = [];
+  const disallowedLatinTokens: string[] = [];
+
+  for (const rawToken of text.split(/\s+/)) {
+    const token = rawToken.replace(TOKEN_EDGE_PUNCTUATION_RE, '');
+    if (!token || !LATIN_LETTER_TEST_RE.test(token)) continue;
+    if (URDU_LETTER_TEST_RE.test(token)) {
+      if (!mixedTokens.includes(token)) mixedTokens.push(token);
+      continue;
+    }
+    const isAllowed =
+      allowed.has(token.toLowerCase()) || wholeTokenPatterns.some((re) => re.test(token));
+    if (!isAllowed && !disallowedLatinTokens.includes(token)) {
+      disallowedLatinTokens.push(token);
+    }
+  }
+
+  return { mixedTokens, disallowedLatinTokens };
+}
+
+function formatAllowedLatinTokensHint(extra: readonly string[]): string {
+  return ['m-abdullah.me', 'Next.js', ...URDU_ALLOWED_LATIN_TOKENS, ...extra].join(', ');
+}
+
 export interface NarrationShot {
   /** On-screen caption text (English for `en`; Roman Urdu for `ur` and `roman-ur`) */
   text: string;
@@ -292,8 +379,8 @@ export function countNarrationSentences(text: string): number {
   const masked = text
     .trim()
     .replace(/https?:\/\/\S+/gi, 'URL')
-    .replace(/\bm-abdullah\.me\b/gi, 'PORTFOLIO')
-    .replace(/\b(?:Node|Next|React|Vue|Nuxt|Express|Nest|Svelte|Three|D3|Socket)\.(?:js|io)\b/gi, 'FRAMEWORK')
+    .replace(new RegExp(PORTFOLIO_DOMAIN_PATTERN, 'gi'), 'PORTFOLIO')
+    .replace(new RegExp(DOTTED_FRAMEWORK_PATTERN, 'gi'), 'FRAMEWORK')
     .replace(/\b\d+\.\d+\b/g, 'NUM');
 
   if (!masked) return 0;
@@ -578,6 +665,33 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         }
 
         const productDisplayName = formatRepoDisplayName(input.repoName);
+        const productTokens = [input.repoName, productDisplayName];
+        const mixedSources: Array<{ path: (string | number)[]; label: string; text: string }> = [
+          { path: ['spokenScript'], label: 'spokenScript', text: data.spokenScript },
+          ...data.shots.map((shot, i) => ({
+            path: ['shots', i, 'spokenText'],
+            label: `shot ${i + 1} spokenText`,
+            text: shot.spokenText,
+          })),
+        ];
+        for (const source of mixedSources) {
+          const issues = findUrduMixedScriptIssues(source.text, productTokens);
+          if (issues.mixedTokens.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} has mixed-script words with Latin letters glued to Urdu letters inside one word (${issues.mixedTokens.map((t) => `"${t}"`).join(', ')}). Write every English brand/tech word either fully in Urdu transliteration (e.g. "کلائنٹس" for clients) or as a separate standalone token from the allowed list (${formatAllowedLatinTokensHint([productDisplayName])}); never attach Latin letters to Urdu letters.`,
+            });
+          }
+          if (issues.disallowedLatinTokens.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} contains Latin words outside the allowed brand/tech list (${issues.disallowedLatinTokens.map((t) => `"${t}"`).join(', ')}). Write them in Urdu transliteration, or use only these standalone Latin tokens: ${formatAllowedLatinTokensHint([productDisplayName])}.`,
+            });
+          }
+        }
+
         const captionLower = data.captionScript.toLowerCase();
         const hasProductName =
           captionLower.includes(productDisplayName.toLowerCase()) ||
@@ -830,6 +944,7 @@ export function buildScriptSystemPrompt(
         '  5) Closing CTA pointing directly to m-abdullah.me.',
         '- Keep every sentence short for TTS (strictly <= 18 words per sentence), terminated with Urdu full stop (۔) or question mark (؟).',
         '- Never put Roman Urdu in spokenText; keep tech terms and product names clean (pronunciation.json handles spoken respellings automatically).',
+        `- Never glue Latin letters onto Urdu letters inside one word (e.g. "کلients" is invalid; write "کلائنٹس"). English words in spokenText must be fully transliterated into Urdu script, or be a separate standalone token from this list: ${formatAllowedLatinTokensHint([])}.`,
         '- Every shot.text (and captionScript / fullScript) MUST be a faithful sentence-by-sentence Roman Urdu transliteration of the spoken Urdu, with the EXACT SAME sentence count as spokenScript.',
         '- Write screenAction in concise English for video editing.',
       ].join('\n')

@@ -310,6 +310,8 @@ export interface PrepareOptions {
   /** Override whether prepare actively renders language variant videos (defaults to env RENDER_VIDEOS=true when not mocked) */
   renderVideos?: boolean;
   skipCapture?: boolean;
+  /** Override for brand/approved-scripts (tests) */
+  approvedScriptsDir?: string;
   providersByLang?: Partial<Record<VariantLang, readonly TtsProvider[]>>;
   runCommand?: CommandRunner;
   captureFn?: RenderLanguageVariantsOptions['captureFn'];
@@ -985,6 +987,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           videoBaseUrl,
           dryRun: options.dryRun,
           skipCapture: options.skipCapture,
+          approvedScriptsDir: options.approvedScriptsDir,
           forceVoice,
           geminiApiKey: options.geminiApiKey,
           geminiModel: options.geminiModel,

@@ -13,8 +13,8 @@ import {
 import { buildHostedMediaUrl } from './media-host.js';
 import type { PlatformName } from './platforms/types.js';
 import { redactErrorMessage } from './redact.js';
+import { resolveNarrationScript } from './approved-script.js';
 import {
-  generateNarrationScript,
   isUrduVoiceLanguage,
   shouldSkipTtsForTemplateScript,
   type NarrationScript,
@@ -384,6 +384,10 @@ export interface RenderLanguageVariantsOptions {
   skipCapture?: boolean;
   forceVoice?: boolean;
   refreshVoice?: boolean;
+  /** Ignore committed brand/approved-scripts/<repo>/<lang>.json and generate a new script */
+  regenScript?: boolean;
+  /** Override for the approved-scripts directory (tests) */
+  approvedScriptsDir?: string;
   noAi?: boolean;
   geminiApiKey?: string;
   geminiModel?: string;
@@ -515,7 +519,8 @@ export async function renderLanguageVariants(
         const measuredSpeakingWpm = isUrduVoiceLanguage(lang)
           ? await readMeasuredSpeakingWpm(mediaDir, input.repoName, lang)
           : undefined;
-        const scriptRes = await generateNarrationScript(
+        const briefHash = computeBriefHash(input.brief, input.repoName);
+        const scriptRes = await resolveNarrationScript(
           {
             repoName: input.repoName,
             fullName: input.fullName,
@@ -531,6 +536,12 @@ export async function renderLanguageVariants(
             fallbackModel: options.geminiFallbackModel,
             fetchFn: options.fetchFn,
             retryOptions: options.geminiRetryOptions,
+          },
+          {
+            bypassPinned: options.regenScript,
+            approvedScriptsDir: options.approvedScriptsDir,
+            briefHash,
+            logger: (msg) => options.onProgress?.(msg),
           },
         );
 
@@ -555,7 +566,6 @@ export async function renderLanguageVariants(
           continue;
         }
 
-        const briefHash = computeBriefHash(input.brief, input.repoName);
         const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
           mediaDir,
           variantSubdir: lang,

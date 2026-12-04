@@ -92,5 +92,26 @@
   "1475619631": {
     "name": "social-autopilot",
     "announcedAt": "2026-11-28T16:34:37.428Z"
+  },
+  "1483990471": {
+    "name": "autopilot-live-test",
+    "announcedAt": "2026-12-04T21:33:44.901Z",
+    "platforms": {
+      "facebook": "ok"
+    },
+    "formats": {
+      "facebook": {
+        "video:ur": "ok"
+      }
+    },
+    "queue": [
+      {
+        "platform": "facebook",
+        "lang": "en",
+        "notBefore": "2026-12-04T22:43:00.000Z",
+        "queuedAt": "2026-12-04T21:33:44.901Z",
+        "wave": 2
+      }
+    ]
   }
 }

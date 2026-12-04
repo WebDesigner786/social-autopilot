@@ -1,4 +1,57 @@
 {
   "version": 1,
-  "items": []
+  "items": [
+    {
+      "id": "autopilot-live-test-facebook-en-w2-693eff",
+      "repo": "autopilot-live-test",
+      "repoId": 1483990471,
+      "fullName": "WebDesigner786/autopilot-live-test",
+      "platform": "facebook",
+      "language": "en",
+      "format": "video",
+      "dueAt": "2026-12-04T22:43:00.000Z",
+      "status": "pending",
+      "attempts": 0,
+      "createdAt": "2026-12-04T21:33:44.901Z",
+      "wave": 2,
+      "wave1Language": "ur",
+      "wave1PostUrl": "https://www.facebook.com/1479237878606601/videos/1787569092307682",
+      "wave1Caption": "Maine ek temporary throwaway test repository build ki hai jiska maqsad automated deployment workflows, repository metadata checks, aur live URL integration ko verify karna hai. NUST SEECS mein BSCS student hone ke nate, iske zariye maine ek minimal static HTML landing page Vercel par deploy ki hai taake CI/CD pipelines test ho sakein.\n\nhttps://autopilot-live-test.vercel.app",
+      "hook": "Here is how I set up a minimal static landing page to test automated deployments.",
+      "caption": "Here is how I set up a minimal static landing page to test automated deployments.\n\nExplaining the creation of a simple static page and README to satisfy validation requirements.\n\nKey detail worth inspecting in the repo: Project documentation satisfying repository validation requirements\n\nBuilt with HTML.\n\nIf you want to inspect the architecture or share feedback on the implementation, check it out below.\n\nhttps://autopilot-live-test.vercel.app",
+      "coverImageUrl": "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-2-solution.2cd50c5071c3.jpg",
+      "primaryLink": "https://autopilot-live-test.vercel.app",
+      "repoUrl": "https://github.com/WebDesigner786/autopilot-live-test",
+      "liveUrl": "https://autopilot-live-test.vercel.app",
+      "cardTitle": "Autopilot Live Test",
+      "cardTagline": "A temporary test repository created to verify automated deployment workflows.",
+      "hashtags": [
+        "#HTML",
+        "#Vercel",
+        "#WebDevelopment",
+        "#Developer",
+        "#OpenSource",
+        "#Testing"
+      ],
+      "portraitImagePath": "/home/runner/work/social-autopilot/social-autopilot/cards/autopilot-live-test/portrait.jpg",
+      "portraitImageUrl": "https://media.m-abdullah.me/cards/autopilot-live-test/portrait.d62425ee444a.jpg",
+      "landscapeImagePath": "/home/runner/work/social-autopilot/social-autopilot/cards/autopilot-live-test/landscape.jpg",
+      "landscapeImageUrl": "https://media.m-abdullah.me/cards/autopilot-live-test/landscape.656dd43e5ab9.jpg",
+      "carouselSlideUrls": [
+        "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-1-problem.67ef86f1f07c.jpg",
+        "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-2-solution.2cd50c5071c3.jpg",
+        "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-3-features.801a0107b35d.jpg",
+        "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-4-stack.f6e2fa424f54.jpg",
+        "https://media.m-abdullah.me/cards/autopilot-live-test/carousel-5-cta.5fce6edfe56c.jpg"
+      ],
+      "verticalVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/vertical.mp4",
+      "verticalVideoUrl": "https://media.m-abdullah.me/media/autopilot-live-test/en/vertical.d990b22cc5c5.mp4",
+      "verticalVideoDurationSec": 34.19,
+      "verticalVideoBytes": 1271918,
+      "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/landscape.mp4",
+      "landscapeVideoUrl": "https://media.m-abdullah.me/media/autopilot-live-test/en/landscape.650aa33337d1.mp4",
+      "landscapeVideoDurationSec": 34.19,
+      "landscapeVideoBytes": 1272485
+    }
+  ]
 }

@@ -1,3 +1,5 @@
+import { withVideoDisclosure } from '../disclosure.js';
+
 import type { FetchLike } from '../github.js';
 import { redactErrorMessage } from '../redact.js';
 import {
@@ -15,6 +17,9 @@ import {
   type PostMediaFormat,
   type VideoAssetRef,
 } from './types.js';
+
+/** Instagram caption hard limit (characters). */
+const INSTAGRAM_CAPTION_MAX = 2200;
 
 export const INSTAGRAM_ENV_FLAG = 'ENABLE_INSTAGRAM';
 export const INSTAGRAM_POLL_TIMEOUT_MS = 60_000;
@@ -528,6 +533,8 @@ export async function publishToInstagram(
   const igUserId = env.META_IG_USER_ID?.trim() || '';
 
   if (options.dryRun) {
+    const dryRunCaption =
+      primaryFormat === 'video' ? withVideoDisclosure(caption, env, INSTAGRAM_CAPTION_MAX) : caption;
     const mediaDesc =
       primaryFormat === 'video'
         ? `media_type=REELS, video_url=${payload.verticalVideo?.publicUrl}`
@@ -536,7 +543,7 @@ export async function publishToInstagram(
           : `image_url=${payload.portraitImageUrl}`;
     log(
       `[DRY_RUN][instagram] Would create media container at POST /${version}/${igUserId || '<META_IG_USER_ID unset>'}/media ` +
-        `(${mediaDesc}), poll status until FINISHED, and POST /media_publish (${caption.length} chars):\n${caption}`,
+        `(${mediaDesc}), poll status until FINISHED, and POST /media_publish (${dryRunCaption.length} chars):\n${dryRunCaption}`,
     );
     return {
       status: 'ok',
@@ -579,7 +586,7 @@ export async function publishToInstagram(
       if (format === 'video' && payload.verticalVideo) {
         const res = await publishInstagramReel(
           payload.verticalVideo,
-          caption,
+          withVideoDisclosure(caption, env, INSTAGRAM_CAPTION_MAX),
           payload.coverImageUrl,
           ctx,
         );

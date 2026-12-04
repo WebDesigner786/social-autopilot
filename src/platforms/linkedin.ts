@@ -1,3 +1,5 @@
+import { withVideoDisclosure } from '../disclosure.js';
+
 import { readFile } from 'node:fs/promises';
 import type { FetchLike } from '../github.js';
 import { redactErrorMessage, redactText } from '../redact.js';
@@ -11,6 +13,9 @@ import {
   type PostMediaFormat,
   type VideoAssetRef,
 } from './types.js';
+
+/** LinkedIn post commentary limit (characters). */
+const LINKEDIN_COMMENTARY_MAX = 3000;
 
 export const LINKEDIN_ENV_FLAG = 'ENABLE_LINKEDIN';
 export const LINKEDIN_API_BASE = 'https://api.linkedin.com/rest';
@@ -551,6 +556,10 @@ export async function publishToLinkedIn(
   const primaryFormat = plan[0]!;
 
   if (options.dryRun) {
+    const dryRunCommentary =
+      primaryFormat === 'video'
+        ? withVideoDisclosure(commentary, env, LINKEDIN_COMMENTARY_MAX)
+        : commentary;
     const desc =
       primaryFormat === 'video'
         ? `initialize chunked video upload (${(payload.landscapeVideo ?? payload.verticalVideo)?.filePath})`
@@ -559,7 +568,7 @@ export async function publishToLinkedIn(
           : `initialize image upload, upload 1200x630 JPEG (${payload.landscapeImagePath})`;
     log(
       `[DRY_RUN][linkedin] Would ${desc}, and create post via /rest/posts ` +
-        `(LinkedIn-Version=${version}, author=${authorUrn || '<LINKEDIN_PERSON_URN unset>'}, chars=${commentary.length}):\n${commentary}`,
+        `(LinkedIn-Version=${version}, author=${authorUrn || '<LINKEDIN_PERSON_URN unset>'}, chars=${dryRunCommentary.length}):\n${dryRunCommentary}`,
     );
     return {
       status: 'ok',
@@ -612,7 +621,7 @@ export async function publishToLinkedIn(
         });
         const postBody = buildLinkedInVideoPostBody(
           authorUrn,
-          commentary,
+          withVideoDisclosure(commentary, env, LINKEDIN_COMMENTARY_MAX),
           videoUrn,
           payload.cardTitle,
         );

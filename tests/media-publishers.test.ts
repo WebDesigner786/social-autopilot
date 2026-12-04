@@ -365,6 +365,10 @@ describe('Facebook Page Video (file_url) & photo fallback (src/platforms/faceboo
       'https://graph-video.facebook.com/v27.0/123456789/videos',
     );
     expect(String(fetchFn.mock.calls[0]?.[1]?.body)).toContain('file_url=');
+    // AI voiceover disclosure is on by default for video posts
+    expect(decodeURIComponent(String(fetchFn.mock.calls[0]?.[1]?.body)).replace(/\+/g, ' ')).toContain(
+      'Voiceover: AI-generated (text-to-speech).',
+    );
   });
 
   it('falls back to photo post when Facebook video ingestion fails', async () => {
@@ -402,6 +406,8 @@ describe('Facebook Page Video (file_url) & photo fallback (src/platforms/faceboo
     expect(String(fetchFn.mock.calls[1]?.[0])).toBe('https://graph.facebook.com/v27.0/123456789/photos');
     expect(fallbacks.length).toBe(1);
     expect(fallbacks[0]!.toFormat).toBe('image');
+    // The photo fallback has no voiceover, so it must not carry the disclosure line
+    expect(String(fetchFn.mock.calls[1]?.[1]?.body)).not.toContain('Voiceover');
   });
 });
 

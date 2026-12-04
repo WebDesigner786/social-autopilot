@@ -1,3 +1,4 @@
+import { withVideoDisclosure } from '../disclosure.js';
 import type { FetchLike } from '../github.js';
 import { redactErrorMessage } from '../redact.js';
 import {
@@ -177,7 +178,7 @@ export async function publishToFacebook(
     if (videoAsset) {
       log(
         `[DRY_RUN][facebook] Would POST /${version}/${pageId || '<META_PAGE_ID unset>'}/videos ` +
-          `(file_url=${videoAsset.publicUrl}, chars=${caption.length}):\n${caption}`,
+          `(file_url=${videoAsset.publicUrl}, chars=${withVideoDisclosure(caption, env).length}):\n${withVideoDisclosure(caption, env)}`,
       );
     } else {
       log(
@@ -210,7 +211,12 @@ export async function publishToFacebook(
 
   if (videoAsset) {
     try {
-      const res = await publishFacebookVideo(videoAsset, payload.cardTitle, caption, ctx);
+      const res = await publishFacebookVideo(
+        videoAsset,
+        payload.cardTitle,
+        withVideoDisclosure(caption, env),
+        ctx,
+      );
       log(
         `[facebook] Published video post for "${payload.fullName}" (id=${res.postId ?? 'created'}, Meta Graph ${version}).`,
       );

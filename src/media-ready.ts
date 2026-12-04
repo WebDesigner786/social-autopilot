@@ -1,3 +1,4 @@
+import { parseContentHash, sha256Hex } from './media-version.js';
 import type { FetchLike } from './github.js';
 import type { PlatformName, PlatformPostPayload } from './platforms/types.js';
 import { redactErrorMessage } from './redact.js';
@@ -14,6 +15,10 @@ export interface MediaProbeResult {
   status?: number;
   contentType?: string;
   reason?: string;
+  /** Bytes downloaded for the integrity check (content-addressed URLs only) */
+  bytes?: number;
+  /** sha256 of the hosted bytes (content-addressed URLs only) */
+  sha256?: string;
 }
 
 export interface WaitForMediaOptions {
@@ -49,6 +54,9 @@ export function expectedMediaType(url: string): 'image' | 'video' | undefined {
 /**
  * One readiness probe: HEAD (falling back to a 1-byte ranged GET when HEAD is not allowed).
  * Ready means HTTP 200/206 and, when the extension is known, a matching image/* or video/* type.
+ * For content-addressed URLs (`name.<sha12>.ext`) the whole file is also downloaded and is only ready
+ * when its sha256 matches the hash in the URL and its size matches Content-Length, so an old or
+ * partially deployed file can never pass.
  */
 export async function probeMediaUrl(url: string, fetchFn: FetchLike = fetch): Promise<MediaProbeResult> {
   if (!/^https?:\/\//i.test(url.trim())) {
@@ -72,6 +80,23 @@ export async function probeMediaUrl(url: string, fetchFn: FetchLike = fetch): Pr
         contentType,
         reason: `content-type "${contentType || 'missing'}" is not ${expected}/*`,
       };
+    }
+    const expectedHash = parseContentHash(url);
+    if (expectedHash) {
+      const full = await fetchFn(url, { method: 'GET', headers: { 'Cache-Control': 'no-cache' } });
+      if (full.status !== 200) {
+        return { url, ok: false, status: full.status, contentType, reason: `GET for integrity check returned HTTP ${full.status}` };
+      }
+      const body = new Uint8Array(await full.arrayBuffer());
+      const sha256 = sha256Hex(body);
+      const declared = Number(full.headers.get('content-length'));
+      if (Number.isFinite(declared) && declared > 0 && declared !== body.byteLength) {
+        return { url, ok: false, status: 200, contentType, bytes: body.byteLength, sha256, reason: `size ${body.byteLength} B != Content-Length ${declared} B (incomplete download)` };
+      }
+      if (!sha256.startsWith(expectedHash)) {
+        return { url, ok: false, status: 200, contentType, bytes: body.byteLength, sha256, reason: `sha256 ${sha256.slice(0, 12)} does not match the rendered file (${expectedHash}); a different file is being served` };
+      }
+      return { url, ok: true, status: res.status, contentType, bytes: body.byteLength, sha256 };
     }
     return { url, ok: true, status: res.status, contentType };
   } catch (error) {

@@ -151,6 +151,7 @@ jobs:
           MEDIA_RETENTION_DAYS: ${{ vars.MEDIA_RETENTION_DAYS || '30' }}
           QUEUE_RETENTION_SAFETY_DAYS: ${{ vars.QUEUE_RETENTION_SAFETY_DAYS || '7' }}
           MEDIA_GH_PAGES_BRANCH: ${{ vars.MEDIA_GH_PAGES_BRANCH || 'gh-pages' }}
+          MEDIA_READY_TIMEOUT_SECONDS: ${{ vars.MEDIA_READY_TIMEOUT_SECONDS || '300' }}
 
       - name: Commit cached project brief on main (binary media stays on gh-pages)
         if: ${{ steps.mode.outputs.dry_run != 'true' && steps.prepare.outputs.has_draft == 'true' }}

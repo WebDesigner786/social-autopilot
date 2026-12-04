@@ -1,3 +1,4 @@
+import { probeMediaUrl } from './media-ready.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -498,21 +499,10 @@ export async function checkMediaUrlReachable(
   url: string,
   fetchFn: FetchLike = fetch,
 ): Promise<{ ok: boolean; status?: number; reason?: string }> {
-  if (!/^https?:\/\//i.test(url.trim())) {
-    return { ok: false, reason: `Invalid media URL "${url}"` };
-  }
-  try {
-    let res = await fetchFn(url, { method: 'HEAD' });
-    if (res.status === 405 || res.status === 501) {
-      res = await fetchFn(url, { method: 'GET', headers: { Range: 'bytes=0-0' } });
-    }
-    if (res.ok || res.status === 206) {
-      return { ok: true, status: res.status };
-    }
-    return { ok: false, status: res.status, reason: `HTTP ${res.status} for ${url}` };
-  } catch (error) {
-    return { ok: false, reason: `Network error checking ${url}: ${redactErrorMessage(error)}` };
-  }
+  // Same probe as the Wave-1 guard: HTTP 200, content type, and sha256 for content-addressed URLs
+  const probe = await probeMediaUrl(url, fetchFn);
+  if (probe.ok) return { ok: true, status: probe.status };
+  return { ok: false, status: probe.status, reason: `${probe.reason ?? 'not ready'} for ${url}` };
 }
 
 export async function checkWave1PostStillExists(

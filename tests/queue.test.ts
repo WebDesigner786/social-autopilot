@@ -482,7 +482,13 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
       LINKEDIN_PERSON_URN: 'urn:li:person:1',
     };
 
-    const okMediaFetch = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    const okMediaFetch = vi.fn<typeof fetch>(
+      async (url) =>
+        new Response(null, {
+          status: 200,
+          headers: { 'content-type': String(url).endsWith('.mp4') ? 'video/mp4' : 'image/jpeg' },
+        }),
+    );
     let fbCalls = 0;
     let liCalls = 0;
     const mockPlatforms: PlatformPublisher[] = [
@@ -688,7 +694,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
     };
     const mediaFetch = vi.fn<typeof fetch>(async (url) => {
       if (String(url).endsWith('.mp4')) return new Response('Not Found', { status: 404 });
-      return new Response(null, { status: 200 });
+      return new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } });
     });
 
     telegrams.length = 0;

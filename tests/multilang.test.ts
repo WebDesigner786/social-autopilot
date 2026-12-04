@@ -835,7 +835,11 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     expect(summaryText).toContain('Voiceover: AI-generated (text-to-speech).');
     expect(summaryText).toMatch(/\[media\]\(https:\/\/[^)]+\/media\/[^)]+\/ur\/[^)]+\.mp4\)/);
     expect(draftsTelegram).toContain('Final captions (posted after approval):');
-    expect(draftsTelegram).toMatch(/▶ instagram \(UR\) — video\nMedia: https:\/\/\S+\/ur\/vertical\.mp4/);
+    expect(draftsTelegram).toMatch(/▶ instagram \(UR\) — video\nMedia: https:\/\/\S+\/ur\/vertical\.[0-9a-f]{12}\.mp4/);
+    // Every hosted video/card URL in drafts.json is content-addressed (never a reusable fixed path)
+    const draftsJson = await readFile(draftsPath, 'utf8');
+    expect(draftsJson).not.toMatch(/\/media\/[^"]+\/(?:vertical|landscape)\.mp4"/);
+    expect(draftsJson).toMatch(/\/media\/[^"]+\/ur\/vertical\.[0-9a-f]{12}\.mp4"/);
 
     // 2. Publish Wave 1 -> records formats[platform]["video:<lang>"] = "ok" and queues Wave 2
     const publishedPayloads: Array<{ platform: PlatformName; payload: PlatformPostPayload }> = [];
@@ -877,9 +881,9 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     const fbPayload = publishedPayloads.find((p) => p.platform === 'facebook')!.payload;
     const igPayload = publishedPayloads.find((p) => p.platform === 'instagram')!.payload;
 
-    expect(liPayload.landscapeVideo?.publicUrl).toContain('/media/wasooli/en/landscape.mp4');
-    expect(fbPayload.landscapeVideo?.publicUrl).toContain('/media/wasooli/ur/landscape.mp4');
-    expect(igPayload.verticalVideo?.publicUrl).toContain('/media/wasooli/ur/vertical.mp4');
+    expect(liPayload.landscapeVideo?.publicUrl).toMatch(/\/media\/wasooli\/en\/landscape\.[0-9a-f]{12}\.mp4$/);
+    expect(fbPayload.landscapeVideo?.publicUrl).toMatch(/\/media\/wasooli\/ur\/landscape\.[0-9a-f]{12}\.mp4$/);
+    expect(igPayload.verticalVideo?.publicUrl).toMatch(/\/media\/wasooli\/ur\/vertical\.[0-9a-f]{12}\.mp4$/);
     // Localized captions: Facebook & Instagram receive Roman-Urdu text for 'ur', LinkedIn receives English for 'en'
     expect(fbPayload.text).toBe(prep1.drafts.items[0]!.copy.facebookRomanUrdu);
     expect(igPayload.text).toBe(prep1.drafts.items[0]!.copy.instagramRomanUrdu);
@@ -958,8 +962,8 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     // LinkedIn is NOT re-posted; Facebook & Instagram post English Wave 2!
     expect(publishedPayloads.map((p) => p.platform)).toEqual(['facebook', 'instagram']);
     expect(publishedPayloads[0]!.payload.text).toBe(prep2.drafts.items[0]!.copy.facebook);
-    expect(publishedPayloads[0]!.payload.landscapeVideo?.publicUrl).toContain(
-      '/media/wasooli/en/landscape.mp4',
+    expect(publishedPayloads[0]!.payload.landscapeVideo?.publicUrl).toMatch(
+      /\/media\/wasooli\/en\/landscape\.[0-9a-f]{12}\.mp4$/,
     );
 
     const stateAfterWave2 = await loadState(statePath);
@@ -1020,9 +1024,9 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
       publicBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
     });
 
-    expect(stage.copiedMedia.sort()).toEqual(['en/vertical.mp4', 'ur/vertical.mp4']);
-    expect(stage.hostedUrls.media['ur/vertical.mp4']).toBe(
-      'https://webdesigner786.github.io/social-autopilot/media/wasooli/ur/vertical.mp4',
+    expect(stage.copiedMedia.sort()).toEqual(['en/vertical.9ac847e42d5c.mp4', 'ur/vertical.7c283f112977.mp4']);
+    expect(stage.hostedUrls.media['ur/vertical.7c283f112977.mp4']).toBe(
+      'https://webdesigner786.github.io/social-autopilot/media/wasooli/ur/vertical.7c283f112977.mp4',
     );
 
     // Repos with pending Wave-2 queue items must NOT be pruned even if announced >30 days ago

@@ -182,7 +182,12 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
     `Repo: ${notice.repoFullName}`,
     `Title: ${notice.cardTitle}`,
     `Tagline: ${notice.cardTagline}`,
+    '',
+    notice.dryRun
+      ? '⚠️ DRY RUN: media was rendered but NOT published. Every media link below is a placeholder for the file this run WOULD publish and will not open (404). It is never an older video.'
+      : 'Media links point to the exact files rendered in this run (content-hashed). They are published to gh-pages right after this message and open within a few minutes.',
   ];
+  const mediaLabel = notice.dryRun ? 'Media (placeholder, not published)' : 'Media';
 
   if (notice.variantSchedule && notice.variantSchedule.length > 0) {
     lines.push('', 'Variants & Schedule:');
@@ -197,7 +202,7 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
       const fbPart = v.fallbackNote ? ` — ${v.fallbackNote}` : '';
       lines.push(`- ${v.lang.toUpperCase()} (${v.status}${modePart}): ${nowPart}${laterPart}${fbPart}`);
       if (v.videoUrl) {
-        lines.push(`  Video: ${v.videoUrl}`);
+        lines.push(`  ${notice.dryRun ? 'Video (placeholder, not published)' : 'Video'}: ${v.videoUrl}`);
       }
     }
   }
@@ -209,7 +214,7 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
       lines.push(
         '',
         `▶ ${c.platform}${c.lang ? ` (${c.lang.toUpperCase()})` : ''} — ${c.format}${c.enabled ? '' : ' [platform disabled]'}`,
-        ...(c.mediaUrl ? [`Media: ${c.mediaUrl}`] : []),
+        ...(c.mediaUrl ? [`${mediaLabel}: ${c.mediaUrl}`] : []),
         body,
       );
     }
@@ -219,8 +224,8 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
 
   lines.push(
     '',
-    `Portrait card: ${notice.portraitUrl}`,
-    `Landscape card: ${notice.landscapeUrl}`,
+    `${notice.dryRun ? 'Portrait card (placeholder)' : 'Portrait card'}: ${notice.portraitUrl}`,
+    `${notice.dryRun ? 'Landscape card (placeholder)' : 'Landscape card'}: ${notice.landscapeUrl}`,
   );
 
   if (notice.runUrl) {

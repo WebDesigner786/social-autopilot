@@ -1,3 +1,4 @@
+import { versionHostedMediaUrls } from './media-version.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import {
@@ -515,6 +516,12 @@ export function formatPrepareStepSummary(
   if (drafts.forcedRepo) {
     lines.push(`- **Forced repository:** \`${drafts.forcedRepo}\``);
   }
+  lines.push(
+    '',
+    drafts.dryRun
+      ? '> ⚠️ **DRY RUN: media was rendered but NOT published.** Every video/card link on this page is a placeholder for the content-hashed file this run *would* publish and will return 404. It can never show an older render.'
+      : '> Media links are content-hashed (`name.<sha256-12>.ext`) and point to exactly the files rendered in this run. The prepare job publishes them to gh-pages and waits until GitHub Pages serves matching sha256 before you approve.',
+  );
 
   if (drafts.items.length === 0) {
     lines.push('', 'No new eligible repositories, pending retries, or due second-wave posts found. Publish job will be skipped.');
@@ -594,7 +601,10 @@ export function formatPrepareStepSummary(
         if (meta?.videos?.landscape) links.push(`[landscape](${meta.videos.landscape.publicUrl})`);
         if (meta?.videos?.teaser) links.push(`[teaser](${meta.videos.teaser.publicUrl})`);
         const noteStr = s.fallbackNote ? `_${s.fallbackNote}_` : '';
-        const videoCell = [...links, noteStr].filter(Boolean).join(' · ') || '_Cards / Carousel_';
+        const videoCell =
+          [...links, ...(links.length > 0 && drafts.dryRun ? ['_placeholder links, not published (dry run)_'] : []), noteStr]
+            .filter(Boolean)
+            .join(' · ') || '_Cards / Carousel_';
         lines.push(`| **${s.lang.toUpperCase()}** | ${statusCell} | ${nowCell} | ${laterCell} | ${videoCell} |`);
       }
     }
@@ -610,7 +620,7 @@ export function formatPrepareStepSummary(
       for (const c of finalCaptions) {
         lines.push(
           '',
-          `**${c.platform}** (${c.lang?.toUpperCase() ?? '—'}) · format \`${c.format}\`${c.enabled ? '' : ' · _platform disabled (ENABLE flag false)_'}${c.mediaUrl ? ` · [media](${c.mediaUrl})` : ''} · ${c.caption.length} chars`,
+          `**${c.platform}** (${c.lang?.toUpperCase() ?? '—'}) · format \`${c.format}\`${c.enabled ? '' : ' · _platform disabled (ENABLE flag false)_'}${c.mediaUrl ? ` · [${drafts.dryRun ? 'media placeholder, not published' : 'media'}](${c.mediaUrl})` : ''} · ${c.caption.length} chars`,
           '',
           '```text',
           c.caption,
@@ -1369,7 +1379,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           ? 'gemini'
           : undefined;
 
-    items.push({
+    const draftItem: DraftItem = {
       selectionReason: target.selectionReason,
       repo: {
         id: repo.id,
@@ -1440,7 +1450,14 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         variants: variantMetaMap,
       },
       alreadySucceededPlatforms,
-    });
+    };
+    // Content-addressed media URLs: each link can only resolve to the file rendered in THIS run
+    // (404 until published, never an older file at the same path, and no stale CDN cache).
+    const versioned = await versionHostedMediaUrls(draftItem, videoBaseUrl);
+    if (versioned.rewritten.size > 0) {
+      log(`[media-version] ${versioned.rewritten.size} hosted media URL(s) pinned to content hashes for "${repo.name}".`);
+    }
+    items.push(versioned.item);
   }
 
   const drafts: DraftsFile = {

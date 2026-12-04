@@ -160,11 +160,12 @@ describe('GitHub Pages media hosting & auto-prune (src/media-host.ts)', () => {
       publicBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
     });
 
-    expect(stage.copiedCards).toEqual(['portrait.jpg']);
-    expect(stage.copiedMedia).toEqual(['vertical.mp4']);
+    // Videos/images are published content-addressed: <stem>.<sha256[0:12]><ext>
+    expect(stage.copiedCards).toEqual(['portrait.e3b1eab3adc6.jpg']);
+    expect(stage.copiedMedia).toEqual(['vertical.225e2e71f696.mp4']);
     expect(stage.prunedRepos.map((r) => r.slug)).toEqual(['old-repo']);
-    expect(stage.hostedUrls.media['vertical.mp4']).toBe(
-      'https://webdesigner786.github.io/social-autopilot/media/wasooli/vertical.mp4',
+    expect(stage.hostedUrls.media['vertical.225e2e71f696.mp4']).toBe(
+      'https://webdesigner786.github.io/social-autopilot/media/wasooli/vertical.225e2e71f696.mp4',
     );
     await expect(access(path.join(targetTree, '.nojekyll'))).resolves.toBeUndefined();
     await expect(access(path.join(targetTree, 'cards', 'old-repo'))).rejects.toThrow();

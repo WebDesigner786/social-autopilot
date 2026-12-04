@@ -1,3 +1,4 @@
+import { contentAddressedFileName, isContentAddressable, sha256File } from './media-version.js';
 import { execFile as execFileCallback } from 'node:child_process';
 import {
   access,
@@ -313,8 +314,12 @@ async function copyDirectoryChecked(
       );
     }
     await mkdir(destDir, { recursive: true });
-    await copyFile(srcFile, path.join(destDir, entry.name));
-    const relPath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+    // Videos/images are published content-addressed (`vertical.<sha12>.mp4`), matching the URLs prepare wrote
+    const hostedName = isContentAddressable(entry.name)
+      ? contentAddressedFileName(entry.name, await sha256File(srcFile))
+      : entry.name;
+    await copyFile(srcFile, path.join(destDir, hostedName));
+    const relPath = relPrefix ? `${relPrefix}/${hostedName}` : hostedName;
     filesCopied.push(relPath);
     totalBytes += info.size;
   }

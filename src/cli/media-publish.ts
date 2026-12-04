@@ -1,5 +1,8 @@
+import { formatMediaNotReadyError, waitForMediaUrls } from '../media-ready.js';
+import { parseContentHash } from '../media-version.js';
 import {
   getCardsDir,
+  getMediaReadyTimeoutSeconds,
   getCardsRepo,
   getMediaDir,
   getQueueFilePath,
@@ -76,6 +79,26 @@ async function main(): Promise<void> {
   });
 
   console.log(JSON.stringify(result, null, 2));
+
+  // Wait until GitHub Pages serves exactly the files rendered in this run (sha256 in the URL), so the
+  // approval page / Telegram links work and a failed Pages deploy fails here instead of at post time.
+  if (!result.dryRun) {
+    const urls = [...Object.values(result.stage.hostedUrls.media), ...Object.values(result.stage.hostedUrls.cards)].filter(
+      (u) => parseContentHash(u) !== undefined,
+    );
+    if (urls.length > 0) {
+      const ready = await waitForMediaUrls(urls, {
+        timeoutMs: getMediaReadyTimeoutSeconds() * 1000,
+        logger: (m) => console.error(m),
+      });
+      if (!ready.ok) {
+        throw new Error(formatMediaNotReadyError('gh-pages', ready));
+      }
+      console.error(
+        `[media-ready] All ${urls.length} published media file(s) are live with matching sha256 after ${Math.round(ready.waitedMs / 1000)}s.`,
+      );
+    }
+  }
 }
 
 main().catch((error: unknown) => {

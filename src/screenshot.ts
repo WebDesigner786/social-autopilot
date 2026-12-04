@@ -401,6 +401,77 @@ const DEFAULT_AVATAR_CANDIDATES = [
   'brand/avatar.webp',
 ] as const;
 
+export interface BrandAvatarResolution {
+  bytes: Buffer | null;
+  source: 'local-file' | 'github-avatar' | 'monogram-fallback';
+  /** Resolved local path or GitHub avatar URL when loaded */
+  detail?: string;
+  /** Clear explanation when falling back to monogram initials */
+  reason?: string;
+}
+
+/**
+ * Loads the personal brand avatar from a local file (`BRAND_AVATAR_PATH` or `brand/avatar.{png,jpg,jpeg,webp}`),
+ * or fetches the GitHub profile avatar when `allowNetwork` is true, returning exact provenance and
+ * a clear fallback reason whenever it falls back to monogram initials.
+ */
+export async function loadBrandAvatarWithSource(options: {
+  avatarPath?: string;
+  githubUsername?: string;
+  allowNetwork?: boolean;
+  fetchFn?: FetchLike;
+} = {}): Promise<BrandAvatarResolution> {
+  const candidates = options.avatarPath
+    ? [options.avatarPath, ...DEFAULT_AVATAR_CANDIDATES]
+    : [...DEFAULT_AVATAR_CANDIDATES];
+
+  for (const candidate of candidates) {
+    try {
+      const resolved = path.resolve(candidate);
+      const bytes = await readFile(resolved);
+      if (bytes.byteLength > 0) {
+        return { bytes, source: 'local-file', detail: resolved };
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+
+  let networkFailureReason: string | undefined;
+  if (options.allowNetwork) {
+    const username = options.githubUsername?.trim() || DEFAULT_GITHUB_USERNAME;
+    const url = `https://avatars.githubusercontent.com/${encodeURIComponent(username)}?s=160`;
+    const fetchFn = options.fetchFn ?? fetch;
+    try {
+      const response = await fetchFn(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (response.ok) {
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.byteLength > 0) {
+          return { bytes, source: 'github-avatar', detail: url };
+        }
+        networkFailureReason = `GitHub avatar fetch (${url}) returned empty body`;
+      } else {
+        networkFailureReason = `GitHub avatar fetch (${url}) returned HTTP ${response.status}`;
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      networkFailureReason = `GitHub avatar fetch (${url}) failed (${msg.slice(0, 140)})`;
+    }
+  }
+
+  const localHint = options.avatarPath
+    ? `BRAND_AVATAR_PATH="${options.avatarPath}" and default brand/avatar.* not found`
+    : 'BRAND_AVATAR_PATH unset and no brand/avatar.{png,jpg,jpeg,webp} found';
+  const reason = options.allowNetwork
+    ? `${localHint}; ${networkFailureReason ?? 'GitHub avatar unavailable'}`
+    : `${localHint}; GitHub avatar fetch disabled (allowNetwork=false)`;
+
+  return { bytes: null, source: 'monogram-fallback', reason };
+}
+
 /**
  * Loads the personal brand avatar from a local file (if present) or optionally
  * fetches the GitHub profile avatar for the brand owner. Returns null cleanly on miss.
@@ -411,42 +482,6 @@ export async function loadBrandAvatar(options: {
   allowNetwork?: boolean;
   fetchFn?: FetchLike;
 } = {}): Promise<Buffer | null> {
-  const candidates = options.avatarPath
-    ? [options.avatarPath, ...DEFAULT_AVATAR_CANDIDATES]
-    : [...DEFAULT_AVATAR_CANDIDATES];
-
-  for (const candidate of candidates) {
-    try {
-      const bytes = await readFile(path.resolve(candidate));
-      if (bytes.byteLength > 0) {
-        return bytes;
-      }
-    } catch {
-      // Try next candidate
-    }
-  }
-
-  if (options.allowNetwork) {
-    const username = options.githubUsername?.trim() || DEFAULT_GITHUB_USERNAME;
-    const fetchFn = options.fetchFn ?? fetch;
-    try {
-      const response = await fetchFn(
-        `https://avatars.githubusercontent.com/${encodeURIComponent(username)}?s=160`,
-        {
-          headers: { 'User-Agent': USER_AGENT },
-          signal: AbortSignal.timeout(5_000),
-        },
-      );
-      if (response.ok) {
-        const bytes = Buffer.from(await response.arrayBuffer());
-        if (bytes.byteLength > 0) {
-          return bytes;
-        }
-      }
-    } catch {
-      // Fall back to initials avatar cleanly
-    }
-  }
-
-  return null;
+  const res = await loadBrandAvatarWithSource(options);
+  return res.bytes;
 }

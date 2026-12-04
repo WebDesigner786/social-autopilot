@@ -219,8 +219,12 @@ Generates a grounded 30–45 second spoken video narration script + shot list (`
   # Re-synthesize audio and re-anchor captions from the approved script in media/wasooli/<lang>/voice.json without calling Gemini for a script
   npm run voice -- wasooli --lang ur --reuse-script
 
-  # Measure caption cue drift against ffmpeg silencedetect speech segments (flags > 300ms)
-  npm run voice:sync-check -- wasooli
+  # Measure caption cue drift against ffmpeg silencedetect speech segments (flags > 300ms); pass --lang en or --lang ur to target a single variant
+  DRY_RUN=false npm run voice:sync-check -- wasooli --lang en
+  DRY_RUN=false npm run voice:sync-check -- wasooli --lang ur
+
+  # Preflight-check GEMINI_MODEL, GEMINI_FALLBACK_MODEL, and GEMINI_TTS_MODEL via models.get (never logs GEMINI_API_KEY)
+  npm run models:check
 
   # Preview script and estimated shot timings without calling TTS, writing cache, or running ffmpeg
   DRY_RUN=true npm run voice -- wasooli
@@ -259,7 +263,7 @@ Renders ready-to-upload H.264/AAC videos (`< 100 MB`) entirely with free tools (
   npm run video:diagnose -- wasooli
   ```
   - **Template-fallback TTS guard & final-retry model switch:** On the final script validation retry, `generateNarrationScript` switches to `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash` by default). If a language script still falls back to `template` and `FORCE_TEMPLATE_VIDEO` is not `true`, both `npm run voice` and `npm run video` skip TTS synthesis and video rendering for that language rather than spending TTS quota on a skipped video.
-  - On GitHub Actions, trigger **Actions → Render Project Video → Run workflow** (`.github/workflows/video.yml`), which installs `ffmpeg`, `fonts-dejavu-core`, and Playwright Chromium, renders all 3 cuts in ~2–4 minutes (`timeout-minutes: 20` safety cap), and uploads them as downloadable workflow artifacts (7-day retention).
+  - On GitHub Actions, trigger **Actions → Render Project Video → Run workflow** (`.github/workflows/video.yml`), which optionally preflight-checks Gemini models (`check_models=true` → `npm run models:check`), verifies `ffmpeg` was built with `libass`/`libfribidi`/`libharfbuzz` and bundled `assets/fonts/NotoNaskhArabic.ttf`, installs Playwright Chromium, renders all 3 cuts (`timeout-minutes: 30`, default `MAX_GEMINI_TTS_CALLS_PER_RUN=2`), runs `video:diagnose` (summary), `video:preview`, and `DRY_RUN=false voice:sync-check`, appends per-stage elapsed timings (`capture`, `voice`, `compose`, `export`) to the job summary, and uploads videos, captions, and `media/<repo>/preview/*.jpg` + `preview.json` as downloadable workflow artifacts (7-day retention).
 - **Honest Limit — Talking-Head AI Avatars:**
   - Free CPU-only GitHub Actions runners cannot generate photorealistic AI talking-head avatars. See [docs/avatar-lane.md](docs/avatar-lane.md) for the full explanation and how to drop a manually-recorded clip (`media/<repo>/avatar.mp4` or `--avatar-clip`) into the built-in PiP hook later.
 

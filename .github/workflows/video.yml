@@ -37,6 +37,11 @@ on:
         required: false
         type: boolean
         default: false
+      check_models:
+        description: 'Query Gemini models.get for GEMINI_MODEL, GEMINI_FALLBACK_MODEL, and GEMINI_TTS_MODEL before rendering'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: social-autopilot-video-${{ inputs.repo }}
@@ -66,7 +71,7 @@ jobs:
     needs: gate
     if: ${{ needs.gate.outputs.enabled == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -84,6 +89,27 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Check configured Gemini models (models.get)
+        if: ${{ inputs.check_models == true }}
+        run: |
+          set +e
+          MODELS_OUTPUT="$(npm run models:check 2>&1)"
+          MODELS_EXIT=$?
+          set -e
+          echo "$MODELS_OUTPUT"
+          {
+            echo "#### Gemini Model Availability Check (\`models.get\`, exit=${MODELS_EXIT})"
+            echo '```text'
+            echo "$MODELS_OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$MODELS_EXIT"
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || '' }}
+          GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
+
       - name: Ensure ffmpeg and caption fonts are installed
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
@@ -94,6 +120,27 @@ jobs:
             sudo apt-get install -y --no-install-recommends fonts-dejavu-core
           fi
           ffmpeg -version | head -n 2
+          echo "--- ffmpeg buildconf ---"
+          BUILDCONF="$(ffmpeg -hide_banner -buildconf)"
+          echo "$BUILDCONF"
+          MISSING=""
+          for feat in --enable-libass --enable-libfribidi --enable-libharfbuzz; do
+            if ! echo "$BUILDCONF" | grep -q -- "$feat"; then
+              MISSING="${MISSING} ${feat}"
+            fi
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::ffmpeg is missing required Urdu/ASS shaping capabilities:${MISSING}. Install an ffmpeg build compiled with libass, libfribidi, and libharfbuzz before rendering."
+            exit 1
+          fi
+          echo "Verified ffmpeg capabilities: libass, libfribidi, libharfbuzz are enabled."
+          FONT_PATH="${PWD}/assets/fonts/NotoNaskhArabic.ttf"
+          if [ ! -s "$FONT_PATH" ]; then
+            echo "::error::Bundled Urdu font missing or empty at ${FONT_PATH}."
+            exit 1
+          fi
+          ls -lh "$FONT_PATH"
+          echo "Bundled Urdu font directory (${PWD}/assets/fonts) is passed directly to ffmpeg libass via ass=filename='<ass>':fontsdir='<repo>/assets/fonts' (no system Urdu fonts required)."
 
       - name: Install Playwright Chromium for live site video capture
         if: ${{ inputs.dry_run != true && inputs.skip_capture != true }}
@@ -101,6 +148,7 @@ jobs:
 
       - name: Render vertical, landscape, and 15s teaser videos
         run: |
+          set -o pipefail
           ARGS=("${{ inputs.repo }}" "--lang" "${{ inputs.voice_lang }}")
           if [ "${{ inputs.skip_capture }}" = "true" ]; then
             ARGS+=("--no-capture")
@@ -108,7 +156,16 @@ jobs:
           if [ "${{ inputs.force_voice }}" = "true" ]; then
             ARGS+=("--force-voice")
           fi
-          npm run video -- "${ARGS[@]}"
+          npm run video -- "${ARGS[@]}" | tee /tmp/video-render.log
+          TIMINGS="$(awk '/^=== Stage Timings ===/{flag=1} flag{print; if (/^- total:/) flag=0}' /tmp/video-render.log || true)"
+          if [ -n "$TIMINGS" ]; then
+            {
+              echo "#### Render Stage Timings (\`${{ inputs.repo }}\`)"
+              echo '```text'
+              echo "$TIMINGS"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           FORCE_VOICE: ${{ inputs.force_voice }}
@@ -118,6 +175,7 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || '' }}
           FORCE_TEMPLATE_VIDEO: ${{ vars.FORCE_TEMPLATE_VIDEO || 'false' }}
+          BRAND_AVATAR_PATH: ${{ vars.BRAND_AVATAR_PATH || '' }}
           VOICE_LANG: ${{ inputs.voice_lang || vars.VOICE_LANG || 'en' }}
           VOICE_PROVIDER: ${{ vars.VOICE_PROVIDER || 'auto' }}
           VOICE_PROVIDER_EN: ${{ vars.VOICE_PROVIDER_EN || '' }}
@@ -130,11 +188,41 @@ jobs:
           CAPTION_ALIGN: ${{ vars.CAPTION_ALIGN || 'silencedetect' }}
           URDU_CAPTION_SCRIPT: ${{ vars.URDU_CAPTION_SCRIPT || 'auto' }}
           MAX_TTS_CALLS_PER_RUN: ${{ vars.MAX_TTS_CALLS_PER_RUN || '4' }}
-          MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '1' }}
+          MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '2' }}
           MEDIA_DIR: media
+
+      - name: Run video diagnostics (video:diagnose)
+        if: ${{ inputs.dry_run != true }}
+        continue-on-error: true
+        env:
+          DRY_RUN: 'false'
+          MEDIA_DIR: media
+        run: |
+          set +e
+          DIAG_OUTPUT="$(npm run video:diagnose -- "${{ inputs.repo }}" 2>&1)"
+          DIAG_EXIT=$?
+          set -e
+          echo "$DIAG_OUTPUT"
+          {
+            echo "#### Video Diagnostics (\`video:diagnose\`, exit=${DIAG_EXIT})"
+            echo '```text'
+            echo "$DIAG_OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$DIAG_EXIT"
+
+      - name: Generate video preview contact sheets (video:preview)
+        if: ${{ inputs.dry_run != true }}
+        env:
+          DRY_RUN: 'false'
+          MEDIA_DIR: media
+        run: DRY_RUN=false npm run video:preview -- "${{ inputs.repo }}"
 
       - name: Check caption sync drift and summarize rendered video artifacts
         if: ${{ inputs.dry_run != true }}
+        env:
+          DRY_RUN: 'false'
+          MEDIA_DIR: media
         run: |
           {
             echo "### Rendered Video Assets for \`${{ inputs.repo }}\`"
@@ -179,6 +267,8 @@ jobs:
             media/${{ inputs.repo }}/*/caption.txt
             media/${{ inputs.repo }}/*/caption.json
             media/${{ inputs.repo }}/*/video.json
+            media/${{ inputs.repo }}/preview/*.jpg
+            media/${{ inputs.repo }}/preview/preview.json
           retention-days: 7
           if-no-files-found: error
 

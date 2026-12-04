@@ -23,7 +23,7 @@ import { h } from './card-templates.js';
 import { redactErrorMessage } from './redact.js';
 import {
   checkRobotsTxtAllowed,
-  loadBrandAvatar,
+  loadBrandAvatarWithSource,
   validateOwnedScreenshotTarget,
 } from './screenshot.js';
 import type { FetchLike } from './github.js';
@@ -3169,6 +3169,15 @@ export interface RenderRepoVideosResult {
   };
   musicTrack?: string;
   avatarClipUsed: boolean;
+  /** Outro avatar resolution source (local-file | github-avatar | monogram-fallback) */
+  avatarSource?: 'local-file' | 'github-avatar' | 'monogram-fallback';
+  /** Elapsed wall-clock stage timings in milliseconds (capture, compose, export, total) */
+  stageTimings?: {
+    captureMs: number;
+    composeMs: number;
+    exportMs: number;
+    totalMs: number;
+  };
   vertical: RenderedVideoArtifact;
   landscape: RenderedVideoArtifact;
   teaser: RenderedVideoArtifact;
@@ -3481,9 +3490,11 @@ export async function renderRepoVideos(
   );
 
   const workDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-video-'));
+  const renderStartMs = Date.now();
 
   try {
     // 1. Live Playwright capture (owned deployments only) or reuse pre-captured recordings / fallback
+    const captureStartMs = Date.now();
     let capture: LiveCaptureResult;
     if (options.preCapturedLiveSite) {
       capture = options.preCapturedLiveSite;
@@ -3517,23 +3528,34 @@ export async function renderRepoVideos(
         onProgress: options.onProgress,
       });
     }
+    const captureMs = options.preCapturedLiveSite ? 0 : Date.now() - captureStartMs;
 
-    // 2. Derive project palette & load personal brand avatar
-    const [palette, avatarBytes] = await Promise.all([
+    // 2. Derive project palette & load personal brand avatar (always logging resolution / fallback)
+    const composeStartMs = Date.now();
+    const [palette, avatarRes] = await Promise.all([
       deriveProjectPalette({
         repoName: slug,
         language: input.brief.techStack[0] ?? null,
         screenshotBytes: capture.desktopScreenshot,
       }),
-      loadBrandAvatar({
+      loadBrandAvatarWithSource({
         avatarPath: options.avatarPath,
         githubUsername: options.allowedOwner,
         allowNetwork: options.fetchAvatarFromGitHub ?? false,
         fetchFn: options.fetchFn,
       }),
     ]);
-    const avatarDataUri = await prepareAvatarDataUri(avatarBytes);
+    const avatarDataUri = await prepareAvatarDataUri(avatarRes.bytes);
     const monogram = generateMonogram(DEFAULT_AUTHOR_NAME);
+    if (avatarRes.source === 'local-file') {
+      options.onProgress?.(`Outro avatar: loaded local image from ${avatarRes.detail}`);
+    } else if (avatarRes.source === 'github-avatar') {
+      options.onProgress?.(`Outro avatar: fetched GitHub avatar (${avatarRes.detail})`);
+    } else {
+      options.onProgress?.(
+        `Outro avatar: falling back to monogram "${monogram}" (${avatarRes.reason ?? 'no avatar available'})`,
+      );
+    }
 
     // 3. Render caption-safe, zero-ellipsis intro & outro plates via Satori + Sharp
     options.onProgress?.('Rendering caption-safe intro, outro, and slide graphics...');
@@ -3835,7 +3857,10 @@ export async function renderRepoVideos(
       }
     }
 
+    const composeMs = Date.now() - composeStartMs;
+
     // 6. Export 15-second Teaser Cut
+    const exportStartMs = Date.now();
     options.onProgress?.('Exporting 15s vertical teaser cut...');
     const measuredVertSec = parseFfmpegDurationMs(vertRes.stderr)
       ? (parseFfmpegDurationMs(vertRes.stderr)! / 1000)
@@ -3864,6 +3889,12 @@ export async function renderRepoVideos(
         );
       }
     }
+
+    const exportMs = Date.now() - exportStartMs;
+    const totalMs = Date.now() - renderStartMs;
+    options.onProgress?.(
+      `Stage timings: capture=${(captureMs / 1000).toFixed(1)}s compose=${(composeMs / 1000).toFixed(1)}s export=${(exportMs / 1000).toFixed(1)}s total=${(totalMs / 1000).toFixed(1)}s`,
+    );
 
     const result: RenderRepoVideosResult = {
       dryRun: false,
@@ -3902,6 +3933,13 @@ export async function renderRepoVideos(
       },
       musicTrack: musicPath ? path.basename(musicPath) : undefined,
       avatarClipUsed: Boolean(avatarClipPath),
+      avatarSource: avatarRes.source,
+      stageTimings: {
+        captureMs,
+        composeMs,
+        exportMs,
+        totalMs,
+      },
       vertical: {
         kind: 'vertical',
         path: verticalPath,

@@ -1075,9 +1075,26 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
 
     const videoYml = await readFile(path.resolve('.github/workflows/video.yml'), 'utf8');
     expect(videoYml).toContain('- all');
+    expect(videoYml).toContain('check_models:');
+    expect(videoYml).toContain('npm run models:check');
+    expect(videoYml).toContain('ffmpeg -hide_banner -buildconf');
+    expect(videoYml).toContain('--enable-libass');
+    expect(videoYml).toContain('--enable-libfribidi');
+    expect(videoYml).toContain('--enable-libharfbuzz');
+    expect(videoYml).toContain('NotoNaskhArabic.ttf');
+    expect(videoYml).toContain('fontsdir=');
     expect(videoYml).toContain('MAX_TTS_CALLS_PER_RUN:');
+    expect(videoYml).toContain("MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '2' }}");
+    expect(videoYml).toContain('BRAND_AVATAR_PATH:');
     expect(videoYml).toContain('URDU_CAPTION_SCRIPT:');
-    expect(videoYml).toContain('timeout-minutes: 20');
+    expect(videoYml).toContain('timeout-minutes: 30');
+    expect(videoYml).toContain('=== Stage Timings ===');
+    expect(videoYml).toContain('npm run video:diagnose --');
+    expect(videoYml).toContain('continue-on-error: true');
+    expect(videoYml).toContain('DRY_RUN=false npm run video:preview --');
+    expect(videoYml).toContain("DRY_RUN: 'false'");
+    expect(videoYml).toContain('media/${{ inputs.repo }}/preview/*.jpg');
+    expect(videoYml).toContain('media/${{ inputs.repo }}/preview/preview.json');
   });
 
   it('records scriptSource="template" in drafts.json, allows cards, blocks video render/publish without FORCE_TEMPLATE_VIDEO=true, and warns in summary + Telegram', async () => {

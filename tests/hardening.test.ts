@@ -320,9 +320,10 @@ describe('workflow hardening audit (.github/workflows/*.yml)', () => {
 
     for (const file of files) {
       const content = await readFile(path.join(workflowsDir, file), 'utf8');
+      const expectedTimeout = file === 'video.yml' ? 'timeout-minutes: 30' : 'timeout-minutes: 20';
       expect(content, `${file} missing AUTOPILOT_ENABLED kill switch`).toContain('AUTOPILOT_ENABLED');
       expect(content, `${file} missing concurrency group`).toContain('concurrency:');
-      expect(content, `${file} missing 20-minute timeout`).toContain('timeout-minutes: 20');
+      expect(content, `${file} missing ${expectedTimeout}`).toContain(expectedTimeout);
       expect(content, `${file} missing failure issue reporter`).toContain('npm run report:failure');
       expect(content, `${file} must not use broad git add -A or git add .`).not.toMatch(/git add\s+(?:-A|--all|\.)\b/);
     }

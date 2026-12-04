@@ -367,8 +367,14 @@ async function main(): Promise<void> {
 
   const preparedVariants: PreparedVariant[] = [];
   const runVoiceProvenances: VoiceProvenance[] = [];
+  const cliStartMs = Date.now();
+  let totalVoiceMs = 0;
+  let totalCaptureMs = 0;
+  let totalComposeMs = 0;
+  let totalExportMs = 0;
 
   for (const language of languages) {
+    const variantVoiceStartMs = Date.now();
     const variantSubdir: VariantLang = normalizeVariantLang(language);
     const approvedCheck = await tryReuseApprovedVoiceover({
       mediaDir,
@@ -386,8 +392,10 @@ async function main(): Promise<void> {
 
     if (approvedCheck.reuse) {
       const meta = approvedCheck.metadata;
+      const elapsedVoiceMs = Date.now() - variantVoiceStartMs;
+      totalVoiceMs += elapsedVoiceMs;
       console.error(
-        `[video:${variantSubdir}] reusing approved voiceover (${approvedCheck.audioPath}, provider=${meta.provider}, voice=${meta.voice}, duration=${(meta.durationMs / 1000).toFixed(1)}s)`,
+        `[video:${variantSubdir}] reusing approved voiceover (${approvedCheck.audioPath}, provider=${meta.provider}, voice=${meta.voice}, duration=${(meta.durationMs / 1000).toFixed(1)}s, elapsed=${(elapsedVoiceMs / 1000).toFixed(1)}s)`,
       );
       const voiceProvenance = buildVoiceProvenance(meta);
       runVoiceProvenances.push(voiceProvenance);
@@ -480,6 +488,9 @@ async function main(): Promise<void> {
     });
 
     const voiceProvenance = buildVoiceProvenance(voiceRes.metadata);
+    const elapsedVoiceMs = Date.now() - variantVoiceStartMs;
+    totalVoiceMs += elapsedVoiceMs;
+    console.error(`[video:${variantSubdir}] voice stage completed in ${(elapsedVoiceMs / 1000).toFixed(1)}s`);
     runVoiceProvenances.push(voiceProvenance);
     preparedVariants.push({
       language,
@@ -499,6 +510,7 @@ async function main(): Promise<void> {
   let sharedCaptureDir: string | null = null;
   let preCapturedLiveSite: LiveCaptureResult | undefined;
   if (!dryRun && !args.skipCapture && homepageUrl && preparedVariants.length > 1) {
+    const sharedCaptureStartMs = Date.now();
     const maxNarrationSec = preparedVariants.reduce(
       (max, v) => Math.max(max, v.durationMs / 1000),
       30,
@@ -516,6 +528,9 @@ async function main(): Promise<void> {
       ffmpegPath,
       onProgress: (msg) => console.error(`[capture] ${msg}`),
     });
+    const sharedCaptureMs = Date.now() - sharedCaptureStartMs;
+    totalCaptureMs += sharedCaptureMs;
+    console.error(`[capture] shared capture stage completed in ${(sharedCaptureMs / 1000).toFixed(1)}s`);
   }
 
   try {
@@ -565,9 +580,15 @@ async function main(): Promise<void> {
         },
       );
 
+      if (videoRes.stageTimings) {
+        totalCaptureMs += videoRes.stageTimings.captureMs;
+        totalComposeMs += videoRes.stageTimings.composeMs;
+        totalExportMs += videoRes.stageTimings.exportMs;
+      }
+
       console.log(`\n=== Video Render Summary: ${fullName} [${variantSubdir}] ===`);
       console.log(
-        `Mode: ${videoRes.dryRun ? 'DRY_RUN' : 'RENDERED'} | Language: ${videoRes.language} | Captions: ${videoRes.captionScriptMode} | Capture: ${videoRes.captureMode} | Music: ${videoRes.musicTrack ?? 'none'} | Avatar Clip: ${videoRes.avatarClipUsed ? 'yes' : 'no'}`,
+        `Mode: ${videoRes.dryRun ? 'DRY_RUN' : 'RENDERED'} | Language: ${videoRes.language} | Captions: ${videoRes.captionScriptMode} | Capture: ${videoRes.captureMode} | Music: ${videoRes.musicTrack ?? 'none'} | Avatar: ${videoRes.avatarSource ?? 'n/a'} | Avatar Clip: ${videoRes.avatarClipUsed ? 'yes' : 'no'}`,
       );
       if (videoRes.captionFallbackReason) {
         console.log(`Caption Note: ${videoRes.captionFallbackReason}`);
@@ -588,6 +609,14 @@ async function main(): Promise<void> {
       console.log(`Captions: ${videoRes.verticalAssPath} | ${videoRes.landscapeAssPath}`);
       console.log(`Manifest: ${videoRes.manifestPath}`);
     }
+
+    const totalWallMs = Date.now() - cliStartMs;
+    console.log('\n=== Stage Timings ===');
+    console.log(`- capture: ${(totalCaptureMs / 1000).toFixed(1)}s`);
+    console.log(`- voice:   ${(totalVoiceMs / 1000).toFixed(1)}s`);
+    console.log(`- compose: ${(totalComposeMs / 1000).toFixed(1)}s`);
+    console.log(`- export:  ${(totalExportMs / 1000).toFixed(1)}s`);
+    console.log(`- total:   ${(totalWallMs / 1000).toFixed(1)}s`);
 
     console.log(`\n${formatVoiceProvenanceSummary(runVoiceProvenances)}`);
   } finally {

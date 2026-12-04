@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectBrief } from '../src/brief.js';
 import { deriveProjectPalette } from '../src/card.js';
+import { loadBrandAvatarWithSource } from '../src/screenshot.js';
 import { buildFallbackScript } from '../src/script.js';
 import {
   analyzeFrameBufferForBlank,
@@ -1334,5 +1335,120 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
         deviceTypes: ['phone'],
       }),
     ).not.toThrow();
+  });
+
+  it('resolves outro avatar explicitly across local file, GitHub avatar fetch, and monogram fallback with clear reasons', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-avatar-res-'));
+    tempDirs.push(dir);
+    const avatarPng = await sharp({
+      create: { width: 32, height: 32, channels: 4, background: { r: 20, g: 120, b: 220, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const localAvatarPath = path.join(dir, 'avatar.png');
+    await writeFile(localAvatarPath, avatarPng);
+
+    // 1. Explicit BRAND_AVATAR_PATH -> local-file
+    const fromLocal = await loadBrandAvatarWithSource({
+      avatarPath: localAvatarPath,
+      allowNetwork: false,
+    });
+    expect(fromLocal.source).toBe('local-file');
+    expect(fromLocal.bytes).toBeTruthy();
+    expect(fromLocal.detail).toContain('avatar.png');
+
+    // 2. No local file + GitHub fetch enabled (200 image) -> github-avatar
+    const fromGitHub = await loadBrandAvatarWithSource({
+      avatarPath: path.join(dir, 'missing.png'),
+      githubUsername: 'WebDesigner786',
+      allowNetwork: true,
+      fetchFn: vi.fn<typeof fetch>(async () =>
+        new Response(new Uint8Array(avatarPng), {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    });
+    expect(fromGitHub.source).toBe('github-avatar');
+    expect(fromGitHub.bytes).toBeTruthy();
+    expect(fromGitHub.detail).toContain('avatars.githubusercontent.com/WebDesigner786');
+
+    // 3. GitHub fetch HTTP error -> monogram-fallback with explicit reason
+    const fromHttpFailure = await loadBrandAvatarWithSource({
+      avatarPath: path.join(dir, 'missing.png'),
+      githubUsername: 'WebDesigner786',
+      allowNetwork: true,
+      fetchFn: vi.fn<typeof fetch>(async () => new Response('not found', { status: 404 })),
+    });
+    expect(fromHttpFailure.source).toBe('monogram-fallback');
+    expect(fromHttpFailure.bytes).toBeNull();
+    expect(fromHttpFailure.reason).toContain('HTTP 404');
+
+    // 4. GitHub fetch disabled -> monogram-fallback explaining why
+    const fromDisabled = await loadBrandAvatarWithSource({
+      avatarPath: path.join(dir, 'missing.png'),
+      githubUsername: 'WebDesigner786',
+      allowNetwork: false,
+    });
+    expect(fromDisabled.source).toBe('monogram-fallback');
+    expect(fromDisabled.bytes).toBeNull();
+    expect(fromDisabled.reason).toContain('fetch disabled');
+  });
+
+  it('logs explicit outro avatar fallback and records stageTimings in renderRepoVideos output and video.json', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-stage-timings-'));
+    tempDirs.push(dir);
+    const mediaDir = path.join(dir, 'media');
+    const cardsDir = path.join(dir, 'cards');
+    const audioPath = path.join(dir, 'voice.mp3');
+    await writeFile(audioPath, Buffer.from('ID3-fake-mp3'));
+    const script = buildFallbackScript({
+      repoName: 'wasooli',
+      homepageUrl: 'https://wasooli-gold.vercel.app',
+      brief: SAMPLE_BRIEF,
+      language: 'en',
+    });
+    const words = estimateWordTimestamps(script.spokenScript, 32_000);
+    const logs: string[] = [];
+    const mockFfmpeg: CommandRunner = vi.fn(async (_cmd, args) => {
+      const outPath = args[args.length - 1]!;
+      await writeFile(outPath, Buffer.from('ftypmp4-mock-video-bytes'));
+      return { stdout: '', stderr: 'Duration: 00:00:34.65' };
+    });
+
+    const result = await renderRepoVideos(
+      {
+        repoName: 'wasooli',
+        repoOwner: 'WebDesigner786',
+        homepageUrl: null,
+        brief: SAMPLE_BRIEF,
+        script,
+        voiceoverPath: audioPath,
+        durationMs: 32_000,
+        words,
+      },
+      {
+        mediaDir,
+        cardsDir,
+        dryRun: false,
+        skipCapture: true,
+        fetchAvatarFromGitHub: false,
+        runCommand: mockFfmpeg,
+        onProgress: (msg) => logs.push(msg),
+      },
+    );
+
+    expect(result.avatarSource).toBe('monogram-fallback');
+    expect(result.stageTimings).toBeDefined();
+    expect(result.stageTimings!.captureMs).toBeGreaterThanOrEqual(0);
+    expect(result.stageTimings!.composeMs).toBeGreaterThanOrEqual(0);
+    expect(result.stageTimings!.exportMs).toBeGreaterThanOrEqual(0);
+    expect(result.stageTimings!.totalMs).toBeGreaterThanOrEqual(0);
+    expect(logs.some((line) => line.includes('Outro avatar: falling back to monogram "MA"'))).toBe(true);
+    expect(logs.some((line) => line.includes('Stage timings: capture='))).toBe(true);
+
+    const manifest = JSON.parse(await readFile(result.manifestPath, 'utf8'));
+    expect(manifest.avatarSource).toBe('monogram-fallback');
+    expect(manifest.stageTimings).toEqual(result.stageTimings);
   });
 });

@@ -23,6 +23,7 @@
     "video": "tsx src/cli/video.ts",
     "video:preview": "tsx src/cli/video-preview.ts",
     "video:diagnose": "tsx src/cli/video-diagnose.ts",
+    "models:check": "tsx src/cli/models-check.ts",
     "media:publish": "tsx src/cli/media-publish.ts",
     "run:prepare": "tsx src/run.ts prepare",
     "run:publish": "tsx src/run.ts publish",

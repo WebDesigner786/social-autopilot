@@ -53,6 +53,10 @@ Everything else (model IDs, variables and secret names, approved scripts, measur
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.
 
 ## Current state / next step
-`main` is at `9fcf112` ("chore: harden cloud video workflow"), pushed. **Next: the first cloud render of `video.yml`**
-(wasooli, `voice_lang=all`, `check_models=true`). It is still pending. Then review its artifacts against the
-checks in handoff section 8.1 before setting `RENDER_VIDEOS=true`.
+As of 2026-12-04: cloud video render verified (pinned approved scripts in `brand/approved-scripts/`, no mixed-script Urdu),
+`RENDER_VIDEOS=true` set. Phase B GitHub dry-runs passed (queue, cancel, failure Issue, keepalive, token checks) except the
+announce dry-run, which waits at the `production` approval gate (only the user approves). Phase C done: media-URL readiness
+guard (`src/media-ready.ts`), AI voiceover disclosure (`AI_VOICEOVER_DISCLOSURE`), final captions + video links in approval
+previews. **Next: GATE 1** - user creates a throwaway repo, then live tests one platform at a time
+(Facebook -> LinkedIn -> Instagram) with temporary `POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`,
+`MAX_POSTS_PER_PLATFORM_PER_DAY=3`. See docs/handoff.md section 9.

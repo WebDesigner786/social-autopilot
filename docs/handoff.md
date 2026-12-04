@@ -124,14 +124,33 @@ npm run typecheck && npm test
 
 ## 6. CURRENT PROGRESS & STATE
 
-**Git:** `main` at commit `223a9f7` ("feat: video quality, script validation, voice reuse and diagnostics", 23 files, pushed) on top of `a9dd906` (stop tracking media), `374444c` (script resilience), `9ae4239` (voice provenance, slideshow, product-first briefs).
-**Uncommitted (Antigravity's latest hardening pass, local only):** `.github/workflows/video.yml` changes; new `src/models-check.ts`, `src/cli/models-check.ts`, `tests/models-check.test.ts`, `tests/voice-sync-check.test.ts`; edits to `src/cli/voice-sync-check.ts`, `src/screenshot.ts` (`loadBrandAvatarWithSource`), `src/video.ts`, `src/cli/video.ts`, `package.json`, `README.md`, `tests/hardening.test.ts`, `tests/video.test.ts`, `tests/multilang.test.ts`. 252/252 tests, typecheck 0.
+**Updated 2026-12-04 (Claude Code session).** Commits on `main` (all pushed): `c459bbc` docs (CLAUDE.md + this handoff), `023ee25` pinned approved scripts + mixed-script Urdu validator, `bdea6a5` media-URL readiness guard, `1300ce1` AI voiceover disclosure, `21660b6` final captions + video links in approval previews. 281/281 tests, typecheck 0.
 
-**video.yml (hardened) — behavior summary:** inputs `repo`, `voice_lang` (all/en/ur/roman-ur), `skip_capture`, `force_voice`, `dry_run`, `publish_gh_pages`, `check_models`. Jobs: gate (AUTOPILOT_ENABLED) → render-video (timeout 30 min) → notify-failure (Issue + Telegram). Steps: checkout → Node 20 → `npm ci` → optional `models:check` → ffmpeg + fonts-dejavu install with fail-fast on missing libass/fribidi/harfbuzz and font-file check → Playwright Chromium → render (tee to /tmp/video-render.log, stage timings to step summary) → caption sync check (`DRY_RUN: 'false'`, per-lang) → `video:diagnose` (continue-on-error, appended to summary) → `video:preview` → optional gh-pages publish → upload artifacts (vertical/landscape/teaser mp4, voice.mp3/json, captions, ass, caption.txt/json, video.json, preview jpgs + preview.json; 7-day retention). Env includes `BRAND_AVATAR_PATH`, `GEMINI_FALLBACK_MODEL`, `FORCE_TEMPLATE_VIDEO`, `MAX_GEMINI_TTS_CALLS_PER_RUN` (default 2).
+**Phase A - video readiness: DONE.**
+- First cloud render (run 47396757555) passed every pipeline check, but Gemini regenerated the scripts and the Urdu hook contained the mixed-script word "کلients". Fixed by pinning the approved scripts (`brand/approved-scripts/wasooli/{en,ur}.json`, used locally and in CI, bypass with `--regen-script` / `--regen`) and rejecting Latin letters glued to Urdu letters (plus non-whitelisted standalone Latin words) in Urdu spoken text.
+- Second cloud render (run 47410398153): `[script:en|ur] using pinned approved script`, 0 Gemini script calls, cloud scripts byte-identical to the pins, 0 mixed tokens in any Urdu caption/spoken file, gemini-tts Charon, Fallback: no, EN 133 WPM / UR 160 WPM, total render 176 s (job 4m56s), avatar github-avatar, diagnose Overall PASS, no Urdu font warnings. Contact sheets: no gray padding, no caption overlap, Urdu RTL correct.
+- English outro measured with ffmpeg signalstats: full-brightness outro card for ~2.4 s (28.7-31.1 s), identical to Urdu (33.0-35.4 s); the dim contact-sheet frames were sampling artefacts. No fix needed.
+- `RENDER_VIDEOS=true` repo variable set 2026-12-04.
 
-**Evidence caveat:** contact sheets attached with the final batch (en/ur-vertical, teaser) still show gray area inside the phone mockup — these are from the pre-fix render (the user later said vertical is fine and final local diagnose passed with 0.03% gray). The cloud run will re-verify; also visually confirm at least one vertical frame from the artifact.
+**Phase B - GitHub dry-runs:**
+| Check | Result |
+|---|---|
+| queue:status (local) | PASS - queue empty |
+| queue.yml dry_run=true | PASS - dryRun true, 0 executions, no state change |
+| cancel_queue_item dry_run=true repo=wasooli | PASS - matched 0 items |
+| cancel on a real entry | PASS - tested locally on a scratch QUEUE_FILE (dry-run match + real cancel -> status cancelled); state/queue.json untouched |
+| failure Issue + Telegram | PASS - two deliberate harmless failures (cancel_queue_item with neither id nor repo) updated the single "Autopilot failed" Issue #1 with a Recent Failed Runs list; Telegram secrets present (masked) but delivery is not logged - user to confirm receipt; Issue #1 closed afterwards |
+| keepalive | PASS - recent activity, no commit |
+| linkedin-token-check | PASS - ok, 55 days remaining |
+| meta-token-check | PASS - ok, 85 days remaining (expires 2027-02-27) |
+| announce.yml dry_run=true repo=wasooli | prepare PASS; publish waits at the `production` approval gate. Only the user approves (Claude Code's approval attempt was correctly blocked). Re-triggered on `21660b6` as run 47418061196 |
 
-**Last command given to the user (not yet reported back):** the commit + cloud-render block in section 7. Its output (run id, step summary, artifact) is the first thing to review.
+**Phase C - pre-publish safety: DONE.**
+1. Media-URL guard (`src/media-ready.ts`, wired into `runPublish`): before an enabled Facebook/Instagram/LinkedIn publisher is called (not in dry-run), every hosted media URL in the payload must return 200/206 with an image/* or video/* content type; polls every 15 s up to `MEDIA_READY_TIMEOUT_SECONDS` (default 300). On timeout the API is not called and the platform is recorded as a retryable failure. Previously only the Wave-2 queue did a one-shot check.
+2. AI voiceover disclosure (`src/disclosure.ts`): video posts only (FB video, IG Reel, LinkedIn video) end with "Voiceover: AI-generated (text-to-speech)."; variable `AI_VOICEOVER_DISCLOSURE` (true default / false / custom text), passed in announce.yml and queue.yml.
+3. Approval previews (`src/final-caption.ts`): the prepare run summary and the Telegram "Drafts ready" message list per Wave-1 platform/lang the primary format, the hosted video/card link, and the exact caption the publisher will send.
+
+**Still open from section 8:** Telegram delivery of failure alerts to be confirmed by the user; caption sync drift numbers only on the run page; `brand/voice.md` personalization; optional cleanup items (stray secrets, gh-pages clutter, Node 24 action bump).
 
 ---
 
@@ -216,14 +235,12 @@ Write after seeing the cloud log; likely candidates: Urdu captions not rendering
 
 ## 9. NEXT STEPS & LEFTOVER TASKS (in order; one checkpoint at a time)
 
-1. **Run the block in 7.1** (commit "chore: harden cloud video workflow", push, trigger `video.yml` for wasooli with `check_models=true`). Ask the user for: terminal output screenshot (run id, `gh run view` result, `find ~/cloud-video`, the grep lines). If the secret-scan trips, ask which file (never the secret).
-2. **Review the cloud artifact:** have the user open `~/cloud-video` previews (en/ur vertical contact sheets, one vertical frame at ~12 s) and describe/send them; check items in section 8.1; have the user play the cloud MP4s and describe voice/Urdu captions.
-3. If good → `gh variable set RENDER_VIDEOS -R WebDesigner786/social-autopilot --body true`. If not → write a targeted Antigravity prompt (7.6).
-4. **Step 7 dry-runs on GitHub:** announce for wasooli (dry run), queue:status, queue dry-run, cancel-queue-item test, failure-Issue test, keepalive, linkedin/meta token-check runs. (Details/prompts: Appendix A section 9.)
-5. **Step 8 real publishing tests on a throwaway repo** with relaxed variables (`POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`, `MAX_POSTS_PER_PLATFORM_PER_DAY=3`), one platform at a time: Facebook → LinkedIn → Instagram. Never post Wasooli.
-6. **Step 9 go-live:** `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true`, `RENDER_VIDEOS=true`, keep approval mode, restore normal window/limits, watch 3–5 announcements.
-7. **Step 10 extras:** backfill queue for ~21 repos, weekly digest, release posts, auto-publish validator, Phase 14 (Bluesky/Mastodon/Threads/Dev.to + reply drafts; prompts 7.25 in Appendix A), optional Phase 15 X (7.26), Phase 13 (7.24).
-8. **Step 11 polish:** Whisper alignment, Jummah-aware scheduling, third wave, Actions Node 24 bump, cleanup of stray secrets/gh-pages clutter.
+1. **User approves the announce dry-run** (run 47418061196, `production` gate) and checks that the run summary shows "Final Captions To Be Posted Now" with video links. Confirm Telegram received the "Drafts ready (DRY RUN)" and the two "Autopilot failed" test messages.
+2. **GATE 1 (user go needed):** user creates a throwaway public repo (description, README > 300 chars, Website URL on a deployment host, e.g. a tiny Vercel/GitHub Pages site). Temporarily set `POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`, `MAX_POSTS_PER_PLATFORM_PER_DAY=3`.
+3. **Phase D live tests, one platform at a time** (only that `ENABLE_*` true): Facebook -> LinkedIn -> Instagram. announce.yml `dry_run=false repo=<throwaway>`, user approves, user checks the post (and the Wave-2 post ~1-2 h later via queue.yml), then user deletes test posts. Never Wasooli. Afterwards restore `19:00-21:30`, `60`, `1` (or delete the overrides).
+4. **GATE 2 (user go needed):** set `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true` for real; keep approval mode.
+5. **Phase E extras** (each behind a default-false flag, tests, dry-run verified, nothing posted): backfill plan (counts first, never Wasooli), weekly digest, release posts, auto-publish validator, Phase 14 modules (Bluesky/Mastodon/Threads/Dev.to drafts, engagement-reply drafts to Telegram, analytics), Phase 15 X (paid - skip unless asked).
+6. Polish: Whisper alignment (optional), Jummah-aware scheduling, Actions Node 24 bump, cleanup of stray secrets/gh-pages clutter.
 
 ---
 

@@ -1,0 +1,67 @@
+1
+00:00:00,000 --> 00:00:01,681
+I built a dedicated environment
+
+2
+00:00:01,703 --> 00:00:03,142
+to test automated deployment
+
+3
+00:00:03,164 --> 00:00:03,659
+workflows.
+
+4
+00:00:04,734 --> 00:00:06,721
+Manual verification of automated
+
+5
+00:00:06,747 --> 00:00:08,758
+deployment pipelines and live URL
+
+6
+00:00:08,784 --> 00:00:10,508
+integration usually lacks a
+
+7
+00:00:10,534 --> 00:00:12,370
+dedicated testing environment.
+
+8
+00:00:12,826 --> 00:00:14,635
+This project provides a minimal
+
+9
+00:00:14,659 --> 00:00:16,407
+static landing page and project
+
+10
+00:00:16,431 --> 00:00:18,338
+documentation to verify automated
+
+11
+00:00:18,362 --> 00:00:19,757
+deployment pipelines and
+
+12
+00:00:19,781 --> 00:00:20,793
+repository checks.
+
+13
+00:00:21,475 --> 00:00:23,353
+Built using HTML and deployed
+
+14
+00:00:23,381 --> 00:00:25,399
+on Vercel to satisfy repository
+
+15
+00:00:25,427 --> 00:00:27,013
+validation requirements.
+
+16
+00:00:27,661 --> 00:00:29,369
+Check out the live project
+
+17
+00:00:29,398 --> 00:00:31,540
+on my portfolio at m-abdullah.me.

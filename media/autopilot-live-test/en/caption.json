@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "repoName": "autopilot-live-test",
+  "language": "en",
+  "captionScriptMode": "english",
+  "spokenScript": "I built a dedicated environment to test automated deployment workflows. Manual verification of automated deployment pipelines and live URL integration usually lacks a dedicated testing environment. This project provides a minimal static landing page and project documentation to verify automated deployment pipelines and repository checks. Built using HTML and deployed on Vercel to satisfy repository validation requirements. Check out the live project on my portfolio at m-abdullah.me.",
+  "captionScript": "I built a dedicated environment to test automated deployment workflows. Manual verification of automated deployment pipelines and live URL integration usually lacks a dedicated testing environment. This project provides a minimal static landing page and project documentation to verify automated deployment pipelines and repository checks. Built using HTML and deployed on Vercel to satisfy repository validation requirements. Check out the live project on my portfolio at m-abdullah.me.",
+  "platforms": {
+    "linkedin": "I built a temporary throwaway test repository to verify automated deployment workflows, repository metadata checks, and live URL integration.\n\nAs a BSCS student at NUST SEECS building full-stack projects, manual verification of CI/CD pipelines requires dedicated testing environments. This project provides a minimal static landing page and documentation to test automated deployment workflows.\n\nThe tech stack consists of HTML and the deployment is handled via Vercel. Everything is set up specifically for testing automated deployment pipelines and repository checks.\n\nhttps://autopilot-live-test.vercel.app",
+    "facebook": "I built a temporary throwaway test repository called autopilot-live-test to verify automated deployment workflows, repository metadata checks, and live URL integration. As a BSCS student at NUST SEECS, I needed a dedicated testing environment. It provides a minimal static HTML landing page deployed via Vercel to test CI/CD pipelines.\n\nhttps://autopilot-live-test.vercel.app",
+    "instagram": "I built a temporary throwaway test repository to verify automated deployment workflows and repository metadata checks. Featuring a minimal static HTML landing page deployed via Vercel for testing CI/CD pipelines.\n\nCheck out the link in bio for more details.\n\n#HTML #Vercel #WebDevelopment #Developer #OpenSource #Testing",
+    "x": "I built a temporary test repository to verify automated deployment workflows and repository metadata checks using HTML and Vercel. https://autopilot-live-test.vercel.app",
+    "youtube": "I built a temporary throwaway test repository called autopilot-live-test to verify automated deployment workflows, repository metadata checks, and live URL integration. As a BSCS student at NUST SEECS, I needed a dedicated testing environment. It provides a minimal static HTML landing page deployed via Vercel to test CI/CD pipelines.\n\nhttps://autopilot-live-test.vercel.app"
+  }
+}

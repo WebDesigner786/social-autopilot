@@ -1,0 +1,83 @@
+1
+00:00:00,000 --> 00:00:01,997
+Kia ap ko automated deployment
+
+2
+00:00:02,026 --> 00:00:03,877
+test karne mein mushkil hoti
+
+3
+00:00:03,906 --> 00:00:04,123
+hai?
+
+4
+00:00:05,317 --> 00:00:07,596
+Developers ko automated deployment
+
+5
+00:00:07,624 --> 00:00:09,859
+workflows aur live URL integration
+
+6
+00:00:09,887 --> 00:00:11,415
+ki tasdeeq ke liye مخصوص
+
+7
+00:00:11,443 --> 00:00:13,324
+testing mahol ki zarorat hoti
+
+8
+00:00:13,352 --> 00:00:13,570
+hai.
+
+9
+00:00:14,309 --> 00:00:16,069
+Autopilot Live Test kam se
+
+10
+00:00:16,099 --> 00:00:17,934
+kam static landing page aur
+
+11
+00:00:17,964 --> 00:00:20,037
+project documentation faraham
+
+12
+00:00:20,067 --> 00:00:21,798
+karta hai taake automated
+
+13
+00:00:21,828 --> 00:00:23,528
+deployment pipelines aur
+
+14
+00:00:23,558 --> 00:00:25,541
+repository checks ko test aur
+
+15
+00:00:25,571 --> 00:00:26,844
+verify kiya ja sake.
+
+16
+00:00:27,533 --> 00:00:29,343
+Yeh project HTML technology ka
+
+17
+00:00:29,369 --> 00:00:31,114
+istemal karte hue banaya gaya
+
+18
+00:00:31,140 --> 00:00:31,340
+hai.
+
+19
+00:00:32,202 --> 00:00:34,211
+Mukamal tafseelaat aur mera
+
+20
+00:00:34,243 --> 00:00:36,012
+portfolio dekhne ke liye
+
+21
+00:00:36,044 --> 00:00:38,260
+m-abdullah.me mulahiza karein.

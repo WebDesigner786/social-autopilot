@@ -1,0 +1,1446 @@
+{
+  "version": 1,
+  "repoName": "autopilot-live-test",
+  "variantSubdir": "ur",
+  "generatedAt": "2026-12-04T21:30:31.606Z",
+  "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/ur/voice.mp3",
+  "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/ur/captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "ur",
+  "rate": "-8%",
+  "pitch": "+0Hz",
+  "spokenTextHash": "edf98e129be93d44ad248b90",
+  "briefHash": "d7b3b20b7c520283ef06e444",
+  "scriptSource": "gemini",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 38260,
+  "timingSource": "silencedetect",
+  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.45s after 5 adaptive attempts; 4 silences detected) and distributed words by character weight.",
+  "cacheHit": false,
+  "cacheKey": "c12671185b8a7b000922a4d8",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "speechSegmentCount": 5,
+  "ttsSpokenText": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟\nڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔\nAutopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکےُ۔\nیہ پراجیکٹ ایچ ٹی ایم ایل ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔\nمکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے ایم عبداللہ ڈاٹ ایم ای ملاحظہ کریں۔",
+  "script": {
+    "language": "ur",
+    "hook": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟",
+    "problem": "ڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
+    "whatItDoes": "Autopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکے۔",
+    "proofDetail": "یہ پراجیکٹ HTML ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔",
+    "callToAction": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+    "fullScript": "Kia ap ko automated deployment test karne mein mushkil hoti hai? Developers ko automated deployment workflows aur live URL integration ki tasdeeq ke liye مخصوص testing mahol ki zarorat hoti hai. Autopilot Live Test kam se kam static landing page aur project documentation faraham karta hai taake automated deployment pipelines aur repository checks ko test aur verify kiya ja sake. Yeh project HTML technology ka istemal karte hue banaya gaya hai. Mukamal tafseelaat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+    "spokenScript": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟ ڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔ Autopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکےُ۔ یہ پراجیکٹ HTML ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔ مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+    "captionScript": "Kia ap ko automated deployment test karne mein mushkil hoti hai? Developers ko automated deployment workflows aur live URL integration ki tasdeeq ke liye مخصوص testing mahol ki zarorat hoti hai. Autopilot Live Test kam se kam static landing page aur project documentation faraham karta hai taake automated deployment pipelines aur repository checks ko test aur verify kiya ja sake. Yeh project HTML technology ka istemal karte hue banaya gaya hai. Mukamal tafseelaat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+    "estimatedDurationSec": 32.6,
+    "shots": [
+      {
+        "text": "Kia ap ko automated deployment test karne mein mushkil hoti hai?",
+        "spokenText": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟",
+        "startHint": 0,
+        "screenAction": "Show title text over a code editor background"
+      },
+      {
+        "text": "Developers ko automated deployment workflows aur live URL integration ki tasdeeq ke liye مخصوص testing mahol ki zarorat hoti hai.",
+        "spokenText": "ڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
+        "startHint": 4,
+        "screenAction": "Highlight problem description on screen"
+      },
+      {
+        "text": "Autopilot Live Test kam se kam static landing page aur project documentation faraham karta hai taake automated deployment pipelines aur repository checks ko test aur verify kiya ja sake.",
+        "spokenText": "Autopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکےُ۔",
+        "startHint": 12,
+        "screenAction": "Show static landing page UI preview"
+      },
+      {
+        "text": "Yeh project HTML technology ka istemal karte hue banaya gaya hai.",
+        "spokenText": "یہ پراجیکٹ HTML ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔",
+        "startHint": 21,
+        "screenAction": "Display tech stack details"
+      },
+      {
+        "text": "Mukamal tafseelaat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+        "spokenText": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+        "startHint": 28,
+        "screenAction": "Show browser with m-abdullah.me portfolio link"
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Kia ap ko automated deployment test karne mein mushkil hoti hai?",
+      "spokenText": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟",
+      "startHint": 0,
+      "screenAction": "Show title text over a code editor background",
+      "startMs": 0,
+      "endMs": 4123,
+      "startSec": 0,
+      "endSec": 4.12
+    },
+    {
+      "text": "Developers ko automated deployment workflows aur live URL integration ki tasdeeq ke liye مخصوص testing mahol ki zarorat hoti hai.",
+      "spokenText": "ڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
+      "startHint": 4,
+      "screenAction": "Highlight problem description on screen",
+      "startMs": 5317,
+      "endMs": 13570,
+      "startSec": 5.32,
+      "endSec": 13.57
+    },
+    {
+      "text": "Autopilot Live Test kam se kam static landing page aur project documentation faraham karta hai taake automated deployment pipelines aur repository checks ko test aur verify kiya ja sake.",
+      "spokenText": "Autopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکےُ۔",
+      "startHint": 12,
+      "screenAction": "Show static landing page UI preview",
+      "startMs": 14309,
+      "endMs": 26844,
+      "startSec": 14.31,
+      "endSec": 26.84
+    },
+    {
+      "text": "Yeh project HTML technology ka istemal karte hue banaya gaya hai.",
+      "spokenText": "یہ پراجیکٹ HTML ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔",
+      "startHint": 21,
+      "screenAction": "Display tech stack details",
+      "startMs": 27533,
+      "endMs": 31340,
+      "startSec": 27.53,
+      "endSec": 31.34
+    },
+    {
+      "text": "Mukamal tafseelaat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+      "spokenText": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+      "startHint": 28,
+      "screenAction": "Show browser with m-abdullah.me portfolio link",
+      "startMs": 32202,
+      "endMs": 38260,
+      "startSec": 32.2,
+      "endSec": 38.26
+    }
+  ],
+  "words": [
+    {
+      "word": "Kia",
+      "startMs": 0,
+      "endMs": 217
+    },
+    {
+      "word": "ap",
+      "startMs": 246,
+      "endMs": 391
+    },
+    {
+      "word": "ko",
+      "startMs": 420,
+      "endMs": 565
+    },
+    {
+      "word": "automated",
+      "startMs": 594,
+      "endMs": 1245
+    },
+    {
+      "word": "deployment",
+      "startMs": 1274,
+      "endMs": 1997
+    },
+    {
+      "word": "test",
+      "startMs": 2026,
+      "endMs": 2315
+    },
+    {
+      "word": "karne",
+      "startMs": 2344,
+      "endMs": 2706
+    },
+    {
+      "word": "mein",
+      "startMs": 2735,
+      "endMs": 3024
+    },
+    {
+      "word": "mushkil",
+      "startMs": 3053,
+      "endMs": 3559
+    },
+    {
+      "word": "hoti",
+      "startMs": 3588,
+      "endMs": 3877
+    },
+    {
+      "word": "hai?",
+      "startMs": 3906,
+      "endMs": 4123
+    },
+    {
+      "word": "Developers",
+      "startMs": 5317,
+      "endMs": 6025
+    },
+    {
+      "word": "ko",
+      "startMs": 6053,
+      "endMs": 6195
+    },
+    {
+      "word": "automated",
+      "startMs": 6223,
+      "endMs": 6860
+    },
+    {
+      "word": "deployment",
+      "startMs": 6888,
+      "endMs": 7596
+    },
+    {
+      "word": "workflows",
+      "startMs": 7624,
+      "endMs": 8261
+    },
+    {
+      "word": "aur",
+      "startMs": 8289,
+      "endMs": 8501
+    },
+    {
+      "word": "live",
+      "startMs": 8529,
+      "endMs": 8812
+    },
+    {
+      "word": "URL",
+      "startMs": 8840,
+      "endMs": 9052
+    },
+    {
+      "word": "integration",
+      "startMs": 9080,
+      "endMs": 9859
+    },
+    {
+      "word": "ki",
+      "startMs": 9887,
+      "endMs": 10029
+    },
+    {
+      "word": "tasdeeq",
+      "startMs": 10057,
+      "endMs": 10552
+    },
+    {
+      "word": "ke",
+      "startMs": 10580,
+      "endMs": 10722
+    },
+    {
+      "word": "liye",
+      "startMs": 10750,
+      "endMs": 11033
+    },
+    {
+      "word": "مخصوص",
+      "startMs": 11061,
+      "endMs": 11415
+    },
+    {
+      "word": "testing",
+      "startMs": 11443,
+      "endMs": 11938
+    },
+    {
+      "word": "mahol",
+      "startMs": 11966,
+      "endMs": 12320
+    },
+    {
+      "word": "ki",
+      "startMs": 12348,
+      "endMs": 12490
+    },
+    {
+      "word": "zarorat",
+      "startMs": 12518,
+      "endMs": 13013
+    },
+    {
+      "word": "hoti",
+      "startMs": 13041,
+      "endMs": 13324
+    },
+    {
+      "word": "hai.",
+      "startMs": 13352,
+      "endMs": 13570
+    },
+    {
+      "word": "Autopilot",
+      "startMs": 14309,
+      "endMs": 14980
+    },
+    {
+      "word": "Live",
+      "startMs": 15010,
+      "endMs": 15308
+    },
+    {
+      "word": "Test",
+      "startMs": 15338,
+      "endMs": 15636
+    },
+    {
+      "word": "kam",
+      "startMs": 15666,
+      "endMs": 15890
+    },
+    {
+      "word": "se",
+      "startMs": 15920,
+      "endMs": 16069
+    },
+    {
+      "word": "kam",
+      "startMs": 16099,
+      "endMs": 16323
+    },
+    {
+      "word": "static",
+      "startMs": 16353,
+      "endMs": 16800
+    },
+    {
+      "word": "landing",
+      "startMs": 16830,
+      "endMs": 17352
+    },
+    {
+      "word": "page",
+      "startMs": 17382,
+      "endMs": 17680
+    },
+    {
+      "word": "aur",
+      "startMs": 17710,
+      "endMs": 17934
+    },
+    {
+      "word": "project",
+      "startMs": 17964,
+      "endMs": 18486
+    },
+    {
+      "word": "documentation",
+      "startMs": 18516,
+      "endMs": 19485
+    },
+    {
+      "word": "faraham",
+      "startMs": 19515,
+      "endMs": 20037
+    },
+    {
+      "word": "karta",
+      "startMs": 20067,
+      "endMs": 20440
+    },
+    {
+      "word": "hai",
+      "startMs": 20470,
+      "endMs": 20694
+    },
+    {
+      "word": "taake",
+      "startMs": 20724,
+      "endMs": 21097
+    },
+    {
+      "word": "automated",
+      "startMs": 21127,
+      "endMs": 21798
+    },
+    {
+      "word": "deployment",
+      "startMs": 21828,
+      "endMs": 22573
+    },
+    {
+      "word": "pipelines",
+      "startMs": 22603,
+      "endMs": 23274
+    },
+    {
+      "word": "aur",
+      "startMs": 23304,
+      "endMs": 23528
+    },
+    {
+      "word": "repository",
+      "startMs": 23558,
+      "endMs": 24303
+    },
+    {
+      "word": "checks",
+      "startMs": 24333,
+      "endMs": 24780
+    },
+    {
+      "word": "ko",
+      "startMs": 24810,
+      "endMs": 24959
+    },
+    {
+      "word": "test",
+      "startMs": 24989,
+      "endMs": 25287
+    },
+    {
+      "word": "aur",
+      "startMs": 25317,
+      "endMs": 25541
+    },
+    {
+      "word": "verify",
+      "startMs": 25571,
+      "endMs": 26018
+    },
+    {
+      "word": "kiya",
+      "startMs": 26048,
+      "endMs": 26346
+    },
+    {
+      "word": "ja",
+      "startMs": 26376,
+      "endMs": 26525
+    },
+    {
+      "word": "sake.",
+      "startMs": 26555,
+      "endMs": 26844
+    },
+    {
+      "word": "Yeh",
+      "startMs": 27533,
+      "endMs": 27730
+    },
+    {
+      "word": "project",
+      "startMs": 27756,
+      "endMs": 28215
+    },
+    {
+      "word": "HTML",
+      "startMs": 28241,
+      "endMs": 28504
+    },
+    {
+      "word": "technology",
+      "startMs": 28530,
+      "endMs": 29186
+    },
+    {
+      "word": "ka",
+      "startMs": 29212,
+      "endMs": 29343
+    },
+    {
+      "word": "istemal",
+      "startMs": 29369,
+      "endMs": 29828
+    },
+    {
+      "word": "karte",
+      "startMs": 29854,
+      "endMs": 30182
+    },
+    {
+      "word": "hue",
+      "startMs": 30208,
+      "endMs": 30405
+    },
+    {
+      "word": "banaya",
+      "startMs": 30431,
+      "endMs": 30825
+    },
+    {
+      "word": "gaya",
+      "startMs": 30851,
+      "endMs": 31114
+    },
+    {
+      "word": "hai.",
+      "startMs": 31140,
+      "endMs": 31340
+    },
+    {
+      "word": "Mukamal",
+      "startMs": 32202,
+      "endMs": 32760
+    },
+    {
+      "word": "tafseelaat",
+      "startMs": 32792,
+      "endMs": 33589
+    },
+    {
+      "word": "aur",
+      "startMs": 33621,
+      "endMs": 33860
+    },
+    {
+      "word": "mera",
+      "startMs": 33892,
+      "endMs": 34211
+    },
+    {
+      "word": "portfolio",
+      "startMs": 34243,
+      "endMs": 34960
+    },
+    {
+      "word": "dekhne",
+      "startMs": 34992,
+      "endMs": 35470
+    },
+    {
+      "word": "ke",
+      "startMs": 35502,
+      "endMs": 35661
+    },
+    {
+      "word": "liye",
+      "startMs": 35693,
+      "endMs": 36012
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 36044,
+      "endMs": 37080
+    },
+    {
+      "word": "mulahiza",
+      "startMs": 37112,
+      "endMs": 37750
+    },
+    {
+      "word": "karein.",
+      "startMs": 37782,
+      "endMs": 38260
+    }
+  ],
+  "urduCaptionWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 238
+    },
+    {
+      "word": "آپ",
+      "startMs": 278,
+      "endMs": 437
+    },
+    {
+      "word": "کو",
+      "startMs": 476,
+      "endMs": 635
+    },
+    {
+      "word": "آٹومیটেড",
+      "startMs": 674,
+      "endMs": 1308
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 1348,
+      "endMs": 2220
+    },
+    {
+      "word": "ٹیسٹ",
+      "startMs": 2260,
+      "endMs": 2577
+    },
+    {
+      "word": "کرنے",
+      "startMs": 2617,
+      "endMs": 2934
+    },
+    {
+      "word": "میں",
+      "startMs": 2974,
+      "endMs": 3212
+    },
+    {
+      "word": "مشکل",
+      "startMs": 3252,
+      "endMs": 3569
+    },
+    {
+      "word": "ہوتی",
+      "startMs": 3609,
+      "endMs": 3926
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 3966,
+      "endMs": 4123
+    },
+    {
+      "word": "ڈویلپرز",
+      "startMs": 5317,
+      "endMs": 5847
+    },
+    {
+      "word": "کو",
+      "startMs": 5885,
+      "endMs": 6036
+    },
+    {
+      "word": "آٹومیٹڈ",
+      "startMs": 6074,
+      "endMs": 6604
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 6642,
+      "endMs": 7475
+    },
+    {
+      "word": "ورک",
+      "startMs": 7513,
+      "endMs": 7740
+    },
+    {
+      "word": "فوز",
+      "startMs": 7778,
+      "endMs": 8005
+    },
+    {
+      "word": "اور",
+      "startMs": 8043,
+      "endMs": 8270
+    },
+    {
+      "word": "لائیو",
+      "startMs": 8308,
+      "endMs": 8687
+    },
+    {
+      "word": "یو",
+      "startMs": 8724,
+      "endMs": 8875
+    },
+    {
+      "word": "آر",
+      "startMs": 8913,
+      "endMs": 9064
+    },
+    {
+      "word": "ایل",
+      "startMs": 9102,
+      "endMs": 9329
+    },
+    {
+      "word": "انٹیگریشن",
+      "startMs": 9367,
+      "endMs": 10048
+    },
+    {
+      "word": "کی",
+      "startMs": 10086,
+      "endMs": 10237
+    },
+    {
+      "word": "تصدیق",
+      "startMs": 10275,
+      "endMs": 10654
+    },
+    {
+      "word": "کے",
+      "startMs": 10691,
+      "endMs": 10842
+    },
+    {
+      "word": "لیے",
+      "startMs": 10880,
+      "endMs": 11107
+    },
+    {
+      "word": "مخصوص",
+      "startMs": 11145,
+      "endMs": 11524
+    },
+    {
+      "word": "ٹیسٹنگ",
+      "startMs": 11561,
+      "endMs": 12015
+    },
+    {
+      "word": "ماحول",
+      "startMs": 12053,
+      "endMs": 12432
+    },
+    {
+      "word": "کی",
+      "startMs": 12469,
+      "endMs": 12620
+    },
+    {
+      "word": "ضرورت",
+      "startMs": 12658,
+      "endMs": 13037
+    },
+    {
+      "word": "ہوتی",
+      "startMs": 13074,
+      "endMs": 13377
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 13415,
+      "endMs": 13570
+    },
+    {
+      "word": "Autopilot",
+      "startMs": 14309,
+      "endMs": 15039
+    },
+    {
+      "word": "Live",
+      "startMs": 15080,
+      "endMs": 15405
+    },
+    {
+      "word": "Test",
+      "startMs": 15445,
+      "endMs": 15770
+    },
+    {
+      "word": "کم",
+      "startMs": 15810,
+      "endMs": 15972
+    },
+    {
+      "word": "سے",
+      "startMs": 16013,
+      "endMs": 16175
+    },
+    {
+      "word": "کم",
+      "startMs": 16216,
+      "endMs": 16378
+    },
+    {
+      "word": "اسٹیٹک",
+      "startMs": 16419,
+      "endMs": 16906
+    },
+    {
+      "word": "لینڈنگ",
+      "startMs": 16946,
+      "endMs": 17433
+    },
+    {
+      "word": "پیج",
+      "startMs": 17473,
+      "endMs": 17716
+    },
+    {
+      "word": "اور",
+      "startMs": 17757,
+      "endMs": 18000
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 18041,
+      "endMs": 18609
+    },
+    {
+      "word": "ڈاکومنٹیشن",
+      "startMs": 18649,
+      "endMs": 19460
+    },
+    {
+      "word": "فراہم",
+      "startMs": 19501,
+      "endMs": 19907
+    },
+    {
+      "word": "کرتا",
+      "startMs": 19947,
+      "endMs": 20272
+    },
+    {
+      "word": "ہے",
+      "startMs": 20312,
+      "endMs": 20474
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 20515,
+      "endMs": 20840
+    },
+    {
+      "word": "آٹومیٹڈ",
+      "startMs": 20880,
+      "endMs": 21448
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 21488,
+      "endMs": 22380
+    },
+    {
+      "word": "پائپ",
+      "startMs": 22421,
+      "endMs": 22746
+    },
+    {
+      "word": "لائنز",
+      "startMs": 22786,
+      "endMs": 23192
+    },
+    {
+      "word": "اور",
+      "startMs": 23232,
+      "endMs": 23475
+    },
+    {
+      "word": "ریپوزٹری",
+      "startMs": 23516,
+      "endMs": 24165
+    },
+    {
+      "word": "چیکس",
+      "startMs": 24206,
+      "endMs": 24531
+    },
+    {
+      "word": "کو",
+      "startMs": 24571,
+      "endMs": 24733
+    },
+    {
+      "word": "ٹیسٹ",
+      "startMs": 24774,
+      "endMs": 25099
+    },
+    {
+      "word": "اور",
+      "startMs": 25139,
+      "endMs": 25382
+    },
+    {
+      "word": "وریفائی",
+      "startMs": 25423,
+      "endMs": 25991
+    },
+    {
+      "word": "کیا",
+      "startMs": 26031,
+      "endMs": 26274
+    },
+    {
+      "word": "جا",
+      "startMs": 26315,
+      "endMs": 26477
+    },
+    {
+      "word": "سکےُ۔",
+      "startMs": 26518,
+      "endMs": 26844
+    },
+    {
+      "word": "یہ",
+      "startMs": 27533,
+      "endMs": 27674
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 27709,
+      "endMs": 28203
+    },
+    {
+      "word": "HTML",
+      "startMs": 28238,
+      "endMs": 28520
+    },
+    {
+      "word": "ٹیکنالوجی",
+      "startMs": 28555,
+      "endMs": 29190
+    },
+    {
+      "word": "کا",
+      "startMs": 29225,
+      "endMs": 29366
+    },
+    {
+      "word": "استعمال",
+      "startMs": 29401,
+      "endMs": 29895
+    },
+    {
+      "word": "کرتے",
+      "startMs": 29930,
+      "endMs": 30212
+    },
+    {
+      "word": "ہوئے",
+      "startMs": 30247,
+      "endMs": 30529
+    },
+    {
+      "word": "بنایا",
+      "startMs": 30564,
+      "endMs": 30917
+    },
+    {
+      "word": "گیا",
+      "startMs": 30952,
+      "endMs": 31164
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 31199,
+      "endMs": 31340
+    },
+    {
+      "word": "مکمل",
+      "startMs": 32202,
+      "endMs": 32566
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 32612,
+      "endMs": 33250
+    },
+    {
+      "word": "اور",
+      "startMs": 33295,
+      "endMs": 33568
+    },
+    {
+      "word": "میرا",
+      "startMs": 33614,
+      "endMs": 33978
+    },
+    {
+      "word": "پورٹ",
+      "startMs": 34024,
+      "endMs": 34388
+    },
+    {
+      "word": "فولیو",
+      "startMs": 34434,
+      "endMs": 34889
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 34935,
+      "endMs": 35482
+    },
+    {
+      "word": "کے",
+      "startMs": 35527,
+      "endMs": 35709
+    },
+    {
+      "word": "لیے",
+      "startMs": 35755,
+      "endMs": 36028
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 36074,
+      "endMs": 37258
+    },
+    {
+      "word": "ملاحظہ",
+      "startMs": 37304,
+      "endMs": 37851
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 37896,
+      "endMs": 38260
+    }
+  ],
+  "spokenWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 247
+    },
+    {
+      "word": "آپ",
+      "startMs": 288,
+      "endMs": 453
+    },
+    {
+      "word": "کو",
+      "startMs": 494,
+      "endMs": 659
+    },
+    {
+      "word": "آٹومیটেড",
+      "startMs": 700,
+      "endMs": 1359
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 1400,
+      "endMs": 2306
+    },
+    {
+      "word": "ٹیسٹ",
+      "startMs": 2348,
+      "endMs": 2678
+    },
+    {
+      "word": "کرنے",
+      "startMs": 2719,
+      "endMs": 3049
+    },
+    {
+      "word": "میں",
+      "startMs": 3090,
+      "endMs": 3337
+    },
+    {
+      "word": "مشکل",
+      "startMs": 3378,
+      "endMs": 3708
+    },
+    {
+      "word": "ہوتی",
+      "startMs": 3749,
+      "endMs": 4079
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 4120,
+      "endMs": 4285
+    },
+    {
+      "word": "ڈویلپرز",
+      "startMs": 4548,
+      "endMs": 5125
+    },
+    {
+      "word": "کو",
+      "startMs": 5166,
+      "endMs": 5331
+    },
+    {
+      "word": "آٹومیٹڈ",
+      "startMs": 5372,
+      "endMs": 5949
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 5990,
+      "endMs": 6896
+    },
+    {
+      "word": "ورک",
+      "startMs": 6938,
+      "endMs": 7185
+    },
+    {
+      "word": "فوز",
+      "startMs": 7226,
+      "endMs": 7473
+    },
+    {
+      "word": "اور",
+      "startMs": 7514,
+      "endMs": 7761
+    },
+    {
+      "word": "لائیو",
+      "startMs": 7802,
+      "endMs": 8214
+    },
+    {
+      "word": "یو",
+      "startMs": 8255,
+      "endMs": 8420
+    },
+    {
+      "word": "آر",
+      "startMs": 8461,
+      "endMs": 8626
+    },
+    {
+      "word": "ایل",
+      "startMs": 8667,
+      "endMs": 8914
+    },
+    {
+      "word": "انٹیگریشن",
+      "startMs": 8955,
+      "endMs": 9697
+    },
+    {
+      "word": "کی",
+      "startMs": 9738,
+      "endMs": 9903
+    },
+    {
+      "word": "تصدیق",
+      "startMs": 9944,
+      "endMs": 10356
+    },
+    {
+      "word": "کے",
+      "startMs": 10397,
+      "endMs": 10562
+    },
+    {
+      "word": "لیے",
+      "startMs": 10603,
+      "endMs": 10850
+    },
+    {
+      "word": "مخصوص",
+      "startMs": 10891,
+      "endMs": 11303
+    },
+    {
+      "word": "ٹیسٹنگ",
+      "startMs": 11344,
+      "endMs": 11838
+    },
+    {
+      "word": "ماحول",
+      "startMs": 11880,
+      "endMs": 12292
+    },
+    {
+      "word": "کی",
+      "startMs": 12333,
+      "endMs": 12498
+    },
+    {
+      "word": "ضرورت",
+      "startMs": 12539,
+      "endMs": 12951
+    },
+    {
+      "word": "ہوتی",
+      "startMs": 12992,
+      "endMs": 13322
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 13363,
+      "endMs": 13528
+    },
+    {
+      "word": "Autopilot",
+      "startMs": 13791,
+      "endMs": 14533
+    },
+    {
+      "word": "Live",
+      "startMs": 14574,
+      "endMs": 14904
+    },
+    {
+      "word": "Test",
+      "startMs": 14945,
+      "endMs": 15275
+    },
+    {
+      "word": "کم",
+      "startMs": 15316,
+      "endMs": 15481
+    },
+    {
+      "word": "سے",
+      "startMs": 15522,
+      "endMs": 15687
+    },
+    {
+      "word": "کم",
+      "startMs": 15728,
+      "endMs": 15893
+    },
+    {
+      "word": "اسٹیٹک",
+      "startMs": 15934,
+      "endMs": 16428
+    },
+    {
+      "word": "لینڈنگ",
+      "startMs": 16470,
+      "endMs": 16964
+    },
+    {
+      "word": "پیج",
+      "startMs": 17006,
+      "endMs": 17253
+    },
+    {
+      "word": "اور",
+      "startMs": 17294,
+      "endMs": 17541
+    },
+    {
+      "word": "پروجیکٹ",
+      "startMs": 17582,
+      "endMs": 18159
+    },
+    {
+      "word": "ڈاکومنٹیشن",
+      "startMs": 18200,
+      "endMs": 19024
+    },
+    {
+      "word": "فراہم",
+      "startMs": 19065,
+      "endMs": 19477
+    },
+    {
+      "word": "کرتا",
+      "startMs": 19518,
+      "endMs": 19848
+    },
+    {
+      "word": "ہے",
+      "startMs": 19889,
+      "endMs": 20054
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 20095,
+      "endMs": 20425
+    },
+    {
+      "word": "آٹومیٹڈ",
+      "startMs": 20466,
+      "endMs": 21043
+    },
+    {
+      "word": "ڈیپلائমেন্ট",
+      "startMs": 21084,
+      "endMs": 21990
+    },
+    {
+      "word": "پائپ",
+      "startMs": 22032,
+      "endMs": 22362
+    },
+    {
+      "word": "لائنز",
+      "startMs": 22403,
+      "endMs": 22815
+    },
+    {
+      "word": "اور",
+      "startMs": 22856,
+      "endMs": 23103
+    },
+    {
+      "word": "ریپوزٹری",
+      "startMs": 23144,
+      "endMs": 23803
+    },
+    {
+      "word": "چیکس",
+      "startMs": 23844,
+      "endMs": 24174
+    },
+    {
+      "word": "کو",
+      "startMs": 24215,
+      "endMs": 24380
+    },
+    {
+      "word": "ٹیسٹ",
+      "startMs": 24421,
+      "endMs": 24751
+    },
+    {
+      "word": "اور",
+      "startMs": 24792,
+      "endMs": 25039
+    },
+    {
+      "word": "وریفائی",
+      "startMs": 25080,
+      "endMs": 25657
+    },
+    {
+      "word": "کیا",
+      "startMs": 25698,
+      "endMs": 25945
+    },
+    {
+      "word": "جا",
+      "startMs": 25986,
+      "endMs": 26151
+    },
+    {
+      "word": "سکےُ۔",
+      "startMs": 26192,
+      "endMs": 26522
+    },
+    {
+      "word": "یہ",
+      "startMs": 26785,
+      "endMs": 26950
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 26991,
+      "endMs": 27568
+    },
+    {
+      "word": "ایچ",
+      "startMs": 27609,
+      "endMs": 27856
+    },
+    {
+      "word": "ٹی",
+      "startMs": 27897,
+      "endMs": 28062
+    },
+    {
+      "word": "ایم",
+      "startMs": 28103,
+      "endMs": 28350
+    },
+    {
+      "word": "ایل",
+      "startMs": 28391,
+      "endMs": 28638
+    },
+    {
+      "word": "ٹیکنالوجی",
+      "startMs": 28679,
+      "endMs": 29421
+    },
+    {
+      "word": "کا",
+      "startMs": 29462,
+      "endMs": 29627
+    },
+    {
+      "word": "استعمال",
+      "startMs": 29668,
+      "endMs": 30245
+    },
+    {
+      "word": "کرتے",
+      "startMs": 30286,
+      "endMs": 30616
+    },
+    {
+      "word": "ہوئے",
+      "startMs": 30657,
+      "endMs": 30987
+    },
+    {
+      "word": "بنایا",
+      "startMs": 31028,
+      "endMs": 31440
+    },
+    {
+      "word": "گیا",
+      "startMs": 31481,
+      "endMs": 31728
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 31769,
+      "endMs": 31934
+    },
+    {
+      "word": "مکمل",
+      "startMs": 32197,
+      "endMs": 32527
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 32568,
+      "endMs": 33145
+    },
+    {
+      "word": "اور",
+      "startMs": 33186,
+      "endMs": 33433
+    },
+    {
+      "word": "میرا",
+      "startMs": 33474,
+      "endMs": 33804
+    },
+    {
+      "word": "پورٹ",
+      "startMs": 33845,
+      "endMs": 34175
+    },
+    {
+      "word": "فولیو",
+      "startMs": 34216,
+      "endMs": 34628
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 34669,
+      "endMs": 35163
+    },
+    {
+      "word": "کے",
+      "startMs": 35205,
+      "endMs": 35370
+    },
+    {
+      "word": "لیے",
+      "startMs": 35411,
+      "endMs": 35658
+    },
+    {
+      "word": "ایم",
+      "startMs": 35699,
+      "endMs": 35946
+    },
+    {
+      "word": "عبداللہ",
+      "startMs": 35987,
+      "endMs": 36564
+    },
+    {
+      "word": "ڈاٹ",
+      "startMs": 36605,
+      "endMs": 36852
+    },
+    {
+      "word": "ایم",
+      "startMs": 36893,
+      "endMs": 37140
+    },
+    {
+      "word": "ای",
+      "startMs": 37181,
+      "endMs": 37346
+    },
+    {
+      "word": "ملاحظہ",
+      "startMs": 37387,
+      "endMs": 37881
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 37923,
+      "endMs": 38260
+    }
+  ]
+}

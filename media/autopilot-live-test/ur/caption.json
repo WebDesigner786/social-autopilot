@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "repoName": "autopilot-live-test",
+  "language": "ur",
+  "captionScriptMode": "urdu-script",
+  "spokenScript": "کیا آپ کو آٹومیটেড ڈیپلائমেন্ট ٹیسٹ کرنے میں مشکل ہوتی ہے؟ ڈویلپرز کو آٹومیٹڈ ڈیپلائমেন্ট ورک فوز اور لائیو یو آر ایل انٹیگریشن کی تصدیق کے لیے مخصوص ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔ Autopilot Live Test کم سے کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتا ہے تاکہ آٹومیٹڈ ڈیپلائমেন্ট پائپ لائنز اور ریپوزٹری چیکس کو ٹیسٹ اور وریفائی کیا جا سکےُ۔ یہ پراجیکٹ HTML ٹیکنالوجی کا استعمال کرتے ہوئے بنایا گیا ہے۔ مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+  "captionScript": "Kia ap ko automated deployment test karne mein mushkil hoti hai? Developers ko automated deployment workflows aur live URL integration ki tasdeeq ke liye مخصوص testing mahol ki zarorat hoti hai. Autopilot Live Test kam se kam static landing page aur project documentation faraham karta hai taake automated deployment pipelines aur repository checks ko test aur verify kiya ja sake. Yeh project HTML technology ka istemal karte hue banaya gaya hai. Mukamal tafseelaat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+  "platforms": {
+    "linkedin": "Maine ek temporary throwaway test repository build ki hai jiska maqsad automated deployment workflows, repository metadata checks, aur live URL integration ko verify karna hai. NUST SEECS mein BSCS student hone ke nate, iske zariye maine ek minimal static HTML landing page Vercel par deploy ki hai taake CI/CD pipelines test ho sakein.\n\nhttps://autopilot-live-test.vercel.app",
+    "facebook": "Maine ek temporary throwaway test repository build ki hai jiska maqsad automated deployment workflows, repository metadata checks, aur live URL integration ko verify karna hai. NUST SEECS mein BSCS student hone ke nate, iske zariye maine ek minimal static HTML landing page Vercel par deploy ki hai taake CI/CD pipelines test ho sakein.\n\nhttps://autopilot-live-test.vercel.app",
+    "instagram": "Maine ek temporary throwaway test repository banayi hai jo automated deployment workflows aur repository metadata checks ko verify karne ke liye use hoti hai. Ismein minimal static HTML landing page shamil hai jo Vercel par deployed hai.\n\nPoora project dekhne ke liye link in bio check karein.\n\n#HTML #Vercel #WebDevelopment #Developer #OpenSource #Testing",
+    "x": "Maine ek temporary throwaway test repository build ki hai jiska maqsad automated deployment workflows, repository metadata checks, aur live URL integration ko verify karna hai. NUST SEECS mein BSCS student hone ke nate, iske zariye m... https://autopilot-live-test.vercel.app",
+    "youtube": "Maine ek temporary throwaway test repository build ki hai jiska maqsad automated deployment workflows, repository metadata checks, aur live URL integration ko verify karna hai. NUST SEECS mein BSCS student hone ke nate, iske zariye maine ek minimal static HTML landing page Vercel par deploy ki hai taake CI/CD pipelines test ho sakein.\n\nhttps://autopilot-live-test.vercel.app"
+  }
+}

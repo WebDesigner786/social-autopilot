@@ -1,3 +1,4 @@
+import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -636,6 +637,8 @@ function buildPayloadFromQueueItem(item: QueueItem, caption: string): PlatformPo
 }
 
 export interface ProcessQueueOptions {
+  /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
+  skipRepos?: SkipRepoList;
   queuePath: string;
   statePath: string;
   briefsDir?: string;
@@ -728,13 +731,29 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
 
   const preAlertsSent: string[] = [];
   const executions: QueueItemExecution[] = [];
+  const skipRepos = options.skipRepos ?? loadSkipRepos({ env });
+  const skippedIds = new Set<string>();
+  for (const item of queue.items) {
+    if (item.status === 'pending' && isRepoSkipped(skipRepos, item.repo)) {
+      skippedIds.add(item.id);
+      log(formatSkipLog(`queue item ${item.id} (${item.platform}:${item.language})`, item.repo, skipRepos));
+      executions.push({
+        id: item.id,
+        repo: item.repo,
+        platform: item.platform,
+        language: item.language,
+        action: 'skipped',
+        detail: 'repo is on the permanent skip list (brand/skip-repos.json / SKIP_REPOS)',
+      });
+    }
+  }
   let queueDirty = false;
   let stateDirty = false;
   let hasFailures = false;
 
   // 1. Send ~1-hour pre-post Telegram warnings for upcoming pending items
   for (const item of queue.items) {
-    if (item.status !== 'pending' || item.preAlertSentAt) continue;
+    if (item.status !== 'pending' || item.preAlertSentAt || skippedIds.has(item.id)) continue;
     const dueMs = Date.parse(item.dueAt);
     if (!Number.isFinite(dueMs)) continue;
     const untilDueMs = dueMs - nowMs;
@@ -787,7 +806,7 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
   // 2. Collect due pending items oldest-first
   const dueItems = queue.items
     .filter((item) => {
-      if (item.status !== 'pending') return false;
+      if (item.status !== 'pending' || skippedIds.has(item.id)) return false;
       const dueMs = Date.parse(item.dueAt);
       if (!Number.isFinite(dueMs) || dueMs > nowMs) return false;
       if (item.nextRetryAt) {

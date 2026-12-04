@@ -1,3 +1,4 @@
+import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { DEFAULT_GITHUB_USERNAME } from './env.js';
 import { redactText } from './redact.js';
 import type { PostedState } from './state.js';
@@ -111,6 +112,9 @@ export interface FetchReposOptions extends GitHubRequestOptions {
 
 export interface DetectCandidatesOptions extends FetchReposOptions {
   postedState: PostedState;
+  /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
+  skipRepos?: SkipRepoList;
+  logger?: (message: string) => void;
 }
 
 function cleanUrlForDisplay(url: URL): string {
@@ -647,8 +651,14 @@ export async function detectCandidates(options: DetectCandidatesOptions): Promis
   const username = options.username?.trim() || DEFAULT_GITHUB_USERNAME;
   const allRepos = await fetchUserRepos(options);
   const candidates: RepoCandidate[] = [];
+  const skipRepos = options.skipRepos ?? loadSkipRepos();
+  const log = options.logger ?? ((m: string) => console.error(m));
 
   for (const repo of allRepos) {
+    if (isRepoSkipped(skipRepos, repo.full_name)) {
+      log(formatSkipLog('detect', repo.full_name, skipRepos));
+      continue;
+    }
     if (options.postedState[String(repo.id)]) {
       continue;
     }

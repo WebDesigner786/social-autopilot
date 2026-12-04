@@ -1,0 +1,4 @@
+{
+  "note": "Repos that must NEVER be announced again by any workflow (detect, manual/scheduled announce, retries, second wave, Wave-2 queue), in any language. Match is by repo name or owner/name, case-insensitive. Extra names can be added at runtime with the SKIP_REPOS variable (comma-separated); this file always applies.",
+  "repos": ["wasooli"]
+}

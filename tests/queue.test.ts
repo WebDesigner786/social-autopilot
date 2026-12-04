@@ -39,6 +39,10 @@ import {
   enforceCaptionSimilarityGuard,
 } from '../src/similarity.js';
 import { loadState, saveState, type PostedState } from '../src/state.js';
+import type { SkipRepoList } from '../src/skip-repos.js';
+
+// These suites use the real "wasooli" repo as fixture data; opt out of the permanent skip list.
+const NO_SKIP_REPOS: SkipRepoList = { names: new Set(), source: 'test fixture (none)' };
 
 const tempDirs: string[] = [];
 
@@ -366,6 +370,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // 1. Kill switch OFF -> exits cleanly with 0 alerts and 0 posts
     const blocked = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -381,6 +386,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
     // 2. Kill switch ON, 60 min before dueAt -> sends pre-alert ONCE with cancel_queue_item instructions
     env.AUTOPILOT_ENABLED = 'true';
     const pre1 = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -398,6 +404,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // Second run 30 min later does NOT duplicate the pre-alert
     const pre2 = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -501,6 +508,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // Attempt 1 -> li skipped as already-posted (0 calls!); fb fails -> retry scheduled (+30m)
     const r1 = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -518,6 +526,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // Too early (10m later, inside 30m backoff) -> does NOT retry yet
     const rTooEarly = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -533,6 +542,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // Attempt 2 (40m later) -> fails -> retry scheduled (+120m)
     await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -547,6 +557,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     // Attempt 3 (3 hours later) -> permanently marked 'failed' (attempts = 3)
     const r3 = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -634,6 +645,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
     };
 
     const res = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -681,6 +693,7 @@ describe('Queue processing: retries/backoff, idempotency, cancel, skip-on-failur
 
     telegrams.length = 0;
     const resFallback = await processQueue({
+      skipRepos: NO_SKIP_REPOS,
       queuePath,
       statePath,
       dryRun: false,
@@ -793,6 +806,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
     const nowIso = '2026-11-29T12:00:00.000Z'; // 17:00 PKT -> +60h = 2026-12-02 05:00 PKT -> 2026-12-02 19:00 PKT (14:00Z)
 
     await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
       statePath,
       queuePath,
@@ -813,6 +827,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 
     // 1. DRY_RUN publish simulates entire Plan B Wave 1 + Wave 2 schedule without posting or mutating queue.json
     const dryPub = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       queuePath,
@@ -852,6 +867,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 
     telegrams.length = 0;
     const livePub = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       queuePath,

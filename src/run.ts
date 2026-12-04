@@ -1,3 +1,4 @@
+import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import {
   collectPayloadMediaUrls,
@@ -300,6 +301,8 @@ export type DraftItem = z.infer<typeof draftItemSchema>;
 export type DraftsFile = z.infer<typeof draftsFileSchema>;
 
 export interface PrepareOptions {
+  /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
+  skipRepos?: SkipRepoList;
   username?: string;
   githubToken?: string;
   geminiApiKey?: string;
@@ -363,6 +366,8 @@ export interface RepoPublishReport {
 }
 
 export interface PublishOptions {
+  /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
+  skipRepos?: SkipRepoList;
   statePath: string;
   queuePath?: string;
   draftsPath: string;
@@ -766,16 +771,30 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
 
   let target: SelectedRepoTarget | null = null;
   const forcedRepo = options.forcedRepo?.trim() || null;
+  const skipRepos = options.skipRepos ?? loadSkipRepos({ env });
 
   if (forcedRepo) {
     const parsed = parseForcedRepoInput(forcedRepo, username);
-    target = {
-      selectionReason: 'forced',
-      owner: parsed.owner,
-      repoName: parsed.repoName,
-    };
+    if (isRepoSkipped(skipRepos, parsed.repoName)) {
+      log(formatSkipLog('announce (forced repo)', `${parsed.owner}/${parsed.repoName}`, skipRepos));
+    } else {
+      target = {
+        selectionReason: 'forced',
+        owner: parsed.owner,
+        repoName: parsed.repoName,
+      };
+    }
   } else {
-    const retryable = getRetryableRepoEntries(postedState, enabledPlatformNames);
+    const notSkipped = <T extends { record: { name: string } }>(entries: T[], where: string): T[] =>
+      entries.filter((e) => {
+        if (!isRepoSkipped(skipRepos, e.record.name)) return true;
+        log(formatSkipLog(where, e.record.name, skipRepos));
+        return false;
+      });
+    const retryable = notSkipped(
+      getRetryableRepoEntries(postedState, enabledPlatformNames),
+      'announce (retry)',
+    );
     const firstRetry = retryable[0];
     if (firstRetry) {
       log(
@@ -788,7 +807,10 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         failedVariants: firstRetry.failedVariants,
       };
     } else {
-      const dueSecondWave = getDueSecondWaveRepoEntries(postedState, enabledPlatformNames, nowIso);
+      const dueSecondWave = notSkipped(
+        getDueSecondWaveRepoEntries(postedState, enabledPlatformNames, nowIso),
+        'announce (second wave)',
+      );
       const firstDue = dueSecondWave[0];
       if (firstDue) {
         log(
@@ -805,6 +827,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           token: options.githubToken,
           postedState,
           fetchFn: options.fetchFn,
+          skipRepos,
+          logger: log,
         });
         const firstCandidate = candidates[0];
         if (firstCandidate) {
@@ -1632,7 +1656,13 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
   let anyStateUpdated = false;
   let anyQueueUpdated = false;
 
+  const skipRepos = options.skipRepos ?? loadSkipRepos({ env });
   for (const item of parsedDrafts.data.items) {
+    // Defence in depth: a drafts artifact can never publish a permanently skipped repo
+    if (isRepoSkipped(skipRepos, item.repo.fullName)) {
+      log(formatSkipLog('publish', item.repo.fullName, skipRepos));
+      continue;
+    }
     const existingRecord = postedState[String(item.repo.id)];
     const results: PlatformExecutionRecord[] = [];
     const attemptedStatuses: PlatformStatuses = {};

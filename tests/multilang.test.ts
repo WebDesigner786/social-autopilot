@@ -63,6 +63,10 @@ import {
   type CommandRunner,
   type TtsProvider,
 } from '../src/voice.js';
+import type { SkipRepoList } from '../src/skip-repos.js';
+
+// These suites use the real "wasooli" repo as fixture data; opt out of the permanent skip list.
+const NO_SKIP_REPOS: SkipRepoList = { names: new Set(), source: 'test fixture (none)' };
 
 const tempDirs: string[] = [];
 
@@ -781,6 +785,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
 
     // 1. Prepare Wave 1 (renders both en & ur sequentially with mocked providers & ffmpeg)
     const prep1 = await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
       statePath,
       draftsPath,
@@ -851,6 +856,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     }));
 
     const pub1 = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,
@@ -891,6 +897,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
 
     // 3. Before Karachi window slot elapses: prepare does NOT trigger Wave 2 early
     const prepEarly = await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
       statePath,
       draftsPath,
@@ -911,6 +918,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     // 4. After Karachi window slot elapses: prepare automatically picks up Wave 2 (`second-wave`) for facebook:en & instagram:en
     const wave2Time = '2026-11-30T14:30:00.000Z';
     const prep2 = await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
       statePath,
       draftsPath,
@@ -934,6 +942,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
 
     publishedPayloads.length = 0;
     const pub2 = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,
@@ -964,6 +973,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     // Re-running publish a third time duplicates NOTHING
     publishedPayloads.length = 0;
     const pub3 = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,
@@ -1158,6 +1168,7 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     const baseUrProvider = makeMockTtsProvider('gemini-tts', 'Charon');
 
     const prep = await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
       statePath,
       draftsPath,
@@ -1239,6 +1250,7 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     }));
 
     const pub = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,

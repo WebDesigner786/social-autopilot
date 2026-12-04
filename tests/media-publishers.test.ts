@@ -37,6 +37,10 @@ import {
   type PostedState,
 } from '../src/state.js';
 import type { CommandRunner } from '../src/voice.js';
+import type { SkipRepoList } from '../src/skip-repos.js';
+
+// These suites use the real "wasooli" repo as fixture data; opt out of the permanent skip list.
+const NO_SKIP_REPOS: SkipRepoList = { names: new Set(), source: 'test fixture (none)' };
 
 const tempDirs: string[] = [];
 
@@ -731,6 +735,7 @@ describe('Per-platform & per-format state tracking + Telegram fallback notice (s
 
     // First publish -> falls back from video -> carousel, notifies Telegram, writes per-format state
     const run1 = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,
@@ -756,6 +761,7 @@ describe('Per-platform & per-format state tracking + Telegram fallback notice (s
 
     // Second publish -> idempotency skips Instagram so it is NEVER double-posted
     const run2 = await runPublish({
+      skipRepos: NO_SKIP_REPOS,
       mediaReady: false,
       statePath,
       draftsPath,

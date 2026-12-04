@@ -26,7 +26,8 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 - `media/` stays gitignored. Rendered media travels only through workflow artifacts or the gh-pages publish.
 - Never hand-edit `state/posted.json`. Only the workflow writes it (`chore: update state [skip ci]`).
 - Never force-push. Always run `git pull --rebase` before `git push`, because bots commit state.
-- Never re-announce Wasooli. Live publishing tests use a throwaway repo.
+- Never re-announce Wasooli. It is in `brand/skip-repos.json` (enforced in detect, announce, publish and queue); never remove it.
+  Live publishing tests use a throwaway repo.
 - Keep approval mode (GitHub Environment `production`).
 - No auto-like, follow, comment or DM. No scraping. Capture only the user's own deployments.
 - Instagram gets JPEG only.
@@ -57,6 +58,6 @@ As of 2026-12-04: cloud video render verified (pinned approved scripts in `brand
 `RENDER_VIDEOS=true` set. Phase B GitHub dry-runs passed (queue, cancel, failure Issue, keepalive, token checks) except the
 announce dry-run, which waits at the `production` approval gate (only the user approves). Phase C done: media-URL readiness
 guard (`src/media-ready.ts`), AI voiceover disclosure (`AI_VOICEOVER_DISCLOSURE`), final captions + video links in approval
-previews. **Next: GATE 1** - user creates a throwaway repo, then live tests one platform at a time
+previews. Permanent skip list `brand/skip-repos.json` (wasooli) added. **Next: GATE 1** - user creates a throwaway repo, then live tests one platform at a time
 (Facebook -> LinkedIn -> Instagram) with temporary `POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`,
 `MAX_POSTS_PER_PLATFORM_PER_DAY=3`. See docs/handoff.md section 9.

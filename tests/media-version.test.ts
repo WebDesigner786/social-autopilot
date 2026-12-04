@@ -80,8 +80,25 @@ describe('content-addressed media hosting', () => {
       `${BASE}/media/demo/ur/vertical.${H.slice(0, 12)}.mp4`,
     );
     expect(item.cards.raw.publicUrl).toContain('raw.githubusercontent.com'); // not on the media host
-    expect(item.languagePlan.variants.ur.videos.landscape.publicUrl).toBe(`${BASE}/media/demo/ur/landscape.mp4`);
-    expect(rewritten.size).toBe(2);
+    // Not rendered in this run (dry run / failed render): explicit placeholder, never the old fixed path
+    expect(item.languagePlan.variants.ur.videos.landscape.publicUrl).toBe(
+      `${BASE}/media/demo/ur/landscape.placeholder-not-rendered.mp4`,
+    );
+    expect(rewritten.size).toBe(3);
+  });
+
+  it('dry run (nothing rendered, 0-byte files): no link can point at a previously published file', async () => {
+    const dir = await tmp();
+    await writeFile(path.join(dir, 'vertical.mp4'), Buffer.alloc(0));
+    const draft = {
+      a: { filePath: path.join(dir, 'vertical.mp4'), publicUrl: `${BASE}/media/wasooli/ur/vertical.mp4` },
+      b: { filePath: path.join(dir, 'portrait.jpg'), publicUrl: `${BASE}/cards/wasooli/portrait.jpg` },
+    };
+    const { item } = await versionHostedMediaUrls(draft, BASE);
+    expect(item.a.publicUrl).toBe(`${BASE}/media/wasooli/ur/vertical.placeholder-not-rendered.mp4`);
+    expect(item.b.publicUrl).toBe(`${BASE}/cards/wasooli/portrait.placeholder-not-rendered.jpg`);
+    // idempotent
+    expect((await versionHostedMediaUrls(item, BASE)).rewritten.size).toBe(0);
   });
 
   it('prepare and the gh-pages publish step compute the SAME url for the same rendered file', async () => {

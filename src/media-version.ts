@@ -17,6 +17,12 @@ export const CONTENT_ADDRESSED_EXTENSIONS: ReadonlySet<string> = new Set(['.mp4'
 
 export const CONTENT_HASH_LENGTH = 12;
 
+/**
+ * Marker used instead of a hash when the file was not rendered in this run (dry runs render nothing).
+ * `vertical.placeholder-not-rendered.mp4` never exists on gh-pages, so such a link can never open an older file.
+ */
+export const NOT_RENDERED_MARKER = 'placeholder-not-rendered';
+
 const CONTENT_ADDRESS_RE = /\.([0-9a-f]{12})\.(?:mp4|jpe?g|png|webp)$/i;
 
 export function sha256Hex(data: Uint8Array): string {
@@ -86,8 +92,9 @@ function replaceStrings(value: unknown, map: ReadonlyMap<string, string>): unkno
 /**
  * Rewrites every hosted media URL in a draft (cards, carousel, story/cover, all language videos, and any
  * other field that repeats the same URL, e.g. activeAssignments[].coverImageUrl) to its content-addressed
- * name, hashing the locally rendered file. URLs not under `hostedBaseUrl` (e.g. raw.githubusercontent) and
- * assets whose local file is missing are left untouched.
+ * name, hashing the locally rendered file. URLs not under `hostedBaseUrl` (e.g. raw.githubusercontent) are
+ * left untouched. Assets with no rendered local file (dry run, failed render) get the NOT_RENDERED_MARKER name
+ * instead of their old fixed path, so the link 404s instead of showing a previously published file.
  */
 export async function versionHostedMediaUrls<T>(
   item: T,
@@ -101,16 +108,22 @@ export async function versionHostedMediaUrls<T>(
   collectHostedAssets(item, base, assets);
   for (const asset of assets) {
     if (rewritten.has(asset.publicUrl)) continue;
-    let sha: string;
+    let sha: string | undefined;
     try {
-      sha = await sha256File(asset.filePath);
+      const data = await readFile(asset.filePath);
+      if (data.byteLength > 0) sha = sha256Hex(data);
     } catch {
-      continue; // not rendered locally: keep URL (media-ready guard will still check it)
+      sha = undefined;
     }
     const url = new URL(asset.publicUrl);
     const segments = url.pathname.split('/');
     const last = decodeURIComponent(segments.pop()!);
-    segments.push(encodeURIComponent(contentAddressedFileName(last, sha)));
+    if (CONTENT_ADDRESS_RE.test(last) || last.includes(`.${NOT_RENDERED_MARKER}.`)) continue;
+    const ext = path.extname(last);
+    const hostedName = sha
+      ? contentAddressedFileName(last, sha)
+      : `${last.slice(0, -ext.length)}.${NOT_RENDERED_MARKER}${ext}`;
+    segments.push(encodeURIComponent(hostedName));
     url.pathname = segments.join('/');
     rewritten.set(asset.publicUrl, url.toString());
   }

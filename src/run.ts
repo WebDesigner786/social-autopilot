@@ -1,4 +1,4 @@
-import { versionHostedMediaUrls } from './media-version.js';
+import { NOT_RENDERED_MARKER, versionHostedMediaUrls } from './media-version.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import {
@@ -1455,7 +1455,10 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     // (404 until published, never an older file at the same path, and no stale CDN cache).
     const versioned = await versionHostedMediaUrls(draftItem, videoBaseUrl);
     if (versioned.rewritten.size > 0) {
-      log(`[media-version] ${versioned.rewritten.size} hosted media URL(s) pinned to content hashes for "${repo.name}".`);
+      const placeholders = [...versioned.rewritten.values()].filter((u) => u.includes(NOT_RENDERED_MARKER)).length;
+      log(
+        `[media-version] "${repo.name}": ${versioned.rewritten.size - placeholders} hosted media URL(s) pinned to content hashes, ${placeholders} placeholder(s) for files not rendered in this run${options.dryRun ? ' (dry run renders nothing)' : ''}.`,
+      );
     }
     items.push(versioned.item);
   }

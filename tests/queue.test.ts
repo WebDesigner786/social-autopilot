@@ -813,6 +813,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 
     // 1. DRY_RUN publish simulates entire Plan B Wave 1 + Wave 2 schedule without posting or mutating queue.json
     const dryPub = await runPublish({
+      mediaReady: false,
       statePath,
       queuePath,
       draftsPath,
@@ -851,6 +852,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 
     telegrams.length = 0;
     const livePub = await runPublish({
+      mediaReady: false,
       statePath,
       queuePath,
       draftsPath,

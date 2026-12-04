@@ -843,6 +843,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     }));
 
     const pub1 = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -925,6 +926,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
 
     publishedPayloads.length = 0;
     const pub2 = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -954,6 +956,7 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     // Re-running publish a third time duplicates NOTHING
     publishedPayloads.length = 0;
     const pub3 = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -1228,6 +1231,7 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     }));
 
     const pub = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,

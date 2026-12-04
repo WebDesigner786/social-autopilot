@@ -1,3 +1,10 @@
+import {
+  collectPayloadMediaUrls,
+  formatMediaNotReadyError,
+  URL_FETCHING_PLATFORMS,
+  waitForMediaUrls,
+  type WaitForMediaOptions,
+} from './media-ready.js';
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +64,7 @@ import {
   isForceVoice,
   isRenderVideosEnabled,
   loadDotEnv,
+  getMediaReadyTimeoutSeconds,
 } from './env.js';
 import {
   detectCandidates,
@@ -365,6 +373,8 @@ export interface PublishOptions {
   notifyFetchFn?: FetchLike;
   stepSummaryPath?: string;
   logger?: (message: string) => void;
+  /** Media-URL readiness guard options; `false` disables it (tests with fake URLs). */
+  mediaReady?: WaitForMediaOptions | false;
 }
 
 export interface PublishResult {
@@ -1504,6 +1514,35 @@ function formatPlatformFailureReason(error: unknown, env: NodeJS.ProcessEnv): st
   return `failed: ${cleaned.slice(0, 240)}`;
 }
 
+/**
+ * Waits until every hosted media URL in the payload returns HTTP 200 with the right content type
+ * before an enabled URL-fetching platform (Facebook, Instagram, LinkedIn fallback) is called.
+ * Throws (-> recorded as a platform failure, retryable) when media never becomes reachable.
+ */
+export async function ensureHostedMediaReady(
+  publisher: PlatformPublisher,
+  payload: PlatformPostPayload,
+  options: PublishOptions,
+  env: NodeJS.ProcessEnv,
+  log: (message: string) => void,
+): Promise<void> {
+  if (options.dryRun || options.mediaReady === false) return;
+  if (!URL_FETCHING_PLATFORMS.includes(publisher.name) || !publisher.isEnabled(env)) return;
+  const urls = collectPayloadMediaUrls(payload);
+  if (urls.length === 0) return;
+  const result = await waitForMediaUrls(urls, {
+    timeoutMs: getMediaReadyTimeoutSeconds(env) * 1000,
+    logger: log,
+    ...(options.mediaReady ?? {}),
+  });
+  if (!result.ok) {
+    throw new Error(formatMediaNotReadyError(publisher.name, result));
+  }
+  log(
+    `[media-ready][${publisher.name}] ${urls.length} hosted media URL(s) returned 200 with the expected content type (${result.attempts} check(s), ${Math.round(result.waitedMs / 1000)}s).`,
+  );
+}
+
 export async function runPublish(options: PublishOptions): Promise<PublishResult> {
   const env = options.env ?? process.env;
   const log = options.logger ?? ((msg: string) => console.log(msg));
@@ -1713,6 +1752,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         });
 
         try {
+          await ensureHostedMediaReady(publisher, payload, options, env, log);
           const outcome = await publisher.publish(payload, {
             dryRun: options.dryRun,
             env,
@@ -1855,6 +1895,7 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         },
       });
       try {
+        await ensureHostedMediaReady(publisher, payload, options, env, log);
         const outcome = await publisher.publish(payload, {
           dryRun: options.dryRun,
           env,

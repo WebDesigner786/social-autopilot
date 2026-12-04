@@ -725,6 +725,7 @@ describe('Per-platform & per-format state tracking + Telegram fallback notice (s
 
     // First publish -> falls back from video -> carousel, notifies Telegram, writes per-format state
     const run1 = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -749,6 +750,7 @@ describe('Per-platform & per-format state tracking + Telegram fallback notice (s
 
     // Second publish -> idempotency skips Instagram so it is NEVER double-posted
     const run2 = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,

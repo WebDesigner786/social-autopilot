@@ -246,6 +246,12 @@ export function getMediaRetentionDays(env: NodeJS.ProcessEnv = process.env): num
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 30;
 }
 
+/** Max seconds to wait for hosted media URLs to return 200 before calling Meta/LinkedIn (default 300). */
+export function getMediaReadyTimeoutSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.MEDIA_READY_TIMEOUT_SECONDS);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 300;
+}
+
 export function getMediaGhPagesBranch(env: NodeJS.ProcessEnv = process.env): string {
   return env.MEDIA_GH_PAGES_BRANCH?.trim() || 'gh-pages';
 }

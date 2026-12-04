@@ -207,6 +207,7 @@ describe('runPrepare & runPublish pipeline', () => {
 
     // First publish: Facebook fails, LinkedIn and Instagram succeed, X is disabled
     const firstRun = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -249,6 +250,7 @@ describe('runPrepare & runPublish pipeline', () => {
     // Second publish: Facebook succeeds now; LinkedIn & Instagram MUST NOT be called again
     facebookShouldFail = false;
     const secondRun = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -306,6 +308,7 @@ describe('runPrepare & runPublish pipeline', () => {
 
     const logs: string[] = [];
     const pub = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: true,
@@ -355,6 +358,7 @@ describe('runPrepare & runPublish pipeline', () => {
 
     // 1) All platforms disabled (live mode): must NOT record repo in state/posted.json
     const allDisabled = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -383,6 +387,7 @@ describe('runPrepare & runPublish pipeline', () => {
       },
     ];
     const dryRunPlatformResult = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,
@@ -408,6 +413,7 @@ describe('runPrepare & runPublish pipeline', () => {
       },
     ];
     const allFailedResult = await runPublish({
+      mediaReady: false,
       statePath,
       draftsPath,
       dryRun: false,

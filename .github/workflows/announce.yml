@@ -213,6 +213,7 @@ jobs:
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
           ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
+          MEDIA_READY_TIMEOUT_SECONDS: ${{ vars.MEDIA_READY_TIMEOUT_SECONDS || '300' }}
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
           LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION || '202611' }}

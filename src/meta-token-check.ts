@@ -8,6 +8,9 @@ import { redactErrorMessage, redactText } from './redact.js';
 export const DEFAULT_META_WARN_DAYS = 14;
 export const META_TOKEN_ISSUE_PREFIX = '[social-autopilot] Meta token';
 
+/** Permissions Instagram publishing needs (Meta content-publishing docs, Facebook Login flow). */
+export const REQUIRED_META_SCOPES = ['instagram_basic', 'instagram_content_publish'] as const;
+
 export interface MetaDebugTokenData {
   app_id?: string;
   type?: string;
@@ -23,7 +26,7 @@ export interface MetaDebugTokenData {
 }
 
 export interface MetaTokenEvaluation {
-  status: 'invalid' | 'expired' | 'expiring-soon' | 'ok';
+  status: 'invalid' | 'missing-scopes' | 'expired' | 'expiring-soon' | 'ok';
   isValid: boolean;
   expiresAt: string | null;
   dataAccessExpiresAt: string | null;
@@ -143,6 +146,30 @@ export function evaluateMetaDebugToken(
         headline: `Your Meta Page access token failed \`/debug_token\` validation (**invalid**).`,
         details: [`- **Meta diagnostic:** ${reason}`],
         markerKey: `invalid:${data.error?.code ?? 'unknown'}`,
+      }),
+    };
+  }
+
+  const granted = data.scopes ?? [];
+  const missingScopes = REQUIRED_META_SCOPES.filter((scope) => !granted.includes(scope));
+  if (missingScopes.length > 0) {
+    const reason = `Token is missing required permission(s): ${missingScopes.join(', ')}`;
+    return {
+      status: 'missing-scopes',
+      isValid: true,
+      expiresAt,
+      dataAccessExpiresAt,
+      daysRemaining: null,
+      shouldAlert: true,
+      reason,
+      issueTitle: `${META_TOKEN_ISSUE_PREFIX} is missing permissions`,
+      issueBody: buildMetaReminderBody({
+        headline: `Your Meta Page token is valid but lacks permissions Instagram publishing needs: **${missingScopes.join(', ')}**.`,
+        details: [
+          `- **Granted:** ${granted.length > 0 ? granted.join(', ') : '(none reported)'}`,
+          '- When running `npm run auth:meta`, add every listed permission and approve the linked Instagram account.',
+        ],
+        markerKey: `missing-scopes:${missingScopes.join(',')}`,
       }),
     };
   }
@@ -329,4 +356,96 @@ export async function ensureMetaTokenIssue(
     issueNumber: created.number,
     issueUrl: created.html_url,
   };
+}
+
+export type InstagramLinkStatus = 'linked' | 'linked-to-different-account' | 'not-linked' | 'unknown';
+
+export interface MetaPublishingSetup {
+  linkStatus: InstagramLinkStatus;
+  /** Human-readable reason for unknown status (never contains ids or tokens). */
+  linkDetail?: string;
+  quota?: { usage: number; total: number | null; durationSec: number | null };
+  quotaError?: string;
+}
+
+/**
+ * Read-only checks for the Instagram publishing setup: is a Professional Instagram account linked
+ * to the Page (and is it the one in META_IG_USER_ID), and how much of the rolling 24h publishing
+ * quota is used. Two GET calls; nothing is created or published. Output never includes ids or tokens.
+ */
+export async function inspectMetaPublishingSetup(params: {
+  pageToken: string;
+  pageId: string;
+  igUserId: string;
+  version: string;
+  fetchFn?: FetchLike;
+}): Promise<MetaPublishingSetup> {
+  const fetchFn = params.fetchFn ?? fetch;
+  const secrets = [params.pageToken, params.pageId, params.igUserId];
+  const get = (path: string, query: Record<string, string>) =>
+    fetchFn(buildMetaGraphUrl(params.version, path, query), {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${params.pageToken}` },
+    });
+
+  const result: MetaPublishingSetup = { linkStatus: 'unknown' };
+
+  try {
+    const res = await get(encodeURIComponent(params.pageId), { fields: 'instagram_business_account' });
+    if (res.ok) {
+      const body = (await res.json()) as { instagram_business_account?: { id?: string } };
+      const linkedId = body.instagram_business_account?.id?.trim();
+      result.linkStatus = !linkedId
+        ? 'not-linked'
+        : linkedId === params.igUserId.trim()
+          ? 'linked'
+          : 'linked-to-different-account';
+    } else {
+      result.linkDetail = redactText((await formatMetaGraphError('Page lookup', res, secrets)).message, process.env, secrets);
+    }
+  } catch (error) {
+    result.linkDetail = redactErrorMessage(error, process.env, secrets);
+  }
+
+  try {
+    const res = await get(`${encodeURIComponent(params.igUserId)}/content_publishing_limit`, {
+      fields: 'quota_usage,config',
+    });
+    if (res.ok) {
+      const body = (await res.json()) as {
+        data?: Array<{ quota_usage?: number; config?: { quota_total?: number; quota_duration?: number } }>;
+      };
+      const row = body.data?.[0];
+      result.quota = {
+        usage: typeof row?.quota_usage === 'number' ? row.quota_usage : 0,
+        total: typeof row?.config?.quota_total === 'number' ? row.config.quota_total : null,
+        durationSec: typeof row?.config?.quota_duration === 'number' ? row.config.quota_duration : null,
+      };
+    } else {
+      result.quotaError = redactText((await formatMetaGraphError('content_publishing_limit', res, secrets)).message, process.env, secrets);
+    }
+  } catch (error) {
+    result.quotaError = redactErrorMessage(error, process.env, secrets);
+  }
+
+  return result;
+}
+
+/** Lines safe to print in public Actions logs: permission names, link status, quota numbers only. */
+export function formatMetaReadinessReport(scopes: readonly string[], setup: MetaPublishingSetup): string[] {
+  const missing = REQUIRED_META_SCOPES.filter((s) => !scopes.includes(s));
+  const linkText: Record<InstagramLinkStatus, string> = {
+    linked: 'yes (matches META_IG_USER_ID)',
+    'linked-to-different-account': 'NO: the Page is linked to a different Instagram account than META_IG_USER_ID',
+    'not-linked': 'NO: no Professional Instagram account is linked to the Page',
+    unknown: `unknown (${setup.linkDetail ?? 'lookup failed'})`,
+  };
+  return [
+    `Permissions granted: ${scopes.length > 0 ? [...scopes].sort().join(', ') : '(none reported)'}`,
+    `Required for Instagram (${REQUIRED_META_SCOPES.join(', ')}): ${missing.length === 0 ? 'all present' : `MISSING ${missing.join(', ')}`}`,
+    `Instagram Professional account linked to the Page: ${linkText[setup.linkStatus]}`,
+    setup.quota
+      ? `Publishing quota: ${setup.quota.usage} used of ${setup.quota.total ?? 'unknown'} per ${setup.quota.durationSec ? `${Math.round(setup.quota.durationSec / 3600)}h` : '24h'} (rolling)`
+      : `Publishing quota: unavailable (${setup.quotaError ?? 'no data'})`,
+  ];
 }

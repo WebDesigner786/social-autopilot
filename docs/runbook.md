@@ -174,6 +174,7 @@ updated.
 | `Autopilot is paused` | Kill switch is off | Nothing, or section 3 to resume |
 | `HTTP 429`, `rate limit`, Meta `2207042` | Daily limit hit | Wait 24 h. Queued items retry with backoff a limited number of times, then show as `failed` in `npm run queue:status`; decide then whether to post that one by hand |
 | `media URL(s) not ready` / `HTTP 404` on media.m-abdullah.me | GitHub Pages had not deployed yet | Re-run the failed job after 5 minutes |
+| `Video skipped: Gemini TTS unavailable` | Gemini TTS quota/billing problem | Section 9. Do not enable billing |
 | `TEMPLATE FALLBACK` warning | Gemini scripts failed validation 5 times; video was skipped on purpose | Nothing posts a bad video. Pin an approved script or re-run later |
 | `fonts:check` / `ffmpeg` capability error | The runner's ffmpeg or fonts are broken | Re-run once; if it repeats, open an Issue for a code fix |
 | `Pinned approved script ... failed validation` | A file in `brand/approved-scripts/` no longer passes the rules | Fix that file locally, run tests, push |
@@ -202,3 +203,22 @@ updated.
    scheduled workflows after 60 days of inactivity).
 9. Look at your last real post on each enabled platform: captions complete (nothing cut off),
    video plays, AI voiceover line present on video posts.
+
+---
+
+## 9. If Gemini TTS stops being free
+
+Decided 2026-12-05: **never spend money.** If Gemini TTS (the voiceover) becomes paid, hits its
+free quota, or is unavailable:
+
+- The video is skipped, the post goes out with the cards/carousel instead, and you get a
+  Telegram alert "Video skipped: Gemini TTS unavailable". Nothing else is needed from you.
+- **Never** enable billing in Google AI Studio or Google Cloud to "fix" this, and never switch the
+  TTS model variable to a paid model.
+- To get videos back later: wait for the quota to reset (daily limits reset after 24 h), or check
+  `npm run models:check` for a free TTS model, then re-render with the Render Project Video
+  workflow.
+
+Note: until this rule is implemented in code (Phase E plan, "TTS fallback rule"), the pipeline
+still falls back to the Edge/Piper voice instead of skipping the video. Check the voice on any
+video whose run log mentions a TTS fallback before approving it.

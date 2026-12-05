@@ -1,6 +1,7 @@
-import { withVideoDisclosure } from './disclosure.js';
+import { getAiVoiceoverDisclosure, withVideoDisclosure } from './disclosure.js';
 import { ensureFacebookCaptionHasLink, selectFacebookVideoAsset } from './platforms/facebook.js';
-import { INSTAGRAM_CAPTION_MAX, resolveInstagramFormatPlan } from './platforms/instagram.js';
+import { resolveInstagramFormatPlan } from './platforms/instagram.js';
+import { fitInstagramCaption } from './platforms/instagram-caption.js';
 import {
   ensureCommentaryHasLink,
   LINKEDIN_COMMENTARY_MAX,
@@ -38,24 +39,31 @@ export function buildFinalCaptionPreview(
     const caption = ensureFacebookCaptionHasLink(payload.text, payload.primaryLink);
     return video
       ? { ...base, format: 'video', caption: withVideoDisclosure(caption, env), mediaUrl: video.publicUrl }
-      : { ...base, format: 'image', caption, mediaUrl: payload.landscapeImageUrl };
+      : {
+          ...base,
+          format: 'image',
+          caption,
+          mediaUrl: payload.landscapeImageUrl,
+        };
   }
 
   if (platform === 'instagram') {
     const format = resolveInstagramFormatPlan(payload)[0] ?? 'image';
-    const caption = payload.text.trim();
+    // Same fitting as the publisher (limits + disclosure always kept on Reels).
     if (format === 'video') {
       return {
         ...base,
         format,
-        caption: withVideoDisclosure(caption, env, INSTAGRAM_CAPTION_MAX),
+        caption: fitInstagramCaption(payload.text, {
+          disclosure: getAiVoiceoverDisclosure(env),
+        }).caption,
         mediaUrl: payload.verticalVideo?.publicUrl,
       };
     }
     return {
       ...base,
       format,
-      caption,
+      caption: fitInstagramCaption(payload.text).caption,
       mediaUrl: format === 'carousel' ? payload.carouselSlides?.[0]?.publicUrl : payload.portraitImageUrl,
     };
   }

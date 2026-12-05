@@ -378,7 +378,7 @@ describe('Meta token helper & weekly /debug_token health check', () => {
     const fetchDebug = vi.fn<typeof fetch>().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          data: { is_valid: true, expires_at: 0, data_access_expires_at: tenDaysUnix },
+          data: { is_valid: true, expires_at: 0, data_access_expires_at: tenDaysUnix, scopes: ['instagram_basic', 'instagram_content_publish'] },
         }),
         { status: 200 },
       ),
@@ -400,11 +400,11 @@ describe('Meta token helper & weekly /debug_token health check', () => {
     expect(expiringEval.issueTitle).toContain(META_TOKEN_ISSUE_PREFIX);
 
     expect(
-      evaluateMetaDebugToken({ is_valid: true, expires_at: 0, data_access_expires_at: 0 }, now, 14)
+      evaluateMetaDebugToken({ is_valid: true, expires_at: 0, data_access_expires_at: 0, scopes: ['instagram_basic', 'instagram_content_publish'] }, now, 14)
         .shouldAlert,
     ).toBe(false);
     expect(
-      evaluateMetaDebugToken({ is_valid: true, expires_at: thirtyDaysUnix }, now, 14).shouldAlert,
+      evaluateMetaDebugToken({ is_valid: true, expires_at: thirtyDaysUnix, scopes: ['instagram_basic', 'instagram_content_publish'] }, now, 14).shouldAlert,
     ).toBe(false);
 
     const invalidEval = evaluateMetaDebugToken(

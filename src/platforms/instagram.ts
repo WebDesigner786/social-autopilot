@@ -1,6 +1,7 @@
-import { withVideoDisclosure } from '../disclosure.js';
+import { getAiVoiceoverDisclosure } from '../disclosure.js';
 
 import type { FetchLike } from '../github.js';
+import { fitInstagramCaption, INSTAGRAM_CAPTION_MAX } from './instagram-caption.js';
 import { redactErrorMessage } from '../redact.js';
 import {
   buildMetaGraphUrl,
@@ -18,13 +19,64 @@ import {
   type VideoAssetRef,
 } from './types.js';
 
-/** Instagram caption hard limit (characters). */
-export const INSTAGRAM_CAPTION_MAX = 2200;
+export { INSTAGRAM_CAPTION_MAX } from './instagram-caption.js';
 
 export const INSTAGRAM_ENV_FLAG = 'ENABLE_INSTAGRAM';
 export const INSTAGRAM_POLL_TIMEOUT_MS = 60_000;
-export const INSTAGRAM_REEL_POLL_TIMEOUT_MS = 180_000;
 export const INSTAGRAM_POLL_INTERVAL_MS = 3_000;
+/** Meta: "We recommend querying a container's status once per minute, for no more than 5 minutes." */
+export const INSTAGRAM_REEL_POLL_TIMEOUT_MS = 300_000;
+export const INSTAGRAM_REEL_POLL_INTERVAL_MS = 15_000;
+/** Delay before the single retry of a transient Meta error (2207003, 2207032, 2207053, 9007, 2207008). */
+export const INSTAGRAM_TRANSIENT_RETRY_DELAY_MS = 30_000;
+
+/** Meta error subcodes/codes that Meta documents as "retry" (IG Graph API error-codes reference). */
+const RETRYABLE_CREATE_SUBCODES = new Set(['2207003', '2207032', '2207053']);
+const RETRYABLE_PUBLISH_SUBCODES = new Set(['2207027', '2207008']);
+const RETRYABLE_PUBLISH_CODES = new Set(['9007']);
+
+/**
+ * The media_publish call may have succeeded on Meta's side even though we got no clean answer
+ * (network error, timeout, HTTP 5xx). Falling back to another format would risk a duplicate post,
+ * so the publisher stops instead.
+ */
+export class InstagramPublishUncertainError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InstagramPublishUncertainError';
+  }
+}
+
+export function parseMetaErrorCodes(error: unknown): {
+  code?: string;
+  subcode?: string;
+} {
+  const msg = error instanceof Error ? error.message : String(error);
+  const m = /code=(-?\d+), subcode=([\w-]+)/.exec(msg);
+  return m ? { code: m[1], subcode: m[2] } : {};
+}
+
+export interface InstagramCtx {
+  version: string;
+  igUserId: string;
+  pageToken: string;
+  fetchFn: FetchLike;
+  env: NodeJS.ProcessEnv;
+  pollIntervalMs: number;
+  timeoutMs: number;
+  reelPollIntervalMs: number;
+  reelTimeoutMs: number;
+  sleepFn: (ms: number) => Promise<void>;
+  nowFn: () => number;
+  log: (message: string) => void;
+  retryDelayMs: number;
+}
+
+interface RetryCtx {
+  sleepFn: (ms: number) => Promise<void>;
+  log: (message: string) => void;
+  retryDelayMs: number;
+}
 
 /**
  * Current Instagram Reels API & Reels Tab limits (Meta Graph API):
@@ -50,6 +102,8 @@ export interface InstagramPublishDeps extends PlatformPublishOptions {
   pollIntervalMs?: number;
   timeoutMs?: number;
   reelTimeoutMs?: number;
+  reelPollIntervalMs?: number;
+  retryDelayMs?: number;
   sleepFn?: (ms: number) => Promise<void>;
   nowFn?: () => number;
 }
@@ -77,6 +131,17 @@ function isValidPublicJpegUrl(url: string): boolean {
   return /^https?:\/\//i.test(lower) && (lower.endsWith('.jpg') || lower.endsWith('.jpeg'));
 }
 
+/**
+ * True when container creation failed because of the `is_ai_generated` parameter (unknown or
+ * invalid parameter). Any other error is a real failure and is not retried here.
+ */
+export function isAiLabelRejection(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (/is_ai_generated/i.test(msg)) return true;
+  const { code } = parseMetaErrorCodes(error);
+  return code === '100' && /param/i.test(msg);
+}
+
 export function validateInstagramReelAsset(video: VideoAssetRef): void {
   if (!/^https?:\/\//i.test(video.publicUrl.trim())) {
     throw new Error(
@@ -100,6 +165,37 @@ export function validateInstagramReelAsset(video: VideoAssetRef): void {
 }
 
 async function createIgContainer(
+  version: string,
+  igUserId: string,
+  pageToken: string,
+  params: Record<string, string>,
+  stepLabel: string,
+  fetchFn: FetchLike,
+  env: NodeJS.ProcessEnv,
+  retry?: RetryCtx,
+): Promise<string> {
+  try {
+    return await createIgContainerOnce(
+      version,
+      igUserId,
+      pageToken,
+      params,
+      stepLabel,
+      fetchFn,
+      env,
+    );
+  } catch (error) {
+    const { subcode } = parseMetaErrorCodes(error);
+    if (!retry || !subcode || !RETRYABLE_CREATE_SUBCODES.has(subcode)) throw error;
+    retry.log(
+      `[instagram] ${stepLabel} hit transient Meta error subcode ${subcode}; retrying once in ${Math.round(retry.retryDelayMs / 1000)}s`,
+    );
+    await retry.sleepFn(retry.retryDelayMs);
+    return createIgContainerOnce(version, igUserId, pageToken, params, stepLabel, fetchFn, env);
+  }
+}
+
+async function createIgContainerOnce(
   version: string,
   igUserId: string,
   pageToken: string,
@@ -224,34 +320,80 @@ async function publishIgContainer(
   pageToken: string,
   fetchFn: FetchLike,
   env: NodeJS.ProcessEnv,
+  retry?: RetryCtx,
 ): Promise<{ mediaId?: string; postUrl?: string }> {
   const publishUrl = buildMetaGraphUrl(version, `${encodeURIComponent(igUserId)}/media_publish`);
   const publishBody = new URLSearchParams({
     creation_id: containerId,
   });
 
-  let publishResponse: Response;
-  try {
-    publishResponse = await fetchFn(publishUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${pageToken}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: publishBody.toString(),
-    });
-  } catch (error) {
-    throw new Error(
-      `Meta Instagram media_publish network error: ${redactErrorMessage(error, env, [pageToken])}`,
+  /** After an unclear outcome, ask Meta whether the container got published. */
+  const confirmPublishedOrThrow = async (why: string): Promise<void> => {
+    try {
+      const statusRes = await fetchFn(
+        buildMetaGraphUrl(version, encodeURIComponent(containerId), {
+          fields: 'status_code',
+        }),
+        { method: 'GET', headers: { Authorization: `Bearer ${pageToken}` } },
+      );
+      if (statusRes.ok) {
+        const body = (await statusRes.json()) as ContainerStatusResponse;
+        if (body.status_code?.trim().toUpperCase() === 'PUBLISHED') return;
+      }
+    } catch {
+      // fall through: still uncertain
+    }
+    throw new InstagramPublishUncertainError(
+      `Instagram media_publish outcome is uncertain for container ${containerId} (${why}); not falling back to another format to avoid a duplicate post. Check the Instagram profile before retrying.`,
     );
+  };
+
+  let publishData: MediaPublishResponse | undefined;
+  for (let attempt = 1; attempt <= 2 && !publishData; attempt += 1) {
+    let publishResponse: Response;
+    try {
+      publishResponse = await fetchFn(publishUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${pageToken}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: publishBody.toString(),
+      });
+    } catch (error) {
+      await confirmPublishedOrThrow(
+        `network error: ${redactErrorMessage(error, env, [pageToken])}`,
+      );
+      return { mediaId: undefined };
+    }
+
+    if (publishResponse.status >= 500) {
+      await confirmPublishedOrThrow(`HTTP ${publishResponse.status}`);
+      return { mediaId: undefined };
+    }
+
+    if (!publishResponse.ok) {
+      const error = await formatMetaGraphError('Instagram media_publish', publishResponse, [
+        pageToken,
+      ]);
+      const { code, subcode } = parseMetaErrorCodes(error);
+      const retryable =
+        (code !== undefined && RETRYABLE_PUBLISH_CODES.has(code)) ||
+        (subcode !== undefined && RETRYABLE_PUBLISH_SUBCODES.has(subcode));
+      if (attempt === 1 && retry && retryable) {
+        retry.log(
+          `[instagram] media_publish not ready (code ${code}, subcode ${subcode}); retrying once in ${Math.round(retry.retryDelayMs / 1000)}s`,
+        );
+        await retry.sleepFn(retry.retryDelayMs);
+        continue;
+      }
+      throw error;
+    }
+
+    publishData = (await publishResponse.json()) as MediaPublishResponse;
   }
 
-  if (!publishResponse.ok) {
-    throw await formatMetaGraphError('Instagram media_publish', publishResponse, [pageToken]);
-  }
-
-  const publishData = (await publishResponse.json()) as MediaPublishResponse;
-  const mediaId = publishData.id?.trim();
+  const mediaId = publishData?.id?.trim();
 
   // Best-effort permalink lookup for notifications (never fails an already-published post).
   let postUrl: string | undefined;
@@ -265,7 +407,9 @@ async function publishIgContainer(
         headers: { Authorization: `Bearer ${pageToken}` },
       });
       if (permalinkRes.ok) {
-        const permalinkBody = (await permalinkRes.json()) as { permalink?: string };
+        const permalinkBody = (await permalinkRes.json()) as {
+          permalink?: string;
+        };
         if (permalinkBody.permalink && /^https?:\/\//i.test(permalinkBody.permalink)) {
           postUrl = permalinkBody.permalink;
         }
@@ -282,17 +426,7 @@ async function publishInstagramReel(
   video: VideoAssetRef,
   caption: string,
   coverImageUrl: string | undefined,
-  ctx: {
-    version: string;
-    igUserId: string;
-    pageToken: string;
-    fetchFn: FetchLike;
-    env: NodeJS.ProcessEnv;
-    pollIntervalMs: number;
-    reelTimeoutMs: number;
-    sleepFn: (ms: number) => Promise<void>;
-    nowFn: () => number;
-  },
+  ctx: InstagramCtx,
 ): Promise<{ containerId: string; mediaId?: string; postUrl?: string }> {
   validateInstagramReelAsset(video);
 
@@ -306,15 +440,34 @@ async function publishInstagramReel(
     containerParams.cover_url = coverImageUrl;
   }
 
-  const containerId = await createIgContainer(
-    ctx.version,
-    ctx.igUserId,
-    ctx.pageToken,
-    containerParams,
-    'Instagram Reels container creation',
-    ctx.fetchFn,
-    ctx.env,
-  );
+  let containerId: string;
+  try {
+    containerId = await createIgContainer(
+      ctx.version,
+      ctx.igUserId,
+      ctx.pageToken,
+      { ...containerParams, is_ai_generated: 'true' },
+      'Instagram Reels container creation',
+      ctx.fetchFn,
+      ctx.env,
+      ctx,
+    );
+  } catch (error) {
+    if (!isAiLabelRejection(error)) throw error;
+    ctx.log(
+      `[instagram] Meta rejected is_ai_generated (${redactErrorMessage(error, ctx.env, [ctx.pageToken])}); retrying with the caption disclosure only.`,
+    );
+    containerId = await createIgContainer(
+      ctx.version,
+      ctx.igUserId,
+      ctx.pageToken,
+      containerParams,
+      'Instagram Reels container creation',
+      ctx.fetchFn,
+      ctx.env,
+      ctx,
+    );
+  }
 
   await pollIgContainerUntilFinished(
     ctx.version,
@@ -324,7 +477,7 @@ async function publishInstagramReel(
     {
       fetchFn: ctx.fetchFn,
       env: ctx.env,
-      pollIntervalMs: ctx.pollIntervalMs,
+      pollIntervalMs: ctx.reelPollIntervalMs,
       timeoutMs: ctx.reelTimeoutMs,
       sleepFn: ctx.sleepFn,
       nowFn: ctx.nowFn,
@@ -338,6 +491,7 @@ async function publishInstagramReel(
     ctx.pageToken,
     ctx.fetchFn,
     ctx.env,
+    ctx,
   );
   return { containerId, mediaId, postUrl };
 }
@@ -345,18 +499,13 @@ async function publishInstagramReel(
 async function publishInstagramCarousel(
   slides: readonly CarouselSlideAsset[],
   caption: string,
-  ctx: {
-    version: string;
-    igUserId: string;
-    pageToken: string;
-    fetchFn: FetchLike;
-    env: NodeJS.ProcessEnv;
-    pollIntervalMs: number;
-    timeoutMs: number;
-    sleepFn: (ms: number) => Promise<void>;
-    nowFn: () => number;
-  },
-): Promise<{ containerId: string; childIds: string[]; mediaId?: string; postUrl?: string }> {
+  ctx: InstagramCtx,
+): Promise<{
+  containerId: string;
+  childIds: string[];
+  mediaId?: string;
+  postUrl?: string;
+}> {
   const usable = slides.slice(0, INSTAGRAM_CAROUSEL_LIMITS.maxItems);
   if (usable.length < INSTAGRAM_CAROUSEL_LIMITS.minItems) {
     throw new Error(
@@ -386,6 +535,7 @@ async function publishInstagramCarousel(
       `Instagram carousel child ${i + 1}/${usable.length} creation`,
       ctx.fetchFn,
       ctx.env,
+      ctx,
     );
     await pollIgContainerUntilFinished(ctx.version, childId, ctx.pageToken, slide.publicUrl, {
       fetchFn: ctx.fetchFn,
@@ -411,6 +561,7 @@ async function publishInstagramCarousel(
     'Instagram carousel container creation',
     ctx.fetchFn,
     ctx.env,
+    ctx,
   );
   await pollIgContainerUntilFinished(ctx.version, parentId, ctx.pageToken, usable[0]!.publicUrl, {
     fetchFn: ctx.fetchFn,
@@ -429,6 +580,7 @@ async function publishInstagramCarousel(
     ctx.pageToken,
     ctx.fetchFn,
     ctx.env,
+    ctx,
   );
   return { containerId: parentId, childIds, mediaId, postUrl };
 }
@@ -436,17 +588,7 @@ async function publishInstagramCarousel(
 async function publishInstagramSingleImage(
   imageUrl: string,
   caption: string,
-  ctx: {
-    version: string;
-    igUserId: string;
-    pageToken: string;
-    fetchFn: FetchLike;
-    env: NodeJS.ProcessEnv;
-    pollIntervalMs: number;
-    timeoutMs: number;
-    sleepFn: (ms: number) => Promise<void>;
-    nowFn: () => number;
-  },
+  ctx: InstagramCtx,
 ): Promise<{ containerId: string; mediaId?: string; postUrl?: string }> {
   const containerId = await createIgContainer(
     ctx.version,
@@ -459,6 +601,7 @@ async function publishInstagramSingleImage(
     'Instagram media container creation',
     ctx.fetchFn,
     ctx.env,
+    ctx,
   );
   await pollIgContainerUntilFinished(ctx.version, containerId, ctx.pageToken, imageUrl, {
     fetchFn: ctx.fetchFn,
@@ -475,6 +618,7 @@ async function publishInstagramSingleImage(
     ctx.pageToken,
     ctx.fetchFn,
     ctx.env,
+    ctx,
   );
   return { containerId, mediaId, postUrl };
 }
@@ -509,17 +653,35 @@ export async function publishToInstagram(
   const pollIntervalMs = options.pollIntervalMs ?? INSTAGRAM_POLL_INTERVAL_MS;
   const timeoutMs = options.timeoutMs ?? INSTAGRAM_POLL_TIMEOUT_MS;
   const reelTimeoutMs = options.reelTimeoutMs ?? INSTAGRAM_REEL_POLL_TIMEOUT_MS;
+  const reelPollIntervalMs =
+    options.reelPollIntervalMs ?? options.pollIntervalMs ?? INSTAGRAM_REEL_POLL_INTERVAL_MS;
+  const retryDelayMs = options.retryDelayMs ?? INSTAGRAM_TRANSIENT_RETRY_DELAY_MS;
   const sleepFn = options.sleepFn ?? defaultSleep;
   const nowFn = options.nowFn ?? (() => Date.now());
 
   if (!isPlatformFlagEnabled(INSTAGRAM_ENV_FLAG, env)) {
-    return { status: 'skipped', reason: `${INSTAGRAM_ENV_FLAG} is not enabled` };
+    return {
+      status: 'skipped',
+      reason: `${INSTAGRAM_ENV_FLAG} is not enabled`,
+    };
   }
 
   const caption = payload.text.trim();
   if (!caption) {
     throw new Error('Instagram caption is empty; refusing to publish.');
   }
+  // Fit to Meta's caption rules up front: an over-limit caption fails every format (error 36004).
+  const fitCaption = (forVideo: boolean): string => {
+    const fitted = fitInstagramCaption(caption, {
+      disclosure: forVideo ? getAiVoiceoverDisclosure(env) : undefined,
+    });
+    if (fitted.adjustments.length > 0) {
+      log(
+        `[instagram] Caption adjusted for ${forVideo ? 'Reel' : 'post'}: ${fitted.adjustments.join('; ')}`,
+      );
+    }
+    return fitted.caption;
+  };
 
   const plan = resolveInstagramFormatPlan(payload);
   const primaryFormat = plan[0]!;
@@ -533,8 +695,7 @@ export async function publishToInstagram(
   const igUserId = env.META_IG_USER_ID?.trim() || '';
 
   if (options.dryRun) {
-    const dryRunCaption =
-      primaryFormat === 'video' ? withVideoDisclosure(caption, env, INSTAGRAM_CAPTION_MAX) : caption;
+    const dryRunCaption = fitCaption(primaryFormat === 'video');
     const mediaDesc =
       primaryFormat === 'video'
         ? `media_type=REELS, video_url=${payload.verticalVideo?.publicUrl}`
@@ -565,7 +726,7 @@ export async function publishToInstagram(
     );
   }
 
-  const ctx = {
+  const ctx: InstagramCtx = {
     version,
     igUserId,
     pageToken,
@@ -573,9 +734,12 @@ export async function publishToInstagram(
     env,
     pollIntervalMs,
     timeoutMs,
+    reelPollIntervalMs,
     reelTimeoutMs,
     sleepFn,
     nowFn,
+    log,
+    retryDelayMs,
   };
 
   let firstFailure: { format: PostMediaFormat; reason: string } | undefined;
@@ -586,7 +750,7 @@ export async function publishToInstagram(
       if (format === 'video' && payload.verticalVideo) {
         const res = await publishInstagramReel(
           payload.verticalVideo,
-          withVideoDisclosure(caption, env, INSTAGRAM_CAPTION_MAX),
+          fitCaption(true),
           payload.coverImageUrl,
           ctx,
         );
@@ -603,7 +767,7 @@ export async function publishToInstagram(
       }
 
       if (format === 'carousel' && payload.carouselSlides) {
-        const res = await publishInstagramCarousel(payload.carouselSlides, caption, ctx);
+        const res = await publishInstagramCarousel(payload.carouselSlides, fitCaption(false), ctx);
         if (firstFailure) {
           await payload.onFallback?.({
             platform: 'instagram',
@@ -633,7 +797,11 @@ export async function publishToInstagram(
           `Instagram requires a public HTTP(S) JPEG image URL, got "${payload.portraitImageUrl}".`,
         );
       }
-      const res = await publishInstagramSingleImage(payload.portraitImageUrl, caption, ctx);
+      const res = await publishInstagramSingleImage(
+        payload.portraitImageUrl,
+        fitCaption(false),
+        ctx,
+      );
       if (firstFailure) {
         await payload.onFallback?.({
           platform: 'instagram',
@@ -654,6 +822,11 @@ export async function publishToInstagram(
         postUrl: res.postUrl,
       };
     } catch (error) {
+      if (error instanceof InstagramPublishUncertainError) {
+        // The post may already be live: never fall back to another format (duplicate risk).
+        log(`[instagram] ${redactErrorMessage(error, env, [pageToken])}`);
+        throw error;
+      }
       lastError = error;
       const reason = redactErrorMessage(error, env, [pageToken]);
       if (!firstFailure) {

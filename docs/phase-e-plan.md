@@ -1,6 +1,6 @@
 # Phase E plan (planning only, no code yet)
 
-Status: draft for review, 2026-12-05. Nothing here is implemented. Every feature below must keep
+Status: decisions recorded 2026-12-05 (see "Decisions" at the end). Nothing here is implemented. Every feature below must keep
 the existing guarantees: approval gate or explicit veto window, `brand/skip-repos.json` (Wasooli
 is never announced again), max posts per platform per day, posting window 19:00–21:30
 Asia/Karachi, no auto-like, follow, comment or DM, Instagram JPEG only, `$0` running cost.
@@ -45,7 +45,7 @@ Goal: slowly announce older repos that are good enough, without flooding followe
 
 **Flood protection**
 
-- At most **1 backlog announcement per week** (configurable `BACKLOG_PER_WEEK`, default 1),
+- **Decided:** at most **1 backlog announcement per week** (`BACKLOG_PER_WEEK`, default and maximum 1),
   and never on a day when a new (non-backlog) repo was announced or is waiting for approval.
 - New repos always take priority; a backlog item is postponed if a new repo appears.
 - Existing per-platform daily cap and the 19:00–21:30 window still apply. Wave 2 (Urdu) follows
@@ -64,14 +64,13 @@ per week and about 5–8 Actions minutes per week.
 
 Goal: one summary post per week ("What I shipped this week") instead of many small posts.
 
-- Scheduled workflow on Sunday, inside the posting window. It collects: repos announced this week,
+- **Decided:** scheduled workflow on **Sundays, 19:00–21:30 PKT** (inside the posting window). It collects: repos announced this week,
   release posts (section c) and notable pushes (commit count per public repo from the GitHub API,
   no scraping).
 - Only posts if there is something real: at least 1 announcement or release, or at least 10
   commits across eligible repos. Otherwise it sends a Telegram note "no digest this week".
 - One Gemini call for the text (with the same template fallback), one deterministic card (no
-  video, no TTS). Platforms: LinkedIn only at first. Facebook optional. Not Instagram (low value
-  as a text digest).
+  video, no TTS). **Decided platforms: LinkedIn and Facebook only.** Not Instagram, X or YouTube.
 - Goes through the approval gate. Counts against the daily cap.
 - Skip list applies: Wasooli and skipped repos are never listed.
 
@@ -88,9 +87,10 @@ Goal: post when a repo publishes a GitHub Release (a real new version), not on e
   state creates a release candidate.
 - Content comes from the release notes only (grounded): one Gemini call for copy, one card with
   the version number. No video by default (keeps it cheap and fast); optional 15 s teaser later.
-- Rules: at most 1 release post per repo per 14 days; minor and patch tags (`x.y.Z`) are skipped
-  unless the release has the `announce` label in its notes; skip list applies (Wasooli releases
-  are never posted).
+- Rules: at most 1 release post per repo per 14 days. **Decided: only major (`X.0.0`) and minor
+  (`x.Y.0`) releases are posted; patch releases (`x.y.Z` with Z > 0) are never posted**, with no
+  override. Tags that are not semver are skipped. Skip list applies (Wasooli releases are never
+  posted).
 - State: a new `releases` field per repo in `state/posted.json`, written only by the workflow.
 - Approval gate as usual (or veto mode).
 
@@ -131,9 +131,12 @@ automatically after 3 hours unless you cancel it.
 
 **Safety**
 
-- Veto mode is off by default (`VETO_MODE=false`) and enabled per feature, for example
-  digest first, then releases. New-repo announcements stay on the manual gate until you decide
-  otherwise.
+- Veto mode is off by default (`VETO_MODE=false`) and enabled per feature: digest first, then
+  releases.
+- **Decided:** new-repo announcements may move to veto mode **only later**, after a clean watch
+  period (veto mode used for digest and release posts with no wrong, truncated or duplicate post
+  and no unexplained failure) **and** only when every guard above passes for that item. Any
+  forced-manual condition puts the item back on the normal gate.
 - The kill switch pauses veto items like everything else.
 
 Cost: no extra Gemini calls. A few extra queue runs (each about 0.3 min).
@@ -158,9 +161,11 @@ Everything stays within free tiers on these assumptions. Things to check or deci
   under any daily limit I would expect, but check the current numbers on the Google AI Studio
   rate-limit page before enabling backlog + digest together. If a model leaves the free tier,
   `npm run models:check` and the template fallback keep the pipeline safe but videos stop.
-- **Gemini TTS** is the most likely thing to become paid or rate-limited. The Edge/Piper fallback
-  voice exists but sounds worse. Decide whether you accept the fallback voice or prefer
-  "skip video" when Gemini TTS is unavailable.
+- **Gemini TTS** is the most likely thing to become paid or rate-limited. **Decided: if Gemini TTS
+  stops being free (or is unavailable), skip the video, post the cards, and send a Telegram alert.
+  Never spend money; never enable billing.** This replaces the Edge/Piper fallback voice for
+  posting. Needs a code change (see "TTS fallback rule" below) and an update to CLAUDE.md settled
+  decision 1 when implemented.
 - **X (Twitter):** posting through the X API may require a paid plan or very low free limits.
   X stays disabled. **Flag: likely paid.** Do not enable without checking.
 - **YouTube:** upload quota (10,000 units per day by default; one upload costs about 1,600 units)
@@ -174,7 +179,7 @@ Everything stays within free tiers on these assumptions. Things to check or deci
 
 ## Recommended order
 
-1. **Instagram hardening first** (from the 2026-12-05 audit): caption and hashtag pre-check, keep
+1. **Instagram hardening first** (from the 2026-12-05 audit; implemented locally 2026-12-05, pending push): caption and hashtag pre-check, keep
    the disclosure by trimming hashtags, Reel polling per Meta's guidance, no fallback after an
    uncertain `media_publish`. Needed before Instagram goes live, independent of Phase E.
 2. **(c) Release posts**: small, grounded in release notes, low risk, real news.
@@ -183,10 +188,28 @@ Everything stays within free tiers on these assumptions. Things to check or deci
 5. **(a) Backlog**: last, because it needs your manual curation of `brand/backlog.json` and is
    the feature most likely to feel like flooding if mis-tuned.
 
-Decisions needed from you before any code:
+## Decisions (2026-12-05)
 
-- Backlog cadence (1 per week?) and whether backlog posts use video or cards only.
-- Digest platforms (LinkedIn only?) and day/time.
-- Release rule for patch versions.
-- Whether veto mode should ever apply to brand-new repo announcements.
-- Fallback voice vs no video if Gemini TTS stops being free.
+- **Weekly digest:** Sundays 19:00–21:30 PKT, LinkedIn + Facebook only.
+- **Release posts:** major and minor releases only, never patches.
+- **Veto mode:** may later cover new-repo announcements, but only after the watch period is
+  clean and every guard passes; otherwise the manual gate.
+- **Backlog:** max 1 per week.
+- **Gemini TTS no longer free:** skip video, post cards, Telegram alert. Never spend money.
+
+Still open (not blocking): whether backlog posts use video or cards only.
+
+## TTS fallback rule (to implement)
+
+Current code (settled decision 1): Gemini TTS "Charon" first, Edge/Piper as fallback voices.
+New rule from 2026-12-05:
+
+1. Detect "not free / unavailable": HTTP 429 with a quota or billing message, HTTP 403 billing
+   or permission errors, the model missing from `npm run models:check`, or the
+   `MAX_GEMINI_TTS_CALLS_PER_RUN` cap reached.
+2. Then: no Edge/Piper voice for posting, no video render. The variant is marked
+   `video skipped: tts-unavailable`; the post uses the cards/carousel path that already exists.
+3. Telegram alert "[social-autopilot] Video skipped: Gemini TTS unavailable (<reason>). Posted
+   cards instead. No money was spent." plus the run link.
+4. Nothing in the pipeline may enable billing or switch to a paid model. A test asserts that the
+   TTS path never selects a paid tier and never falls back to another provider when posting.

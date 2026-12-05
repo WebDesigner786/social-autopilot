@@ -132,9 +132,8 @@ describe('resetTestRepoState (supported path to clear throwaway test-repo record
     expect(yml).not.toMatch(/schedule:|push:|pull_request:/);
     expect(yml).toMatch(/dry_run:[\s\S]*?default: true/);
     expect(yml).toContain('npm run state:reset-test-repo');
-    expect(yml).toContain('git commit -m "chore: update state [skip ci]"');
-    expect(yml).toContain('git pull --rebase origin');
+    // Shared safe commit: retries + per-record merge, never a force push (src/state-commit.ts).
+    expect(yml).toContain('npm run -s state:commit -- --message "chore: update state [skip ci]"');
     expect(yml).not.toMatch(/push\s+(?:-f|--force)/);
-    expect(yml).toContain('git add state/posted.json state/queue.json');
   });
 });

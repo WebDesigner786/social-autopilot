@@ -1,5 +1,7 @@
 import { probeMediaUrl } from './media-ready.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
+import { checkStatePushLock, type StatePushLock } from './state-commit.js';
+import { withPlatformDuplicateGuard } from './platform-duplicate.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -650,6 +652,11 @@ export interface ProcessQueueOptions {
   similarityThreshold?: number;
   rng?: () => number;
   logger?: (msg: string) => void;
+  /** Override for the state-push lock (tests). Default: open `state-push-failed` Issue check. */
+  checkStateLock?: () => Promise<StatePushLock>;
+  /** Live Facebook/Instagram posts check the account for the same caption first (CLI: on). */
+  platformDuplicateGuard?: boolean;
+  platformDuplicateFetchFn?: FetchLike;
 }
 
 export interface QueueItemExecution {
@@ -673,6 +680,8 @@ export interface QueueItemExecution {
 export interface ProcessQueueResult {
   dryRun: boolean;
   killSwitchBlocked: boolean;
+  /** True when an open `state-push-failed` Issue paused publishing (nothing was processed). */
+  statePushLocked?: boolean;
   preAlertsSent: string[];
   executions: QueueItemExecution[];
   queueUpdated: boolean;
@@ -712,6 +721,24 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
     };
   }
 
+  // A previous run published but could not push its records: never risk posting it twice.
+  if (!options.dryRun) {
+    const lock = await (options.checkStateLock ?? (() => checkStatePushLock({ env, fetchFn: options.fetchFn })))();
+    if (lock.locked) {
+      log(`[queue] Publishing paused: ${lock.reason}${lock.issueUrl ? ` (${lock.issueUrl})` : ''}. Nothing processed.`);
+      return {
+        dryRun: options.dryRun,
+        killSwitchBlocked: false,
+        statePushLocked: true,
+        preAlertsSent: [],
+        executions: [],
+        queueUpdated: false,
+        stateUpdated: false,
+        hasFailures: false,
+      };
+    }
+  }
+
   const timeZone = validateTimeZone(getPostingTimeZoneEnv(env));
   const window = parsePostingWindow(getPostingWindowLocalEnv(env));
   const dailyCap = parseMaxPostsPerPlatformPerDay(getMaxPostsPerPlatformPerDayEnv(env));
@@ -720,7 +747,20 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
   const queue = await loadQueue(options.queuePath);
   let postedState: PostedState = await loadState(options.statePath);
   const platformByName = new Map<PlatformName, PlatformPublisher>(
-    platforms.map((p) => [p.name, p]),
+    platforms.map((p) => [
+      p.name,
+      options.platformDuplicateGuard
+        ? withPlatformDuplicateGuard(p, {
+            fetchFn: options.platformDuplicateFetchFn,
+            onDuplicate: async (r) => {
+              await sendTelegramMessage(
+                `[social-autopilot] Duplicate prevented (${p.name}): ${r.reason}. Recorded as posted; nothing new was published.`,
+                { env, fetchFn: options.notifyFetchFn, logger: log },
+              );
+            },
+          })
+        : p,
+    ]),
   );
 
   const preAlertsSent: string[] = [];

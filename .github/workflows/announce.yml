@@ -182,6 +182,7 @@ jobs:
     permissions:
       contents: write
       actions: write # start queue-waiter.yml for the wave-2 items just scheduled
+      issues: write # state-push-failed lock (read before posting; opened if the state push fails)
     steps:
       - name: Checkout latest branch
         uses: actions/checkout@v7
@@ -211,6 +212,7 @@ jobs:
           # production environment (it would shadow the repo variable inside this job).
           AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           REQUIRE_AUTOPILOT_ENABLED: 'true'
+          GITHUB_TOKEN: ${{ github.token }} # state-push-failed lock check only
           FORCE_TEMPLATE_VIDEO: ${{ vars.FORCE_TEMPLATE_VIDEO || 'false' }}
           POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
           POSTING_TIMEZONE: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
@@ -239,17 +241,25 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
-      - name: Commit state and queue updates
+      - name: Commit state and queue updates (retry + per-record merge)
+        id: state_commit
         if: ${{ !cancelled() && needs.prepare.outputs.dry_run != 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/posted.json state/queue.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: update state [skip ci]"
-            git pull --rebase origin "${{ github.ref_name }}"
-            git push
-          fi
+          npm run -s state:commit -- --message "chore: update state [skip ci]"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Keep the unpushed state as an artifact
+        if: ${{ failure() && steps.state_commit.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: state-rescue
+          path: state/
+          retention-days: 30
 
       - name: Start the queue waiter if items are pending
         # Wakes publishing on time without depending on GitHub's scheduled triggers (queue-waiter.yml).

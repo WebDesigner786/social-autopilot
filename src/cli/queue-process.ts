@@ -20,6 +20,7 @@ async function main(): Promise<void> {
     briefsDir: getBriefsDir(),
     dryRun,
     requireAutopilotEnabled: requireAutopilot,
+    platformDuplicateGuard: true,
   });
 
   const summaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();

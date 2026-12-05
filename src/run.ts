@@ -1,6 +1,8 @@
 import { NOT_RENDERED_MARKER, versionHostedMediaUrls } from './media-version.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
+import { checkStatePushLock, type StatePushLock } from './state-commit.js';
+import { withPlatformDuplicateGuard } from './platform-duplicate.js';
 import {
   collectPayloadMediaUrls,
   formatMediaNotReadyError,
@@ -391,11 +393,18 @@ export interface PublishOptions {
    * so pausing while a run waits at the gate stops it even if it is then approved.
    */
   requireAutopilotEnabled?: boolean;
+  /** Override for the state-push lock (tests). Default: open `state-push-failed` Issue check. */
+  checkStateLock?: () => Promise<StatePushLock>;
+  /** Live Facebook/Instagram posts check the account for the same caption first (CLI: on). */
+  platformDuplicateGuard?: boolean;
+  platformDuplicateFetchFn?: FetchLike;
 }
 
 export interface PublishResult {
   /** True when the kill switch stopped publishing after approval (nothing posted). */
   killSwitchBlocked?: boolean;
+  /** True when an open `state-push-failed` Issue stopped publishing (nothing posted). */
+  statePushLocked?: boolean;
   reports: RepoPublishReport[];
   hasFailures: boolean;
   stateUpdated: boolean;
@@ -1725,6 +1734,33 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     };
   }
 
+  // A previous run published but could not push its records: never risk posting it twice.
+  if (!options.dryRun) {
+    const lock = await (options.checkStateLock ?? (() => checkStatePushLock({ env })))();
+    if (lock.locked) {
+      const msg = `Publishing paused: ${lock.reason}. Approved run stopped before publishing; nothing was posted.`;
+      log(`[publish] ${msg}`);
+      const summaryMarkdown = `## Social Autopilot — Publish\n\n**Paused:** ${msg}\n`;
+      await appendStepSummary(summaryMarkdown, options.stepSummaryPath);
+      const runUrl = buildGitHubActionsRunUrl(env);
+      await sendTelegramMessage(
+        [`[social-autopilot] Publish stopped: state push lock`, msg, lock.issueUrl ? `Issue: ${lock.issueUrl}` : null, runUrl ? `Run: ${runUrl}` : null]
+          .filter((l): l is string => Boolean(l))
+          .join('\n'),
+        { env, fetchFn: options.notifyFetchFn, logger: log },
+      );
+      return {
+        statePushLocked: true,
+        reports: [],
+        hasFailures: false,
+        stateUpdated: false,
+        queueUpdated: false,
+        queuedItems: [],
+        summaryMarkdown,
+      };
+    }
+  }
+
   let rawDrafts: string;
   try {
     rawDrafts = await readFile(options.draftsPath, 'utf8');
@@ -1863,7 +1899,18 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       };
     };
 
-    for (const publisher of platforms) {
+    for (const rawPublisher of platforms) {
+      const publisher = options.platformDuplicateGuard
+        ? withPlatformDuplicateGuard(rawPublisher, {
+            fetchFn: options.platformDuplicateFetchFn,
+            onDuplicate: async (r) => {
+              await sendTelegramMessage(
+                `[social-autopilot] Duplicate prevented (${rawPublisher.name}, ${item.repo.fullName}): ${r.reason}. Recorded as posted; nothing new was published.`,
+                { env, fetchFn: options.notifyFetchFn, logger: log },
+              );
+            },
+          })
+        : rawPublisher;
       if (!publisher.isEnabled(env)) {
         results.push({
           platform: publisher.name,
@@ -2387,6 +2434,7 @@ async function main(): Promise<void> {
     stepSummaryPath,
     requireAutopilotEnabled:
       process.env.REQUIRE_AUTOPILOT_ENABLED?.trim().toLowerCase() === 'true',
+    platformDuplicateGuard: true,
   });
 
   console.log(JSON.stringify(result.reports, null, 2));

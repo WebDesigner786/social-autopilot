@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      issues: write # opened only if the state push fails
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -58,17 +59,25 @@ jobs:
           RESET_REPO: ${{ inputs.repo }}
           RESET_PLATFORMS: ${{ inputs.platforms }}
 
-      - name: Commit state update
+      - name: Commit state and queue updates (retry + per-record merge)
+        id: state_commit
         if: ${{ inputs.dry_run != true }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/posted.json state/queue.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: update state [skip ci]"
-            git pull --rebase origin "${{ github.ref_name }}"
-            git push
-          fi
+          npm run -s state:commit -- --message "chore: update state [skip ci]"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Keep the unpushed state as an artifact
+        if: ${{ failure() && steps.state_commit.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: state-rescue
+          path: state/
+          retention-days: 30
 
   notify-failure:
     needs: [reset]

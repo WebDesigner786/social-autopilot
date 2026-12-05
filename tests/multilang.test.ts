@@ -48,6 +48,7 @@ import {
   resolvePlatformCaptionForLang,
 } from '../src/variants.js';
 import {
+  BlankFrameCaptureError,
   BUNDLED_URDU_FONT_FAMILY,
   BUNDLED_URDU_FONT_FILE,
   buildMainCompositionArgs,
@@ -933,8 +934,35 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     });
     expect(prepEarly.hasDraft).toBe(false);
 
-    // 4. After Karachi window slot elapses: prepare automatically picks up Wave 2 (`second-wave`) for facebook:en & instagram:en
+    // 4. After Karachi window slot elapses.
     const wave2Time = '2026-11-30T14:30:00.000Z';
+    // G1: while state/queue.json holds the pending Wave-2 items, Announce leaves them to the queue
+    // processor (no re-render, no second approval).
+    const queueJsonPath = path.join(path.dirname(path.resolve(statePath)), 'queue.json');
+    const queuedNow = JSON.parse(await readFile(queueJsonPath, 'utf8')) as { items: Array<{ status: string }> };
+    expect(queuedNow.items.filter((i) => i.status === 'pending').length).toBeGreaterThan(0);
+    const prepDeferred = await runPrepare({
+      skipRepos: NO_SKIP_REPOS,
+      username: 'WebDesigner786',
+      statePath,
+      draftsPath,
+      cardsDir,
+      mediaDir,
+      briefsDir: path.join(dir, 'briefs'),
+      cardsRepo: 'WebDesigner786/social-autopilot',
+      cardsBranch: 'main',
+      dryRun: true,
+      nowIso: wave2Time,
+      env,
+      fetchFn,
+      notifyFetchFn,
+      logger: () => {},
+    });
+    expect(prepDeferred.hasDraft).toBe(false);
+
+    // Legacy records without queue.json items are still picked up by Announce (`second-wave`)
+    // for facebook:en & instagram:en.
+    await rm(queueJsonPath, { force: true });
     const prep2 = await runPrepare({
       skipRepos: NO_SKIP_REPOS,
       username: 'WebDesigner786',
@@ -1409,5 +1437,65 @@ describe('TTS fallback rule: Gemini TTS fails -> skip video, post cards, alert (
     expect(res.variants.ur?.fallbackToCarousel).toBe(true);
     expect(res.variants.ur?.fallbackToLang).toBeUndefined();
     expect(res.variants.ur?.videos).toBeUndefined();
+  });
+});
+
+describe('G3: a failed shared live-site capture falls back to cards instead of failing prepare', () => {
+  it('marks both variants as card fallbacks with alerts when the capture throws (blank frames)', async () => {
+    const dir = await makeTempDir();
+    const copy = buildFallbackCopy({
+      name: 'autopilot-live-test',
+      description: 'test',
+      readme: 'README',
+      language: 'HTML',
+      topics: [],
+      homepageUrl: 'https://autopilot-live-test.vercel.app',
+      repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+      brief: SAMPLE_BRIEF,
+    });
+    const alerts: string[] = [];
+    const res = await renderLanguageVariants(
+      {
+        repoName: 'autopilot-live-test',
+        repoOwner: 'WebDesigner786',
+        fullName: 'WebDesigner786/autopilot-live-test',
+        repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+        homepageUrl: 'https://autopilot-live-test.vercel.app',
+        primaryLink: 'https://autopilot-live-test.vercel.app',
+        brief: SAMPLE_BRIEF,
+        copy,
+        xResolvedText: 'x',
+        languages: ['en', 'ur'],
+      },
+      {
+        mediaDir: path.join(dir, 'media'),
+        cardsDir: path.join(dir, 'cards'),
+        videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
+        noAi: true,
+        forceTemplateVideo: true,
+        geminiOnlyTts: true,
+        providersByLang: {
+          en: [makeMockTtsProvider('gemini-tts', 'Charon')],
+          ur: [makeMockTtsProvider('gemini-tts', 'Charon')],
+        },
+        runCommand: createMockVideoFfmpegRunner(),
+        // robots.txt allowed (404), then every capture attempt is rejected as blank frames, which
+        // captureLiveSiteVideos rethrows (ordinary Playwright errors already fall back to Ken Burns).
+        fetchFn: (async () => new Response('', { status: 404 })) as never,
+        captureFn: (async () => {
+          throw new BlankFrameCaptureError('all sampled frames blank after retries');
+        }) as never,
+        onVariantFallback: (alert) => {
+          alerts.push(formatVariantFallbackMessage(alert));
+        },
+      },
+    );
+    for (const lang of ['en', 'ur'] as const) {
+      expect(res.variants[lang]?.fallbackToCarousel).toBe(true);
+      expect(res.variants[lang]?.videos).toBeUndefined();
+      expect(res.variants[lang]?.error).toMatch(/Live site capture failed; video skipped, posting cards/);
+    }
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toContain('falling back to carousel/cards');
   });
 });

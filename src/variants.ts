@@ -482,23 +482,31 @@ export async function renderLanguageVariants(
   // Share a single Playwright live site capture across sequential variant renders
   let sharedCaptureWorkDir: string | null = null;
   let preCapturedLiveSite: LiveCaptureResult | undefined;
+  // G3: a failed shared capture no longer fails the whole prepare; every variant falls back to
+  // cards (with the usual Telegram variant-fallback alert) instead.
+  let sharedCaptureError: string | undefined;
 
   if (!options.dryRun && !options.skipCapture && input.homepageUrl && orderedLangs.length > 1) {
     sharedCaptureWorkDir = await mkdtemp(path.join(os.tmpdir(), 'social-autopilot-shared-capture-'));
     options.onProgress?.(
       `Capturing shared live site walkthrough once for ${orderedLangs.join(', ')} variants...`,
     );
-    preCapturedLiveSite = await captureLiveSiteVideos(input.homepageUrl, {
-      workDir: sharedCaptureWorkDir,
-      repoOwner: input.repoOwner,
-      allowedOwner: options.allowedOwner ?? input.repoOwner,
-      targetDurationSec: 46,
-      ffmpegPath: options.ffmpegPath,
-      runCommand: options.runCommand,
-      captureFn: options.captureFn,
-      fetchFn: options.fetchFn,
-      onProgress: options.onProgress,
-    });
+    try {
+      preCapturedLiveSite = await captureLiveSiteVideos(input.homepageUrl, {
+        workDir: sharedCaptureWorkDir,
+        repoOwner: input.repoOwner,
+        allowedOwner: options.allowedOwner ?? input.repoOwner,
+        targetDurationSec: 46,
+        ffmpegPath: options.ffmpegPath,
+        runCommand: options.runCommand,
+        captureFn: options.captureFn,
+        fetchFn: options.fetchFn,
+        onProgress: options.onProgress,
+      });
+    } catch (error) {
+      sharedCaptureError = `Live site capture failed; video skipped, posting cards (${redactErrorMessage(error).slice(0, 220)})`;
+      options.onProgress?.(`[capture error] ${sharedCaptureError}`);
+    }
   }
 
   try {
@@ -510,6 +518,11 @@ export async function renderLanguageVariants(
         input.primaryLink,
         lang,
       );
+
+      if (sharedCaptureError) {
+        variants[lang] = { lang, status: 'failed', captionsByPlatform, error: sharedCaptureError };
+        continue;
+      }
 
       const elapsedMs = nowFn() - startedAt;
       if (elapsedMs > maxTotalRenderMs) {

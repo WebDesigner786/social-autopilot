@@ -44,6 +44,8 @@ export interface DraftsReadyNotice {
   landscapeUrl: string;
   scriptSource?: 'gemini' | 'gemini-fallback-model' | 'template';
   templateFallbackWarning?: boolean;
+  /** G4: Gemini copy failed; captions come from the deterministic template. */
+  copyFallbackReason?: string;
   variantSchedule?: readonly VariantScheduleSummary[];
   /** Exact captions each platform will post now (Wave 1), with the media it will use */
   finalCaptions?: readonly FinalCaptionPreview[];
@@ -215,6 +217,11 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
     ...(notice.templateFallbackWarning || notice.scriptSource === 'template'
       ? [
           '⚠️ TEMPLATE FALLBACK: Narration script used deterministic template (cards allowed; video skipped unless FORCE_TEMPLATE_VIDEO=true).',
+        ]
+      : []),
+    ...(notice.copyFallbackReason !== undefined
+      ? [
+          `⚠️ COPY FALLBACK: Gemini copy failed, captions use the deterministic template (${redactText(notice.copyFallbackReason || 'no reason given')}). Read them before approving.`,
         ]
       : []),
     `Repo: ${notice.repoFullName}`,

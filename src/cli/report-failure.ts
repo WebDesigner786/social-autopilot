@@ -1,6 +1,7 @@
 import { getGitHubToken, loadDotEnv } from '../env.js';
 import { reportWorkflowFailureIssue } from '../failure-issue.js';
-import { buildGitHubActionsRunUrl, notifyFailed } from '../notify.js';
+import { fetchRunApprovals, formatGateRejectedMessage, isGateRejected } from '../gate-rejection.js';
+import { buildGitHubActionsRunUrl, notifyFailed, sendTelegramMessage } from '../notify.js';
 import { redactErrorMessage } from '../redact.js';
 
 async function main(): Promise<void> {
@@ -17,6 +18,18 @@ async function main(): Promise<void> {
     (repository ? `https://github.com/${repository}/actions` : 'https://github.com');
   const summary = process.env.FAILURE_SUMMARY?.trim() || undefined;
   const timestampIso = new Date().toISOString();
+
+  // G5: a rejected production gate is your decision, not a fault: Telegram note, no Issue.
+  const runId = process.env.GITHUB_RUN_ID?.trim();
+  if (job === 'publish' && repository && githubToken && runId) {
+    const approvals = await fetchRunApprovals({ repository, runId, token: githubToken });
+    if (approvals && isGateRejected(approvals)) {
+      const rejected = approvals.find((a) => a.state.toLowerCase() === 'rejected');
+      console.log('Production gate was rejected: nothing was posted; not opening an "Autopilot failed" issue.');
+      await sendTelegramMessage(formatGateRejectedMessage({ workflow, runUrl, comment: rejected?.comment }));
+      return;
+    }
+  }
 
   if (repository && githubToken) {
     const issueResult = await reportWorkflowFailureIssue({

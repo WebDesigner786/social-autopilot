@@ -944,7 +944,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 });
 
 describe('announce second-wave selection defers to queue.json (run 47482451795)', () => {
-  it('does not re-select a record.queue entry whose queue.json item was skipped, but keeps pending ones', async () => {
+  it('does not re-select a record.queue entry that has any queue.json item (G1: pending included)', async () => {
     const { excludeSecondWaveResolvedInQueue } = await import('../src/run.js');
     const { getDueSecondWaveRepoEntries } = await import('../src/state.js');
     const state = {
@@ -1001,9 +1001,22 @@ describe('announce second-wave selection defers to queue.json (run 47482451795)'
     for (const status of ['cancelled', 'done', 'failed'] as const) {
       expect(excludeSecondWaveResolvedInQueue(due, { version: 1, items: [{ ...queueItem, status }] })).toEqual([]);
     }
+    // G1: the overdue instagram:en wave-2 of 2026-12-05 was pending in queue.json while posted.json
+    // also listed it as due; Announce must leave it to the queue processor.
+    const pendingLogs: string[] = [];
     expect(
-      excludeSecondWaveResolvedInQueue(due, { version: 1, items: [{ ...queueItem, status: 'pending' }] }),
+      excludeSecondWaveResolvedInQueue(
+        due,
+        { version: 1, items: [{ ...queueItem, status: 'pending' }] },
+        (m) => pendingLogs.push(m),
+      ),
+    ).toEqual([]);
+    expect(pendingLogs.join(' ')).toMatch(/is pending; the queue processor will publish it/);
+    // A different wave or language in the queue does not hide this entry
+    expect(
+      excludeSecondWaveResolvedInQueue(due, { version: 1, items: [{ ...queueItem, language: 'ur' as const, status: 'pending' }] }),
     ).toHaveLength(1);
+    // Legacy record with no queue.json item at all is still selected
     expect(excludeSecondWaveResolvedInQueue(due, { version: 1, items: [] })).toHaveLength(1);
   });
 });

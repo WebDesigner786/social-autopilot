@@ -206,6 +206,10 @@ jobs:
         run: npm run run:publish -- --drafts drafts.json
         env:
           DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          # G2: re-check the kill switch after approval. Needs NO AUTOPILOT_ENABLED variable in the
+          # production environment (it would shadow the repo variable inside this job).
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+          REQUIRE_AUTOPILOT_ENABLED: 'true'
           FORCE_TEMPLATE_VIDEO: ${{ vars.FORCE_TEMPLATE_VIDEO || 'false' }}
           POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
           POSTING_TIMEZONE: ${{ vars.POSTING_TIMEZONE || 'Asia/Karachi' }}
@@ -254,6 +258,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read # G5: read the run's approvals to tell a rejected gate from a failure
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

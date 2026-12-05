@@ -53,6 +53,7 @@ import {
   getSecondWaveDelayHoursEnv,
   getSecondWavePlatformsEnv,
   getStateFilePath,
+  isAutopilotEnabled,
   getUrduCaptionScriptMode,
   getVideoAvatarClip,
   getVideoMusicTrack,
@@ -95,6 +96,7 @@ import {
   notifyFormatFallback,
   notifyPlanBApproved,
   notifyPublished,
+  sendTelegramMessage,
   notifyVariantFallback,
   type VariantScheduleSummary,
 } from './notify.js';
@@ -384,9 +386,16 @@ export interface PublishOptions {
   logger?: (message: string) => void;
   /** Media-URL readiness guard options; `false` disables it (tests with fake URLs). */
   mediaReady?: WaitForMediaOptions | false;
+  /**
+   * G2: re-check the AUTOPILOT_ENABLED kill switch at publish time (after the production approval),
+   * so pausing while a run waits at the gate stops it even if it is then approved.
+   */
+  requireAutopilotEnabled?: boolean;
 }
 
 export interface PublishResult {
+  /** True when the kill switch stopped publishing after approval (nothing posted). */
+  killSwitchBlocked?: boolean;
   reports: RepoPublishReport[];
   hasFailures: boolean;
   stateUpdated: boolean;
@@ -757,7 +766,8 @@ interface SelectedRepoTarget {
 }
 
 /**
- * state/queue.json is authoritative for second-wave posts once it holds a matching item: if the
+ * state/queue.json is authoritative for second-wave posts once it holds a matching item (any status,
+ * including pending: the queue processor publishes it, Announce must not re-render it; G1 2026-12-06). If the
  * queue processor already skipped (e.g. Wave-1 post deleted), cancelled, failed or completed it,
  * the announce path must not re-select the stale `record.queue` entry in state/posted.json.
  * (Run 47482451795 re-selected a facebook:en wave-2 item that queue.yml had skipped because the
@@ -776,12 +786,13 @@ export function excludeSecondWaveResolvedInQueue(
           (q.repoId === Number(entry.repoId) || q.repo === entry.record.name) &&
           q.platform === due.platform &&
           q.language === due.lang &&
-          q.wave === due.wave &&
-          q.status !== 'pending',
+          q.wave === due.wave,
       );
       if (resolved) {
         log(
-          `Not re-selecting second-wave ${entry.record.name} ${due.platform}:${due.lang}: queue item "${resolved.id}" is already ${resolved.status}${resolved.skipReason ? ` (${resolved.skipReason})` : ''}.`,
+          resolved.status === 'pending'
+            ? `Not re-selecting second-wave ${entry.record.name} ${due.platform}:${due.lang}: queue item "${resolved.id}" is pending; the queue processor will publish it.`
+            : `Not re-selecting second-wave ${entry.record.name} ${due.platform}:${due.lang}: queue item "${resolved.id}" is already ${resolved.status}${resolved.skipReason ? ` (${resolved.skipReason})` : ''}.`,
         );
         return false;
       }
@@ -1543,6 +1554,9 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         landscapeUrl: firstItem.cards.landscape.publicUrl,
         ...(firstItem.scriptSource ? { scriptSource: firstItem.scriptSource } : {}),
         ...(hasTemplateFallback ? { templateFallbackWarning: true } : {}),
+        ...(firstItem.copySource === 'fallback'
+          ? { copyFallbackReason: firstItem.copyFallbackReason ?? '' }
+          : {}),
         variantSchedule: buildVariantScheduleSummaries(firstItem),
         finalCaptions: buildFinalCaptionPreviews(firstItem, env),
         runUrl: buildGitHubActionsRunUrl(env),
@@ -1685,6 +1699,31 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
   const log = options.logger ?? ((msg: string) => console.log(msg));
   const platforms = options.platforms ?? ALL_PLATFORMS;
   const nowIso = options.nowIso ?? new Date().toISOString();
+
+  if (options.requireAutopilotEnabled && !isAutopilotEnabled(env)) {
+    const msg = `Kill switch active: AUTOPILOT_ENABLED is "${env.AUTOPILOT_ENABLED ?? '<unset>'}" (must be "true"). Approved run stopped before publishing; nothing was posted.`;
+    log(`[publish] ${msg}`);
+    const summaryMarkdown = `## Social Autopilot — Publish\n\n**Paused:** ${msg}\n`;
+    await appendStepSummary(summaryMarkdown, options.stepSummaryPath);
+    if (!options.dryRun) {
+      const runUrl = buildGitHubActionsRunUrl(env);
+      await sendTelegramMessage(
+        [`[social-autopilot] Publish stopped by kill switch`, msg, runUrl ? `Run: ${runUrl}` : null]
+          .filter((l): l is string => Boolean(l))
+          .join('\n'),
+        { env, fetchFn: options.notifyFetchFn, logger: log },
+      );
+    }
+    return {
+      killSwitchBlocked: true,
+      reports: [],
+      hasFailures: false,
+      stateUpdated: false,
+      queueUpdated: false,
+      queuedItems: [],
+      summaryMarkdown,
+    };
+  }
 
   let rawDrafts: string;
   try {
@@ -2346,6 +2385,8 @@ async function main(): Promise<void> {
     draftsPath: cli.draftsPath,
     dryRun,
     stepSummaryPath,
+    requireAutopilotEnabled:
+      process.env.REQUIRE_AUTOPILOT_ENABLED?.trim().toLowerCase() === 'true',
   });
 
   console.log(JSON.stringify(result.reports, null, 2));

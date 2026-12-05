@@ -1,0 +1,101 @@
+name: reset_test_repo_state
+
+# Clears posted.json publish records (and cancels pending queue items) for a THROWAWAY test repo
+# listed in brand/test-repos.json, so a live test can be repeated after its post was deleted.
+# Repos on brand/skip-repos.json (e.g. wasooli) are always refused. Defaults to a dry run.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'Throwaway test repo to reset (must be in brand/test-repos.json)'
+        required: true
+        type: string
+        default: 'autopilot-live-test'
+      platforms:
+        description: 'Comma-separated platforms to clear (linkedin,facebook,instagram,x,youtube)'
+        required: true
+        type: string
+        default: 'facebook'
+      dry_run:
+        description: 'Preview the changes without writing state/posted.json or state/queue.json'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: social-autopilot-queue
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Reset test repo state
+        run: npm run state:reset-test-repo
+        env:
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          # State-only maintenance (never publishes); runs even when AUTOPILOT_ENABLED is paused.
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+          STATE_FILE: state/posted.json
+          QUEUE_FILE: state/queue.json
+          RESET_REPO: ${{ inputs.repo }}
+          RESET_PLATFORMS: ${{ inputs.platforms }}
+
+      - name: Commit state update
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/posted.json state/queue.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update state [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push
+          fi
+
+  notify-failure:
+    needs: [reset]
+    if: ${{ !cancelled() && needs.reset.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Open or update "Autopilot failed" issue and notify Telegram
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: reset
+          FAILURE_SUMMARY: "reset_test_repo_state workflow failed."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

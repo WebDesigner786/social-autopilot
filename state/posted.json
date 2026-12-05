@@ -95,6 +95,23 @@
   },
   "1483990471": {
     "name": "autopilot-live-test",
-    "announcedAt": "2026-12-04T21:33:44.901Z"
+    "announcedAt": "2026-12-04T21:33:44.901Z",
+    "platforms": {
+      "facebook": "ok"
+    },
+    "formats": {
+      "facebook": {
+        "video:ur": "ok"
+      }
+    },
+    "queue": [
+      {
+        "platform": "facebook",
+        "lang": "en",
+        "notBefore": "2026-12-05T11:57:00.000Z",
+        "queuedAt": "2026-12-05T10:53:06.347Z",
+        "wave": 2
+      }
+    ]
   }
 }

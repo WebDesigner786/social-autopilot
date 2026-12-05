@@ -363,15 +363,16 @@ describe('Per-platform AND per-language state tracking + backwards compatibility
 });
 
 describe('Bundled OFL Urdu font, RTL ASS shaping, and Roman-Urdu fallback (src/video.ts)', () => {
-  it('bundles Noto Naskh Arabic OFL font, lists license in assets/LICENSES.md, and emits RTL ASS captions', async () => {
+  it('bundles Noto Nastaliq Urdu + Inter OFL fonts, lists licenses in assets/LICENSES.md, and emits RTL ASS captions', async () => {
     const fontPath = path.resolve(DEFAULT_FONTS_DIR, BUNDLED_URDU_FONT_FILE);
-    const oflPath = path.resolve(DEFAULT_FONTS_DIR, 'OFL.txt');
+    const oflPath = path.resolve(DEFAULT_FONTS_DIR, 'OFL-NotoNastaliqUrdu.txt');
     const licensesMd = await readFile(path.resolve('assets/LICENSES.md'), 'utf8');
 
     const fontStat = await stat(fontPath);
     expect(fontStat.size).toBeGreaterThan(100_000);
     await expect(access(oflPath)).resolves.toBeUndefined();
     expect(licensesMd).toContain(BUNDLED_URDU_FONT_FILE);
+    expect(licensesMd).toContain('Inter-Bold.ttf');
     expect(licensesMd).toContain('SIL Open Font License 1.1');
 
     const ass = generateAssCaptions(
@@ -390,7 +391,17 @@ describe('Bundled OFL Urdu font, RTL ASS shaping, and Roman-Urdu fallback (src/v
     // Unicode RLM + RLI ... PDI isolation and color-only highlight (no \r or \fscx)
     expect(ass).toContain('\u200F\u2067');
     expect(ass).toContain('\u2069');
-    expect(ass).toContain('{\\c&H0045E6FF&}Wasooli{\\c&H00FFFFFF&}');
+    // Latin word drawn in Inter with its neighbouring spaces inside the Inter run, then back to Nastaliq
+    expect(ass).toContain('نے{\\fnInter\\fs68} {\\c&H0045E6FF&}Wasooli{\\c&H00FFFFFF&}');
+    const landscapeAss = generateAssCaptions(
+      [
+        { word: 'میں', startMs: 0, endMs: 300 },
+        { word: 'Wasooli', startMs: 310, endMs: 700 },
+        { word: 'بنایا', startMs: 710, endMs: 1000 },
+      ],
+      { orientation: 'landscape', rtl: true },
+    );
+    expect(landscapeAss).toContain('میں{\\fnInter\\fs60} {\\c&H0045E6FF&}Wasooli{\\c&H00FFFFFF&} {\\fnNoto Nastaliq Urdu\\fs95}بنایا');
     expect(ass).not.toContain('\\fscx108');
 
     // buildMainCompositionArgs passes fontsdir when provided
@@ -454,7 +465,7 @@ describe('Bundled OFL Urdu font, RTL ASS shaping, and Roman-Urdu fallback (src/v
     expect(resFallback.captionScriptMode).toBe('roman-ur-fallback');
     expect(resFallback.captionFallbackReason).toMatch(/libfribidi/i);
     const assFallback = await readFile(resFallback.verticalAssPath, 'utf8');
-    expect(assFallback).toContain('Style: Caption,DejaVu Sans,');
+    expect(assFallback).toContain('Style: Caption,Inter,');
     expect(assFallback).not.toContain('\u2067');
 
     // 2. Supported ffmpeg build (libass + fribidi + harfbuzz) -> uses Urdu script RTL captions + bundled OFL font
@@ -1110,7 +1121,7 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
     expect(videoYml).toContain('--enable-libass');
     expect(videoYml).toContain('--enable-libfribidi');
     expect(videoYml).toContain('--enable-libharfbuzz');
-    expect(videoYml).toContain('NotoNaskhArabic.ttf');
+    expect(videoYml).toContain('npm run -s fonts:check -- --probe-ffmpeg');
     expect(videoYml).toContain('fontsdir=');
     expect(videoYml).toContain('MAX_TTS_CALLS_PER_RUN:');
     expect(videoYml).toContain("MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '2' }}");

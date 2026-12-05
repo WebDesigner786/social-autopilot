@@ -49,6 +49,7 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 10. Keep `RENDER_VIDEOS=false` until a cloud render is verified.
 11. Plan B scheduling: Wave 1 now, Wave 2 about 60 h later, window 19:00–21:30 Asia/Karachi, max 1 post per platform per day.
 12. Cards are deterministic (satori + resvg + sharp → JPEG). No AI images. No talking-head AI video.
+13. Caption fonts: Noto Nastaliq Urdu Bold (Urdu, 95/108) + Inter Bold (English 62/70, Latin words in Urdu lines 60/68), OFL, set only in `src/fonts.ts`. Jameel Noori Nastaleeq is not committable (license). Workflow fail-fast: `npm run fonts:check -- --probe-ffmpeg`.
 
 Everything else (model IDs, variables and secret names, approved scripts, measured facts, open questions, the full
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.

@@ -173,8 +173,8 @@ describe('video:diagnose ffmpeg filter graph & capture dimension checks', () => 
     expect(dimChecks[0]).toMatchObject({
       captureWidth: 390,
       captureHeight: 780,
-      mockupWidth: 548,
-      mockupHeight: 1096,
+      mockupWidth: 520,
+      mockupHeight: 1040,
       matches: true,
     });
     expect(dimChecks[1]).toMatchObject({

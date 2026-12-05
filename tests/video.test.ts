@@ -996,14 +996,13 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
     expect(capRes.mobileDurationSec).toBe(45);
   });
 
-  it('renders bolder, ~35% larger Urdu RTL ASS captions and enforces caption/mockup bounds guard on Urdu ASS', () => {
-    // Size bump is within ~30-40% over English in both orientations
-    const verticalRatio = URDU_RTL_CAPTION_PRESETS.vertical.fontSize / REELS_SAFE_MARGINS.vertical.fontSize;
-    const landscapeRatio = URDU_RTL_CAPTION_PRESETS.landscape.fontSize / REELS_SAFE_MARGINS.landscape.fontSize;
-    expect(verticalRatio).toBeGreaterThanOrEqual(1.3);
-    expect(verticalRatio).toBeLessThanOrEqual(1.4);
-    expect(landscapeRatio).toBeGreaterThanOrEqual(1.3);
-    expect(landscapeRatio).toBeLessThanOrEqual(1.4);
+  it('renders bold Nastaliq Urdu RTL ASS captions at the approved sizes and enforces caption/mockup bounds guard on Urdu ASS', () => {
+    // Approved sizes (src/fonts.ts): Urdu Nastaliq 95/108 vs English Inter 62/70. Nastaliq glyphs are compact,
+    // so the Urdu size is ~1.5x the English size for similar visual weight.
+    expect(URDU_RTL_CAPTION_PRESETS.landscape.fontSize).toBe(95);
+    expect(URDU_RTL_CAPTION_PRESETS.vertical.fontSize).toBe(108);
+    expect(REELS_SAFE_MARGINS.landscape.fontSize).toBe(62);
+    expect(REELS_SAFE_MARGINS.vertical.fontSize).toBe(70);
 
     const sampleUrduWords: WordTimestamp[] = [
       'وصولی',
@@ -1028,9 +1027,9 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
     const urLandscapeAss = generateAssCaptions(sampleUrduWords, { orientation: 'landscape', rtl: true });
 
     // Stronger bold (\b700 + Bold=-1) + outline + shadow
-    expect(urVerticalAss).toContain(`Style: Caption,Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`);
+    expect(urVerticalAss).toContain(`Style: Caption,Noto Nastaliq Urdu,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`);
     expect(urVerticalAss).toContain('{\\b700}\u200F\u2067');
-    expect(urLandscapeAss).toContain(`Style: Caption,Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.landscape.fontSize},`);
+    expect(urLandscapeAss).toContain(`Style: Caption,Noto Nastaliq Urdu,${URDU_RTL_CAPTION_PRESETS.landscape.fontSize},`);
 
     // Bounds guard passes for both vertical & landscape Urdu ASS and stays clear of both browser and phone mockups
     const vBounds = assertAssCaptionsWithinZoneAndClearOfMockup({
@@ -1053,8 +1052,8 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
 
     // Oversized Urdu ASS that spills outside captionZone / into mockup MUST fail the bounds guard
     const badOversizedUrduAss = urVerticalAss.replace(
-      `Noto Naskh Arabic,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`,
-      'Noto Naskh Arabic,160,',
+      `Noto Nastaliq Urdu,${URDU_RTL_CAPTION_PRESETS.vertical.fontSize},`,
+      'Noto Nastaliq Urdu,160,',
     );
     expect(estimateAssCaptionBounds(badOversizedUrduAss, 'vertical').fontSize).toBe(160);
     expect(() =>
@@ -1099,7 +1098,7 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
     expect(introL.measurement.captionClearancePx).toBeGreaterThan(0);
   });
 
-  it('keeps mobile recordVideo.size equal to CSS viewport (390x780) with one uniform lanczos upscale to 548x1096, keeps desktop 1:1, removes all capture/plate motion expressions, and scrolls continuously', () => {
+  it('keeps mobile recordVideo.size equal to CSS viewport (390x780) with one uniform lanczos upscale to 520x1040, keeps desktop 1:1, removes all capture/plate motion expressions, and scrolls continuously', () => {
     // 1. Mobile records at 390x780 (exact viewport, exact 1:2 aspect ratio, DSF 1 -> zero Playwright gray padding);
     //    Desktop records at 1080x628 (scales DOWN from 1440x837@0.75 -> 1:1 match to browser mockup)
     const phoneRect = getDeviceViewportRect('vertical', 'phone');
@@ -1123,7 +1122,7 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
     expect(Math.round(dProf.viewport.width * dProf.deviceScaleFactor)).toBe(browserRect.width);
     expect(Math.round(dProf.viewport.height * dProf.deviceScaleFactor)).toBe(browserRect.height);
 
-    // 2. Vertical phone uses ONE constant uniform lanczos upscale 390x780 -> 548x1096 (no crop, no motion);
+    // 2. Vertical phone uses ONE constant uniform lanczos upscale 390x780 -> 520x1040 (no crop, no motion);
     //    Landscape browser passes through 1080x628 1:1 with zero scale/crop; intro/outro plates are static
     const verticalArgs = buildMainCompositionArgs({
       orientation: 'vertical',
@@ -1162,7 +1161,7 @@ describe('visual defect guards: blank-frame detector, caption/mockup guard, opaq
       expect(fc).not.toContain('crop=');
     }
     expect(fcVert).toContain(
-      '[1:v]fps=30,scale=548:1096:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=2[p_vid]',
+      '[1:v]fps=30,scale=520:1040:flags=lanczos,setsar=1,tpad=stop_mode=clone:stop_duration=2[p_vid]',
     );
     expect(fcLand).toContain('[1:v]fps=30,setsar=1,tpad=stop_mode=clone:stop_duration=2[p_vid]');
 

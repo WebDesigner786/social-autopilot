@@ -58,7 +58,7 @@ Important: never ask me to paste tokens, secrets or .env contents. You cannot he
 
 ## 4. KEY FACTS, DATA & REFERENCE DETAILS
 
-**Stack:** Node 20 + TypeScript (ESM, strict), vitest, tsx; GitHub Actions ubuntu-latest; Playwright Chromium; ffmpeg (libass/fribidi/harfbuzz needed for Urdu RTL; bundled font `assets/fonts/NotoNaskhArabic.ttf` via `fontsdir`); satori + resvg + sharp for JPEG cards.
+**Stack:** Node 20 + TypeScript (ESM, strict), vitest, tsx; GitHub Actions ubuntu-latest; Playwright Chromium; ffmpeg (libass/fribidi/harfbuzz needed for Urdu RTL; bundled caption fonts `assets/fonts/NotoNastaliqUrdu-Bold.ttf` + `assets/fonts/Inter-Bold.ttf` via `fontsdir`, configured in `src/fonts.ts`); satori + resvg + sharp for JPEG cards.
 
 **Models (from Antigravity; NOT independently verified — `npm run models:check` verifies):** text primary `gemini-3.5-flash-lite` (logs show this exact name), fallback `gemini-3.6-flash`, TTS `gemini-3.8-flash-tts`, voice `Charon`.
 
@@ -119,6 +119,7 @@ npm run typecheck && npm test
 9. Opaque outro ≥2.25 s with fadeblack transition; avatar = GitHub profile photo (red "A") fetched in CI, monogram "MA" only on fetch failure (now logged).
 10. Cloud workflow: 30-min timeout, `MAX_GEMINI_TTS_CALLS_PER_RUN` default 2 (1 per language), ffmpeg capability fail-fast, diagnose/preview steps `continue-on-error`, preview contact sheets uploaded as artifacts.
 11. Keep `RENDER_VIDEOS=false` until the cloud render is verified.
+12. Caption fonts (user-approved 2026-12-05 after a side-by-side preview): **Noto Nastaliq Urdu Bold** for Urdu captions (95 landscape / 108 vertical) and **Inter Bold 4.1** for English (62 / 70) and for Latin words inside Urdu lines (60 / 68). Configured only in `src/fonts.ts` (`CAPTION_FONTS`). Jameel Noori Nastaleeq was rejected: its license ("Free Of Charge For Urdu Lovers", OS/2 fsType=4 restricted embedding, no redistribution grant) does not allow committing it, and the cloud renderer needs the file in the repo. The Nastaliq file is a static wght=700 instance of the official notofonts/nastaliq **v3.007** variable font (fontTools `varLib.instancer`); v4.000 has taller win metrics and renders ~24% smaller at the same size. Both files are the real Bold face, so libass applies no faux bold (ASS Bold=-1 and Bold=0 render identically). Latin runs keep their adjacent spaces inside the Inter run (Nastaliq's space is ~0.13 em and collapses next to Latin). Estimator metrics in `src/fonts.ts` were measured by rendering each real cue of the autopilot-live-test UR/EN scripts plus a tall/long-word stress set with ffmpeg/libass on a black frame and taking the bright-pixel bounding box relative to the line box (PlayResY - MarginV); same-word `\N` pairs gave the line pitch. Re-measure if a font file changes. Workflow fail-fast: `npm run fonts:check -- --probe-ffmpeg` (file checks + libass must select both bundled faces with zero glyph fallback). The vertical phone mockup is 520x1040 (was 548x1096) so the title chip row fits above it.
 
 ---
 

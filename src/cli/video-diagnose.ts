@@ -18,7 +18,7 @@ interface ParsedDiagnoseCli {
 function parseRectArg(raw: string): { x: number; y: number; width: number; height: number } {
   const parts = raw.split(',').map((p) => Number(p.trim()));
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n) || n < 0)) {
-    throw new Error(`Invalid --mockup-rect "${raw}". Expected "x,y,width,height" (e.g. 266,148,548,1096).`);
+    throw new Error(`Invalid --mockup-rect "${raw}". Expected "x,y,width,height" (e.g. 280,204,520,1040).`);
   }
   return { x: parts[0]!, y: parts[1]!, width: parts[2]!, height: parts[3]! };
 }

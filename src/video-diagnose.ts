@@ -997,7 +997,7 @@ function doesCaptureDimensionMatchMockup(
   const mockAspect = mockupW / Math.max(1, mockupH);
   const aspectDelta = Math.abs(capAspect - mockAspect);
   // For mobile phone captures, Playwright records in CSS viewport pixels (390x780, exact 1:2 aspect)
-  // and ffmpeg applies one constant uniform lanczos upscale to 548x1096 with zero crop.
+  // and ffmpeg applies one constant uniform lanczos upscale to the phone viewport (520x1040) with zero crop.
   if (deviceType === 'phone' && captureW <= mockupW && captureH <= mockupH && aspectDelta < 0.005) {
     return {
       matches: true,

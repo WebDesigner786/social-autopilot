@@ -20,6 +20,17 @@ import {
 } from './card.js';
 import { hashStringFnv1a } from './card-palette.js';
 import { h } from './card-templates.js';
+import {
+  BUNDLED_CAPTION_FONTS,
+  CAPTION_FONTS,
+  DEFAULT_FONTS_DIR,
+  findBundledCaptionFont,
+  findMissingCaptionFonts,
+  INTER_BOLD,
+  NOTO_NASTALIQ_URDU_BOLD,
+  splitScriptRuns,
+  type CaptionFontMetrics,
+} from './fonts.js';
 import { redactErrorMessage } from './redact.js';
 import {
   checkRobotsTxtAllowed,
@@ -124,9 +135,11 @@ export const DEFAULT_VOICE_DELAY_MS = 250;
 
 export const DEFAULT_MUSIC_DIR = 'assets/music';
 export const BUNDLED_CC0_TRACKS = ['soft-horizon.wav', 'pulse-minimal.wav'] as const;
-export const DEFAULT_FONTS_DIR = 'assets/fonts';
-export const BUNDLED_URDU_FONT_FILE = 'NotoNaskhArabic.ttf';
-export const BUNDLED_URDU_FONT_FAMILY = 'Noto Naskh Arabic';
+export { DEFAULT_FONTS_DIR };
+/** Caption fonts are configured in src/fonts.ts (CAPTION_FONTS); these aliases are derived from it. */
+export const BUNDLED_URDU_FONT_FILE = NOTO_NASTALIQ_URDU_BOLD.file;
+export const BUNDLED_URDU_FONT_FAMILY = NOTO_NASTALIQ_URDU_BOLD.family;
+export const BUNDLED_LATIN_FONT_FAMILY = INTER_BOLD.family;
 
 const UNICODE_RLM = '\u200F';
 const UNICODE_RLI = '\u2067';
@@ -168,7 +181,8 @@ export interface UrduAssSupportCheck {
 /**
  * Verifies whether the current environment can reliably render right-to-left Urdu script
  * burned-in ASS captions:
- * 1. Bundled OFL font (`assets/fonts/NotoNaskhArabic.ttf`) exists and is non-empty.
+ * 1. Bundled OFL fonts (Noto Nastaliq Urdu Bold for Urdu script + Inter Bold for Latin runs,
+ *    see src/fonts.ts) exist with their license files and are non-empty.
  * 2. When `probeFfmpeg` is true (default), `ffmpeg -version` reports `libass`, `libfribidi`,
  *    and `libharfbuzz` support (needed for Arabic/Urdu contextual shaping + bidi ordering).
  */
@@ -181,20 +195,15 @@ export async function checkUrduAssSupport(options: {
   const fontsDir = path.resolve(options.fontsDir ?? DEFAULT_FONTS_DIR);
   const fontPath = path.join(fontsDir, BUNDLED_URDU_FONT_FILE);
 
-  try {
-    const info = await stat(fontPath);
-    if (!info.isFile() || info.size < 10_000) {
-      return {
-        supported: false,
-        fontFamily: BUNDLED_URDU_FONT_FAMILY,
-        reason: `Bundled Urdu OFL font "${fontPath}" is missing or empty.`,
-      };
-    }
-  } catch {
+  const missingFonts = await findMissingCaptionFonts(
+    [CAPTION_FONTS.urdu.font, CAPTION_FONTS.urdu.latinFont],
+    fontsDir,
+  );
+  if (missingFonts.length > 0) {
     return {
       supported: false,
       fontFamily: BUNDLED_URDU_FONT_FAMILY,
-      reason: `Bundled Urdu OFL font not found at "${fontPath}".`,
+      reason: `Bundled caption fonts unavailable: ${missingFonts.join(' ')}`,
     };
   }
 
@@ -270,13 +279,13 @@ export interface LiveCaptureProfile {
 
 /**
  * Playwright live-capture profiles matched cleanly to the device mockup viewport aspect ratios
- * (phone: 548x1096 [1:2], browser: 1080x628 [~1.72:1]):
+ * (phone: 520x1040 [1:2], browser: 1080x628 [~1.72:1]):
  * - Desktop: 1440x837 CSS @ DSF 0.75 -> recordVideo.size 1080x628 (scales DOWN cleanly in Playwright;
  *   1:1 pixel match to landscape browser mockup 1080x628 with ZERO ffmpeg scale/crop).
  * - Mobile: 390x780 CSS @ DSF 1 -> recordVideo.size 390x780 (Playwright records in CSS pixels and
  *   NEVER upscales recordVideo.size > viewport, padding the excess with rgb(128,128,128) gray).
  *   Keeping recordSize === viewport (390x780, exact 1:2 aspect) eliminates gray padding, and ffmpeg
- *   applies ONE constant uniform lanczos upscale to 548x1096 (no crop, no time-varying expression).
+ *   applies ONE constant uniform lanczos upscale to 520x1040 (no crop, no time-varying expression).
  */
 export const LIVE_CAPTURE_PROFILES: Record<'desktop' | 'mobile', LiveCaptureProfile> = {
   desktop: {
@@ -365,7 +374,7 @@ export const REELS_SAFE_MARGINS = {
     marginL: 90,
     marginR: 150, // Clears right-side Instagram Reels / Shorts action rail
     marginV: 380, // Clears bottom Reels caption/CTA overlay
-    fontSize: 64,
+    fontSize: CAPTION_FONTS.latin.fontSize.vertical,
     outline: 5,
     shadow: 3,
     maxWordsPerGroup: 4,
@@ -375,7 +384,7 @@ export const REELS_SAFE_MARGINS = {
     marginL: 140,
     marginR: 140,
     marginV: 96,
-    fontSize: 56,
+    fontSize: CAPTION_FONTS.latin.fontSize.landscape,
     outline: 4,
     shadow: 3,
     maxWordsPerGroup: 6,
@@ -384,17 +393,17 @@ export const REELS_SAFE_MARGINS = {
 } as const;
 
 /**
- * Urdu RTL ASS styling preset: Noto Naskh Arabic has a smaller visual x-height and thinner
- * calligraphic strokes than DejaVu Sans, so RTL captions bump size ~35% (64->86 vertical,
- * 56->76 landscape), force bold weight (700) with stronger outline + shadow, and keep phrases
- * concise so 1-2 lines stay strictly inside VIDEO_SLIDE_SAFE_ZONES[orientation].captionZone.
+ * Urdu RTL ASS styling preset. Font + size come from CAPTION_FONTS.urdu (src/fonts.ts):
+ * Noto Nastaliq Urdu Bold at 95/108, whose glyphs are ~0.8x the width of Naskh at equal size,
+ * with Latin runs in Inter Bold. Stronger outline + shadow, and concise phrases so 1-2 lines
+ * stay strictly inside VIDEO_SLIDE_SAFE_ZONES[orientation].captionZone.
  */
 export const URDU_RTL_CAPTION_PRESETS = {
   vertical: {
     marginL: 90,
     marginR: 150,
-    marginV: 368,
-    fontSize: 86,
+    marginV: 374, // last line box ends at y=1546 so Nastaliq ink + outline stays above captionZone bottom 1560
+    fontSize: CAPTION_FONTS.urdu.fontSize.vertical,
     outline: 7,
     shadow: 4,
     maxWordsPerGroup: 3,
@@ -403,8 +412,8 @@ export const URDU_RTL_CAPTION_PRESETS = {
   landscape: {
     marginL: 140,
     marginR: 140,
-    marginV: 88,
-    fontSize: 76,
+    marginV: 92, // last line box ends at y=988 so Nastaliq ink + outline stays above captionZone bottom 1000
+    fontSize: CAPTION_FONTS.urdu.fontSize.landscape,
     outline: 6,
     shadow: 4,
     maxWordsPerGroup: 5,
@@ -434,7 +443,7 @@ export interface AssCaptionOptions {
   timeOffsetMs?: number;
   maxEndMs?: number;
   fontName?: string;
-  /** Enables RTL Urdu/Arabic bidi shaping (Encoding=-1, Noto Naskh Arabic default, RLM+RLI isolation, color-only highlight) */
+  /** Enables RTL Urdu bidi shaping (Encoding=-1, Noto Nastaliq Urdu with Latin runs in Inter, RLM+RLI isolation, color-only highlight) */
   rtl?: boolean;
   /** Optional explicit ASS Encoding field (defaults to -1 when rtl=true, 1 otherwise) */
   encoding?: number;
@@ -616,7 +625,10 @@ export function generateAssCaptions(
   const preset = isRtl
     ? URDU_RTL_CAPTION_PRESETS[options.orientation]
     : REELS_SAFE_MARGINS[options.orientation];
-  const fontName = options.fontName ?? (isRtl ? BUNDLED_URDU_FONT_FAMILY : 'DejaVu Sans');
+  const fontConfig = isRtl ? CAPTION_FONTS.urdu : CAPTION_FONTS.latin;
+  const fontName = options.fontName ?? fontConfig.font.family;
+  const latinRunTag = `{\\fn${fontConfig.latinFont.family}\\fs${fontConfig.latinFontSize[options.orientation]}}`;
+  const baseRunTag = `{\\fn${fontName}\\fs${preset.fontSize}}`;
   const encoding = options.encoding ?? (isRtl ? -1 : 1);
   const primaryColor = options.primaryColorAss ?? '&H00FFFFFF&';
   const highlightColor = options.highlightColorAss ?? '&H0045E6FF&';
@@ -645,19 +657,17 @@ export function generateAssCaptions(
   ];
 
   const lines = cues.map((cue) => {
-    const renderedWords = cue.words
-      .map((w, idx) => {
-        const escaped = escapeAssText(w.word);
-        if (idx === cue.activeIndex) {
-          if (isRtl) {
-            // Color-only highlight without \r or \fscx so libass preserves RTL bidi direction and Arabic/Urdu glyph shaping
-            return `{\\c${highlightColor}}${escaped}{\\c${primaryColor}}`;
-          }
-          return `{\\c${highlightColor}\\fscx108\\fscy108}${escaped}{\\r}`;
-        }
-        return escaped;
-      })
-      .join(' ');
+    const renderedWords = isRtl
+      ? renderRtlCueText(cue, { highlightColor, primaryColor, latinRunTag, baseRunTag })
+      : cue.words
+          .map((w, idx) => {
+            const escaped = escapeAssText(w.word);
+            if (idx === cue.activeIndex) {
+              return `{\\c${highlightColor}\\fscx108\\fscy108}${escaped}{\\r}`;
+            }
+            return escaped;
+          })
+          .join(' ');
     const lineText = isRtl
       ? `{\\b700}${UNICODE_RLM}${UNICODE_RLI}${renderedWords}${UNICODE_PDI}`
       : renderedWords;
@@ -665,6 +675,56 @@ export function generateAssCaptions(
   });
 
   return `${[...header, ...lines].join('\n')}\n`;
+}
+
+function escapeAssChar(ch: string): string {
+  if (ch === '\\') return '\\\\';
+  if (ch === '{') return '\\{';
+  if (ch === '}') return '\\}';
+  return ch;
+}
+
+/**
+ * Renders one RTL Urdu cue: words joined by spaces, split into script runs (src/fonts.ts
+ * splitScriptRuns) so Latin words, ASCII digits and ASCII punctuation are drawn in the Latin
+ * font with the spaces around them inside that run; the spoken word gets a color-only highlight
+ * (no \r / \fscx, which would break RTL bidi direction and Urdu shaping).
+ */
+function renderRtlCueText(
+  cue: WordByWordCaptionCue,
+  tags: { highlightColor: string; primaryColor: string; latinRunTag: string; baseRunTag: string },
+): string {
+  // Raw words joined by single spaces; owner[i] = word index of code point i (-1 = joining space)
+  const rawWords = cue.words.map((w) => w.word.replace(/\s+/g, ' ').trim());
+  const text = rawWords.join(' ');
+  const owner: number[] = [];
+  rawWords.forEach((word, idx) => {
+    for (let i = 0; i < [...word].length; i += 1) owner.push(idx);
+    if (idx < rawWords.length - 1) owner.push(-1);
+  });
+
+  let out = '';
+  let pos = 0;
+  let highlighted = false;
+  let inLatin = false;
+  for (const run of splitScriptRuns(text)) {
+    const isLatin = run.kind === 'latin';
+    if (isLatin !== inLatin) {
+      out += isLatin ? tags.latinRunTag : tags.baseRunTag;
+      inLatin = isLatin;
+    }
+    for (const ch of run.text) {
+      const isActive = owner[pos] === cue.activeIndex;
+      if (isActive !== highlighted) {
+        out += `{\\c${isActive ? tags.highlightColor : tags.primaryColor}}`;
+        highlighted = isActive;
+      }
+      out += escapeAssChar(ch);
+      pos += 1;
+    }
+  }
+  if (highlighted) out += `{\\c${tags.primaryColor}}`;
+  return out;
 }
 
 export interface EstimatedAssCaptionBounds {
@@ -687,6 +747,92 @@ export interface EstimatedAssCaptionBounds {
  * bounding box of its rendered captions based on PlayRes, Fontsize, Outline, Shadow, Margins,
  * and worst-case line wrapping across all Dialogue cues.
  */
+/** Fallback for fonts not in src/fonts.ts (deliberately conservative, as before per-font metrics). */
+function captionFontMetrics(fontName: string, isRtl: boolean): CaptionFontMetrics {
+  const known = findBundledCaptionFont(fontName);
+  if (known) return known.metrics;
+  const em = isRtl ? 1.28 : 1.22;
+  return { linePitchEm: em, inkAboveEm: em, inkBelowEm: 0, avgCharWidthEm: isRtl ? 0.48 : 0.56, spaceWidthEm: 0.28 };
+}
+
+interface MeasuredAssWord {
+  widthPx: number;
+  spaceBeforePx: number;
+}
+
+/**
+ * Walks one Dialogue Text field, honouring `\fn`, `\fs` and `\r` overrides, and returns its words
+ * (per explicit `\N` part) with estimated pixel widths plus the tallest pitch / ink reach of the
+ * fonts the cue actually uses.
+ */
+function measureAssDialogue(
+  rawText: string,
+  style: { fontName: string; fontSize: number; metrics: CaptionFontMetrics; isRtl: boolean },
+): { parts: MeasuredAssWord[][]; pitchPx: number; abovePx: number; belowPx: number } | undefined {
+  let metrics = style.metrics;
+  let size = style.fontSize;
+  let pitchPx = 0;
+  let abovePx = 0;
+  let belowPx = 0;
+  const parts: MeasuredAssWord[][] = [[]];
+  let wordPx = 0;
+  let pendingSpacePx = 0;
+  let sawVisible = false;
+
+  const flushWord = () => {
+    if (wordPx > 0) {
+      const part = parts[parts.length - 1]!;
+      part.push({ widthPx: wordPx, spaceBeforePx: part.length > 0 ? pendingSpacePx : 0 });
+      pendingSpacePx = 0;
+    }
+    wordPx = 0;
+  };
+
+  const text = rawText.replace(/[​-‏⁠-⁯]/g, '');
+  for (let i = 0; i < text.length; ) {
+    if (text[i] === '{') {
+      const end = text.indexOf('}', i);
+      const block = end < 0 ? text.slice(i + 1) : text.slice(i + 1, end);
+      for (const tag of block.split('\\').slice(1)) {
+        if (tag.startsWith('fn')) {
+          metrics = captionFontMetrics(tag.slice(2).trim(), style.isRtl);
+        } else if (/^fs\d/.test(tag)) {
+          size = Number(tag.slice(2)) || size;
+        } else if (tag === 'r' || tag.startsWith('r')) {
+          metrics = style.metrics;
+          size = style.fontSize;
+        }
+      }
+      i = end < 0 ? text.length : end + 1;
+      continue;
+    }
+    if (text[i] === '\\' && (text[i + 1] === 'N' || text[i + 1] === 'n')) {
+      flushWord();
+      parts.push([]);
+      pendingSpacePx = 0;
+      i += 2;
+      continue;
+    }
+    const cp = text.codePointAt(i)!;
+    const ch = String.fromCodePoint(cp);
+    i += ch.length;
+    if (/\s/.test(ch)) {
+      flushWord();
+      pendingSpacePx += size * metrics.spaceWidthEm;
+      continue;
+    }
+    if (ch === '\\') continue; // escape prefix of \{ \} \\
+    sawVisible = true;
+    wordPx += size * metrics.avgCharWidthEm;
+    pitchPx = Math.max(pitchPx, size * metrics.linePitchEm);
+    abovePx = Math.max(abovePx, size * metrics.inkAboveEm);
+    belowPx = Math.max(belowPx, size * metrics.inkBelowEm);
+  }
+  flushWord();
+  if (!sawVisible) return undefined;
+  return { parts: parts.filter((p) => p.length > 0), pitchPx, abovePx, belowPx };
+}
+
 export function estimateAssCaptionBounds(
   assText: string,
   orientation: VideoOrientation,
@@ -729,42 +875,44 @@ export function estimateAssCaptionBounds(
   const hasArabicScript = dialogueLines.some((t) => /[\u0600-\u06FF]/.test(t));
   const isRtl = encoding === -1 || hasArabicScript;
   const availW = Math.max(100, playResX - marginL - marginR);
-  const charWidthFactor = isRtl ? 0.48 : 0.56;
+  const styleMetrics = captionFontMetrics(fontName, isRtl);
 
+  // Worst case over all cues: number of wrapped lines, tallest line pitch, and ink reach above /
+  // below the line box (a cue mixing Nastaliq and Inter takes the larger of each).
   let maxWrappedLines = 1;
+  let worstPitchPx = fontSize * styleMetrics.linePitchEm;
+  let worstAbovePx = fontSize * styleMetrics.inkAboveEm;
+  let worstBelowPx = fontSize * styleMetrics.inkBelowEm;
   for (const rawText of dialogueLines) {
-    const visible = rawText
-      .replace(/\{[^}]*\}/g, '')
-      .replace(/[\u200F\u2067\u2069]/g, '')
-      .trim();
-    if (!visible) continue;
-    const explicitLines = visible.split(/\\[Nn]/);
+    const layout = measureAssDialogue(rawText, { fontName, fontSize, metrics: styleMetrics, isRtl });
+    if (!layout) continue;
     let totalLines = 0;
-    for (const part of explicitLines) {
-      const words = part.trim().split(/\s+/).filter(Boolean);
-      if (words.length === 0) continue;
+    for (const part of layout.parts) {
       let linePx = 0;
-      let linesForPart = 1;
-      for (const word of words) {
-        const wPx = word.length * fontSize * charWidthFactor;
-        const spacePx = linePx > 0 ? fontSize * 0.28 : 0;
-        if (linePx > 0 && linePx + spacePx + wPx > availW) {
+      let linesForPart = 0;
+      for (const word of part) {
+        if (linesForPart === 0) {
+          linesForPart = 1;
+          linePx = word.widthPx;
+        } else if (linePx + word.spaceBeforePx + word.widthPx > availW) {
           linesForPart += 1;
-          linePx = wPx;
+          linePx = word.widthPx;
         } else {
-          linePx += spacePx + wPx;
+          linePx += word.spaceBeforePx + word.widthPx;
         }
       }
       totalLines += linesForPart;
     }
-    if (totalLines > maxWrappedLines) {
-      maxWrappedLines = totalLines;
-    }
+    maxWrappedLines = Math.max(maxWrappedLines, totalLines);
+    worstPitchPx = Math.max(worstPitchPx, layout.pitchPx);
+    worstAbovePx = Math.max(worstAbovePx, layout.abovePx);
+    worstBelowPx = Math.max(worstBelowPx, layout.belowPx);
   }
 
-  const lineHeight = Math.ceil(fontSize * (isRtl ? 1.28 : 1.22));
-  const topY = playResY - marginV - maxWrappedLines * lineHeight - outline;
-  const bottomY = playResY - marginV + shadow;
+  // libass bottom-aligns the last line box at PlayResY - MarginV; wrapped lines stack upward by one pitch.
+  const boxBottomY = playResY - marginV;
+  const topY = Math.floor(boxBottomY - (maxWrappedLines - 1) * worstPitchPx - worstAbovePx - outline);
+  const bottomY = Math.ceil(boxBottomY + worstBelowPx + Math.max(outline, shadow));
   const captionBounds: LayoutRect = {
     x: marginL,
     y: topY,
@@ -1962,7 +2110,7 @@ export class BlankFrameCaptureError extends Error {
 
 /**
  * Records an owned project's live website with Playwright at exact mockup viewport pixel sizes
- * (desktop 1440x837@0.75->1080x628 + mobile 390x780@1.4051->548x1096), enforcing ownership checks,
+ * (desktop 1440x837@0.75->1080x628 + mobile 390x780 -> lanczos 520x1040), enforcing ownership checks,
  * robots.txt, read-only network/form locks, leading blank trim, and blank-frame retries.
  */
 export async function captureLiveSiteVideos(
@@ -2239,8 +2387,9 @@ export function getDeviceViewportRect(
 ): ViewportRect {
   if (orientation === 'vertical') {
     if (deviceType === 'phone') {
-      // Centered mobile frame in 1080x1920; outer bezel (16px) ends at y=1260, 30px clear above captionZone.y=1290
-      return { x: 266, y: 148, width: 548, height: 1096, borderRadius: 44 };
+      // Centered mobile frame in 1080x1920; outer bezel (16px) spans y=188..1260: 30px clear above
+      // captionZone.y=1290 and clear below the title chip row (getVerticalTitleChipRect).
+      return { x: 280, y: 204, width: 520, height: 1040, borderRadius: 42 };
     }
     // Larger vertical browser mockup (outer bezel+chrome y=196..1128, 162px clear above captionZone.y=1290)
     return { x: 40, y: 256, width: 1000, height: 860, borderRadius: 20 };
@@ -2272,6 +2421,24 @@ export function getDeviceMockupOuterBounds(
     width: rect.width + bezelPad * 2,
     height: rect.height + bezelPad * 2 + topChromeH,
   };
+}
+
+export const VERTICAL_TITLE_CHIP_ROW_HEIGHT = 60;
+const VERTICAL_TITLE_CHIP_MIN_GAP = 14;
+const VERTICAL_TITLE_CHIP_DEFAULT_TOP = 120;
+
+/**
+ * Row holding the project-title chip + "MOBILE VIEW"/"LIVE DEMO" label above the vertical device
+ * mockup. It is drawn underneath the mockup frame, so it must end above the mockup's outer bezel
+ * or the bezel hides the title (it used to clip "Autopilot Live Test" to "Autopilot L").
+ */
+export function getVerticalTitleChipRow(deviceType: 'browser' | 'phone'): LayoutRect {
+  const mockupTop = getDeviceMockupOuterBounds('vertical', deviceType).y;
+  const y = Math.min(
+    VERTICAL_TITLE_CHIP_DEFAULT_TOP,
+    mockupTop - VERTICAL_TITLE_CHIP_ROW_HEIGHT - VERTICAL_TITLE_CHIP_MIN_GAP,
+  );
+  return { x: 64, y, width: VERTICAL_VIDEO_SPEC.width - 128, height: VERTICAL_TITLE_CHIP_ROW_HEIGHT };
 }
 
 /**
@@ -2558,8 +2725,8 @@ export function buildMainCompositionArgs(options: MainCompositionOptions): strin
    * ZERO overscan, and ZERO cropping:
    * - If capture pixel size equals mockup viewport (desktop 1080x628 -> browser 1080x628):
    *   1:1 pixel pass-through (zero scale, zero crop, zero pad).
-   * - If capture has the exact same aspect ratio as mockup viewport (mobile 390x780 -> phone 548x1096,
-   *   both 1:2): ONE constant uniform lanczos upscale (`scale=548:1096:flags=lanczos`), no crop, no pad.
+   * - If capture has the exact same aspect ratio as mockup viewport (mobile 390x780 -> phone 520x1040,
+   *   both 1:2): ONE constant uniform lanczos upscale (`scale=520:1040:flags=lanczos`), no crop, no pad.
    * - Otherwise (fallback aspect mismatch): uniform fit with lanczos + static pad.
    */
   const buildStaticCaptureChain = (
@@ -2880,7 +3047,7 @@ async function renderSatoriPng(
  * Renders a studio frame overlay PNG with an exact rounded-rectangle transparent cutout
  * (`sharp` `dest-out`) so the live Playwright recording shows cleanly inside a browser/phone bezel.
  */
-async function renderDeviceFrameOverlayPng(
+export async function renderDeviceFrameOverlayPng(
   orientation: VideoOrientation,
   deviceType: 'browser' | 'phone',
   palette: CardPalette,
@@ -2893,6 +3060,8 @@ async function renderDeviceFrameOverlayPng(
   const rect = getDeviceViewportRect(orientation, deviceType);
   const bezelPad = deviceType === 'phone' ? 16 : 12;
   const topChromeH = deviceType === 'browser' ? 48 : 0;
+
+  const chipRow = getVerticalTitleChipRow(deviceType);
 
   const tree = h(
     'div',
@@ -2913,9 +3082,10 @@ async function renderDeviceFrameOverlayPng(
           {
             style: {
               position: 'absolute',
-              top: 120,
-              left: 64,
-              right: 64,
+              top: chipRow.y,
+              left: chipRow.x,
+              width: chipRow.width,
+              height: chipRow.height,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -2928,7 +3098,8 @@ async function renderDeviceFrameOverlayPng(
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
-                padding: '12px 24px',
+                height: chipRow.height,
+                padding: '0 24px',
                 borderRadius: 999,
                 backgroundColor: palette.surfaceElevated,
                 border: `2px solid ${palette.borderStrong}`,
@@ -3135,7 +3306,7 @@ export interface RenderRepoVideosOptions {
   mediaDir?: string;
   /** Optional language variant subdirectory under media/<repo>/ (e.g. "en" or "ur") */
   variantSubdir?: string;
-  /** Optional custom fonts directory for RTL Urdu ASS captions (defaults to assets/fonts) */
+  /** Bundled caption fonts directory passed to libass for every language (defaults to assets/fonts) */
   fontsDir?: string;
   /** Controls Urdu burned-in caption script: auto (default: Urdu script with Roman fallback), urdu, or roman */
   urduCaptionScriptMode?: 'auto' | 'urdu' | 'roman';
@@ -3313,7 +3484,16 @@ export async function renderRepoVideos(
   // Decide burned-in caption script & RTL font handling
   let activeCaptionWords: WordTimestamp[] = baseWords;
   let useRtlAss = false;
-  let assFontsDir: string | undefined;
+  // Every caption language uses bundled fonts (Inter for Latin, Noto Nastaliq Urdu for Urdu
+  // script, src/fonts.ts), so libass always gets the bundled fonts dir. A missing file would make
+  // libass silently substitute a system font, so a real render fails instead.
+  const assFontsDir = path.resolve(options.fontsDir ?? DEFAULT_FONTS_DIR);
+  if (!options.dryRun) {
+    const missingFonts = await findMissingCaptionFonts(BUNDLED_CAPTION_FONTS, assFontsDir);
+    if (missingFonts.length > 0) {
+      throw new Error(`Bundled caption fonts missing; refusing to render: ${missingFonts.join(' ')}`);
+    }
+  }
   let captionScriptMode: CaptionScriptMode =
     input.script.language === 'en' ? 'english' : 'roman-ur';
   let captionFallbackReason: string | undefined;
@@ -3339,7 +3519,6 @@ export async function renderRepoVideos(
       if (rtlCheck.supported && candidateUrduWords.length > 0) {
         activeCaptionWords = candidateUrduWords;
         useRtlAss = true;
-        assFontsDir = rtlCheck.fontsDir;
         captionScriptMode = 'urdu-script';
       } else {
         captionScriptMode = 'roman-ur-fallback';
@@ -3675,7 +3854,7 @@ export async function renderRepoVideos(
         ]);
         await Promise.all([writeFile(frameVPhone, fvp), writeFile(frameLBrowser, flb)]);
 
-        // Vertical: 1:1 548x1096 phone-frame capture for the ENTIRE vertical video (zero scale, zero crop)
+        // Vertical: 520x1040 phone-frame capture for the ENTIRE vertical video (zero scale, zero crop)
         primaryVerticalVideo = capture.mobileVideoPath;
         primaryVerticalDurationSec = capture.mobileDurationSec;
         primaryVerticalSize = capture.mobileVideoSize ?? LIVE_CAPTURE_PROFILES.mobile.recordSize;

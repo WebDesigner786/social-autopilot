@@ -2,12 +2,23 @@ name: Publish Scheduled Queue
 
 on:
   schedule:
-    # Every 30 min at odd minutes: GitHub delays/drops scheduled runs at :00 most often.
+    # Backup only. The queue waiter (queue-waiter.yml) dispatches this workflow when an item is due,
+    # because GitHub delivered ~10% of these scheduled runs on this repo, hours late.
     - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
         description: 'Simulate queue processing and pre-alerts without posting or mutating state'
+        required: false
+        type: boolean
+        default: false
+      overdue_alerted:
+        description: 'Internal (queue waiter): item IDs already alerted as overdue'
+        required: false
+        type: string
+        default: ''
+      rehearse_waiter:
+        description: 'End-to-end waiter test (with dry_run): still start the waiter, in rehearsal mode'
         required: false
         type: boolean
         default: false
@@ -81,6 +92,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      actions: write # start queue-waiter.yml
     steps:
       - name: Determine run mode
         id: mode
@@ -111,6 +123,7 @@ jobs:
           DRY_RUN: ${{ steps.mode.outputs.dry_run }}
           AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           REQUIRE_AUTOPILOT_ENABLED: 'true'
+          QUEUE_OVERDUE_ALERTED_IDS: ${{ inputs.overdue_alerted || '' }}
           STATE_FILE: state/posted.json
           QUEUE_FILE: state/queue.json
           POSTING_WINDOW_LOCAL: ${{ vars.POSTING_WINDOW_LOCAL || '19:00-21:30' }}
@@ -154,6 +167,15 @@ jobs:
             git pull --rebase origin "${{ github.ref_name }}"
             git push
           fi
+
+      - name: Start the queue waiter if items are pending
+        # Wakes publishing on time without depending on GitHub's scheduled triggers (queue-waiter.yml).
+        if: ${{ !cancelled() && (steps.mode.outputs.dry_run != 'true' || inputs.rehearse_waiter) }}
+        run: npm run -s queue:kick-waiter
+        env:
+          QUEUE_FILE: state/queue.json
+          WAITER_REHEARSAL: ${{ inputs.rehearse_waiter && 'true' || 'false' }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   notify-failure:
     needs: [gate, wait, process-queue]

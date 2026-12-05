@@ -181,6 +181,7 @@ jobs:
     environment: production
     permissions:
       contents: write
+      actions: write # start queue-waiter.yml for the wave-2 items just scheduled
     steps:
       - name: Checkout latest branch
         uses: actions/checkout@v4
@@ -249,6 +250,14 @@ jobs:
             git pull --rebase origin "${{ github.ref_name }}"
             git push
           fi
+
+      - name: Start the queue waiter if items are pending
+        # Wakes publishing on time without depending on GitHub's scheduled triggers (queue-waiter.yml).
+        if: ${{ !cancelled() && needs.prepare.outputs.dry_run != 'true' }}
+        run: npm run -s queue:kick-waiter
+        env:
+          QUEUE_FILE: state/queue.json
+          GITHUB_TOKEN: ${{ github.token }}
 
   notify-failure:
     needs: [gate, prepare, publish]

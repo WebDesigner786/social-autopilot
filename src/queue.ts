@@ -26,7 +26,9 @@ import {
   notifyQueueCancelled,
   notifyQueueMediaOrTokenAlert,
   notifyQueuePreAlert,
+  sendTelegramMessage,
 } from './notify.js';
+import { findOverdueItems, formatQueueOverdueMessage, parseAlertedIds } from './queue-waiter.js';
 import {
   ALL_PLATFORMS,
   PLATFORM_NAMES,
@@ -122,6 +124,8 @@ export const queueItemSchema = z.object({
   landscapeVideoBytes: z.number().int().nonnegative().optional(),
   nextRetryAt: z.string().optional(),
   preAlertSentAt: z.string().optional(),
+  /** One-time 'more than 45 min past due' Telegram alert (queue processor or waiter). */
+  overdueAlertedAt: z.string().optional(),
   completedAt: z.string().optional(),
   postUrl: z.string().optional(),
   lastError: z.string().optional(),
@@ -775,6 +779,30 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
       }
       preAlertsSent.push(item.id);
     }
+  }
+
+  // 1b. One-time alert for items more than 45 min past due (scheduled runs late or item blocked).
+  //     Items the waiter already alerted (QUEUE_OVERDUE_ALERTED_IDS) are only recorded, not re-sent.
+  const alertedByWaiter = parseAlertedIds(env.QUEUE_OVERDUE_ALERTED_IDS);
+  for (const { item: overdue, minutesLate } of findOverdueItems(
+    queue.items.filter((i) => !skippedIds.has(i.id)),
+    nowMs,
+  )) {
+    const item = queue.items.find((i) => i.id === overdue.id);
+    if (!item) continue;
+    if (options.dryRun) {
+      log(`[DRY_RUN][queue:overdue] Would alert: "${item.id}" is ${minutesLate} min past due.`);
+      continue;
+    }
+    if (!alertedByWaiter.has(item.id)) {
+      await sendTelegramMessage(formatQueueOverdueMessage(item, minutesLate, runUrl), {
+        env,
+        fetchFn: options.notifyFetchFn,
+        logger: log,
+      });
+    }
+    item.overdueAlertedAt = nowIso;
+    queueDirty = true;
   }
 
   // Count already-published posts on today's local date in `timeZone` across ALL repos (for daily cap)

@@ -2,7 +2,7 @@
   "version": 1,
   "repoName": "autopilot-live-test",
   "variantSubdir": "en",
-  "generatedAt": "2026-12-05T05:11:55.892Z",
+  "generatedAt": "2026-12-05T10:41:46.071Z",
   "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/voice.mp3",
   "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/captions.srt",
   "provider": "gemini-tts",
@@ -11,442 +11,422 @@
   "language": "en",
   "rate": "default",
   "pitch": "default",
-  "spokenTextHash": "4de19d48ecbd5d48c5d9d0c7",
+  "spokenTextHash": "8c243850248e24fa52f8adf2",
   "briefHash": "d7b3b20b7c520283ef06e444",
   "scriptSource": "gemini",
   "requestedProviderMode": "gemini-tts",
   "loudnessLufs": -16,
   "twoPassLoudnorm": true,
-  "durationMs": 27690,
+  "durationMs": 28950,
   "timingSource": "silencedetect",
-  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-35dB, d=0.25s; 5 silences detected) and distributed words by character weight.",
+  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.25s after 2 adaptive attempts; 5 silences detected) and distributed words by character weight.",
   "cacheHit": false,
-  "cacheKey": "57c7c1f81a903af0f31b8b87",
+  "cacheKey": "cf99589ad5635d5f5e21f87a",
   "fallbackUsed": false,
   "fallbackReasons": [],
   "speechSegmentCount": 5,
-  "ttsSpokenText": "Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at M Abdullah dot me.",
+  "ttsSpokenText": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at M Abdullah dot me.",
   "script": {
     "language": "en",
-    "hook": "Testing deployment workflows just got simpler.",
-    "problem": "Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment.",
-    "whatItDoes": "I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks.",
-    "proofDetail": "The project uses plain HTML and deploys directly via Vercel for fast pipeline testing.",
-    "callToAction": "Check out the full project and my portfolio at m-abdullah.me.",
-    "fullScript": "Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at m-abdullah.me.",
-    "spokenScript": "Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at m-abdullah.me.",
-    "captionScript": "Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at m-abdullah.me.",
-    "estimatedDurationSec": 28.9,
+    "hook": "Testing automated deployment pipelines just got simpler.",
+    "problem": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+    "whatItDoes": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+    "proofDetail": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+    "callToAction": "Check out my portfolio at m-abdullah.me.",
+    "fullScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "spokenScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "captionScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "estimatedDurationSec": 27.1,
     "shots": [
       {
-        "text": "Testing deployment workflows just got simpler.",
-        "spokenText": "Testing deployment workflows just got simpler.",
+        "text": "Testing automated deployment pipelines just got simpler.",
+        "spokenText": "Testing automated deployment pipelines just got simpler.",
         "startHint": 0,
-        "screenAction": "Show clean code editor workspace"
+        "screenAction": "Show clean code editor terminal."
       },
       {
-        "text": "Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment.",
-        "spokenText": "Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment.",
-        "startHint": 3,
-        "screenAction": "Display documentation about pipeline testing"
+        "text": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+        "spokenText": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+        "startHint": 4,
+        "screenAction": "Display documentation overview screen."
       },
       {
-        "text": "I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks.",
-        "spokenText": "I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks.",
+        "text": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+        "spokenText": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
         "startHint": 12,
-        "screenAction": "Scroll through repository file structure"
+        "screenAction": "Show browser preview of the minimal static landing page."
       },
       {
-        "text": "The project uses plain HTML and deploys directly via Vercel for fast pipeline testing.",
-        "spokenText": "The project uses plain HTML and deploys directly via Vercel for fast pipeline testing.",
-        "startHint": 22,
-        "screenAction": "Highlight HTML source code"
+        "text": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+        "spokenText": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+        "startHint": 24,
+        "screenAction": "Highlight Vercel deployment status badge."
       },
       {
-        "text": "Check out the full project and my portfolio at m-abdullah.me.",
-        "spokenText": "Check out the full project and my portfolio at m-abdullah.me.",
-        "startHint": 33,
-        "screenAction": "Display live portfolio website on screen"
+        "text": "Check out my portfolio at m-abdullah.me.",
+        "spokenText": "Check out my portfolio at m-abdullah.me.",
+        "startHint": 35,
+        "screenAction": "Display browser showing m-abdullah.me."
       }
     ]
   },
   "timedShots": [
     {
-      "text": "Testing deployment workflows just got simpler.",
-      "spokenText": "Testing deployment workflows just got simpler.",
+      "text": "Testing automated deployment pipelines just got simpler.",
+      "spokenText": "Testing automated deployment pipelines just got simpler.",
       "startHint": 0,
-      "screenAction": "Show clean code editor workspace",
+      "screenAction": "Show clean code editor terminal.",
       "startMs": 0,
-      "endMs": 2198,
+      "endMs": 2834,
       "startSec": 0,
-      "endSec": 2.2
+      "endSec": 2.83
     },
     {
-      "text": "Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment.",
-      "spokenText": "Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment.",
-      "startHint": 3,
-      "screenAction": "Display documentation about pipeline testing",
-      "startMs": 2758,
-      "endMs": 9223,
-      "startSec": 2.76,
-      "endSec": 9.22
+      "text": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+      "spokenText": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+      "startHint": 4,
+      "screenAction": "Display documentation overview screen.",
+      "startMs": 3369,
+      "endMs": 10865,
+      "startSec": 3.37,
+      "endSec": 10.87
     },
     {
-      "text": "I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks.",
-      "spokenText": "I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks.",
+      "text": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+      "spokenText": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
       "startHint": 12,
-      "screenAction": "Scroll through repository file structure",
-      "startMs": 9508,
-      "endMs": 17320,
-      "startSec": 9.51,
-      "endSec": 17.32
+      "screenAction": "Show browser preview of the minimal static landing page.",
+      "startMs": 11382,
+      "endMs": 19840,
+      "startSec": 11.38,
+      "endSec": 19.84
     },
     {
-      "text": "The project uses plain HTML and deploys directly via Vercel for fast pipeline testing.",
-      "spokenText": "The project uses plain HTML and deploys directly via Vercel for fast pipeline testing.",
-      "startHint": 22,
-      "screenAction": "Highlight HTML source code",
-      "startMs": 17856,
-      "endMs": 23135,
-      "startSec": 17.86,
-      "endSec": 23.14
+      "text": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+      "spokenText": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+      "startHint": 24,
+      "screenAction": "Highlight Vercel deployment status badge.",
+      "startMs": 20427,
+      "endMs": 25680,
+      "startSec": 20.43,
+      "endSec": 25.68
     },
     {
-      "text": "Check out the full project and my portfolio at m-abdullah.me.",
-      "spokenText": "Check out the full project and my portfolio at m-abdullah.me.",
-      "startHint": 33,
-      "screenAction": "Display live portfolio website on screen",
-      "startMs": 23603,
-      "endMs": 27295,
-      "startSec": 23.6,
-      "endSec": 27.3
+      "text": "Check out my portfolio at m-abdullah.me.",
+      "spokenText": "Check out my portfolio at m-abdullah.me.",
+      "startHint": 35,
+      "screenAction": "Display browser showing m-abdullah.me.",
+      "startMs": 26167,
+      "endMs": 28658,
+      "startSec": 26.17,
+      "endSec": 28.66
     }
   ],
   "words": [
     {
       "word": "Testing",
       "startMs": 0,
-      "endMs": 366
-    },
-    {
-      "word": "deployment",
-      "startMs": 387,
-      "endMs": 910
-    },
-    {
-      "word": "workflows",
-      "startMs": 931,
-      "endMs": 1402
-    },
-    {
-      "word": "just",
-      "startMs": 1423,
-      "endMs": 1632
-    },
-    {
-      "word": "got",
-      "startMs": 1653,
-      "endMs": 1810
-    },
-    {
-      "word": "simpler.",
-      "startMs": 1831,
-      "endMs": 2198
-    },
-    {
-      "word": "Manually",
-      "startMs": 2758,
-      "endMs": 3205
-    },
-    {
-      "word": "verifying",
-      "startMs": 3227,
-      "endMs": 3730
+      "endMs": 386
     },
     {
       "word": "automated",
-      "startMs": 3752,
-      "endMs": 4255
+      "startMs": 408,
+      "endMs": 904
     },
     {
       "word": "deployment",
-      "startMs": 4277,
-      "endMs": 4836
+      "startMs": 926,
+      "endMs": 1477
     },
     {
       "word": "pipelines",
-      "startMs": 4858,
-      "endMs": 5361
+      "startMs": 1499,
+      "endMs": 1995
     },
     {
-      "word": "and",
-      "startMs": 5383,
-      "endMs": 5551
+      "word": "just",
+      "startMs": 2017,
+      "endMs": 2238
     },
     {
-      "word": "live",
-      "startMs": 5573,
-      "endMs": 5797
+      "word": "got",
+      "startMs": 2260,
+      "endMs": 2425
     },
     {
-      "word": "URL",
-      "startMs": 5819,
-      "endMs": 5987
+      "word": "simpler.",
+      "startMs": 2447,
+      "endMs": 2834
     },
     {
-      "word": "integration",
-      "startMs": 6009,
-      "endMs": 6624
+      "word": "Manual",
+      "startMs": 3369,
+      "endMs": 3751
     },
     {
-      "word": "usually",
-      "startMs": 6646,
-      "endMs": 7037
+      "word": "verification",
+      "startMs": 3776,
+      "endMs": 4541
     },
     {
-      "word": "requires",
-      "startMs": 7059,
-      "endMs": 7506
-    },
-    {
-      "word": "a",
-      "startMs": 7528,
-      "endMs": 7640
-    },
-    {
-      "word": "dedicated",
-      "startMs": 7662,
-      "endMs": 8165
-    },
-    {
-      "word": "testing",
-      "startMs": 8187,
-      "endMs": 8578
-    },
-    {
-      "word": "environment.",
-      "startMs": 8600,
-      "endMs": 9223
-    },
-    {
-      "word": "I",
-      "startMs": 9508,
-      "endMs": 9629
-    },
-    {
-      "word": "built",
-      "startMs": 9653,
-      "endMs": 9954
-    },
-    {
-      "word": "a",
-      "startMs": 9978,
-      "endMs": 10099
-    },
-    {
-      "word": "temporary",
-      "startMs": 10123,
-      "endMs": 10665
-    },
-    {
-      "word": "test",
-      "startMs": 10689,
-      "endMs": 10930
-    },
-    {
-      "word": "repository",
-      "startMs": 10954,
-      "endMs": 11557
-    },
-    {
-      "word": "providing",
-      "startMs": 11581,
-      "endMs": 12123
-    },
-    {
-      "word": "a",
-      "startMs": 12147,
-      "endMs": 12268
-    },
-    {
-      "word": "minimal",
-      "startMs": 12292,
-      "endMs": 12714
-    },
-    {
-      "word": "static",
-      "startMs": 12738,
-      "endMs": 13100
-    },
-    {
-      "word": "landing",
-      "startMs": 13124,
-      "endMs": 13546
-    },
-    {
-      "word": "page",
-      "startMs": 13570,
-      "endMs": 13811
-    },
-    {
-      "word": "to",
-      "startMs": 13835,
-      "endMs": 13956
-    },
-    {
-      "word": "verify",
-      "startMs": 13980,
-      "endMs": 14342
+      "word": "of",
+      "startMs": 4566,
+      "endMs": 4693
     },
     {
       "word": "automated",
-      "startMs": 14366,
-      "endMs": 14908
+      "startMs": 4718,
+      "endMs": 5292
     },
     {
       "word": "deployment",
-      "startMs": 14932,
-      "endMs": 15535
+      "startMs": 5317,
+      "endMs": 5954
     },
     {
       "word": "workflows",
-      "startMs": 15559,
-      "endMs": 16101
+      "startMs": 5979,
+      "endMs": 6553
     },
     {
       "word": "and",
-      "startMs": 16125,
-      "endMs": 16306
+      "startMs": 6578,
+      "endMs": 6769
+    },
+    {
+      "word": "live",
+      "startMs": 6794,
+      "endMs": 7049
+    },
+    {
+      "word": "URL",
+      "startMs": 7074,
+      "endMs": 7265
+    },
+    {
+      "word": "integration",
+      "startMs": 7290,
+      "endMs": 7991
+    },
+    {
+      "word": "usually",
+      "startMs": 8016,
+      "endMs": 8462
+    },
+    {
+      "word": "requires",
+      "startMs": 8487,
+      "endMs": 8997
+    },
+    {
+      "word": "dedicated",
+      "startMs": 9022,
+      "endMs": 9596
+    },
+    {
+      "word": "testing",
+      "startMs": 9621,
+      "endMs": 10067
+    },
+    {
+      "word": "environments.",
+      "startMs": 10092,
+      "endMs": 10865
+    },
+    {
+      "word": "This",
+      "startMs": 11382,
+      "endMs": 11627
+    },
+    {
+      "word": "project",
+      "startMs": 11652,
+      "endMs": 12081
+    },
+    {
+      "word": "provides",
+      "startMs": 12106,
+      "endMs": 12596
+    },
+    {
+      "word": "a",
+      "startMs": 12621,
+      "endMs": 12744
+    },
+    {
+      "word": "minimal",
+      "startMs": 12769,
+      "endMs": 13198
+    },
+    {
+      "word": "static",
+      "startMs": 13223,
+      "endMs": 13591
+    },
+    {
+      "word": "landing",
+      "startMs": 13616,
+      "endMs": 14045
+    },
+    {
+      "word": "page",
+      "startMs": 14070,
+      "endMs": 14315
+    },
+    {
+      "word": "and",
+      "startMs": 14340,
+      "endMs": 14524
+    },
+    {
+      "word": "project",
+      "startMs": 14549,
+      "endMs": 14978
+    },
+    {
+      "word": "documentation",
+      "startMs": 15003,
+      "endMs": 15800
+    },
+    {
+      "word": "to",
+      "startMs": 15825,
+      "endMs": 15948
+    },
+    {
+      "word": "test",
+      "startMs": 15973,
+      "endMs": 16218
+    },
+    {
+      "word": "and",
+      "startMs": 16243,
+      "endMs": 16427
+    },
+    {
+      "word": "verify",
+      "startMs": 16452,
+      "endMs": 16820
+    },
+    {
+      "word": "automated",
+      "startMs": 16845,
+      "endMs": 17397
+    },
+    {
+      "word": "deployment",
+      "startMs": 17422,
+      "endMs": 18035
+    },
+    {
+      "word": "pipelines",
+      "startMs": 18060,
+      "endMs": 18612
+    },
+    {
+      "word": "and",
+      "startMs": 18637,
+      "endMs": 18821
     },
     {
       "word": "repository",
-      "startMs": 16330,
-      "endMs": 16933
+      "startMs": 18846,
+      "endMs": 19459
     },
     {
       "word": "checks.",
-      "startMs": 16957,
-      "endMs": 17320
+      "startMs": 19484,
+      "endMs": 19840
     },
     {
-      "word": "The",
-      "startMs": 17856,
-      "endMs": 18061
+      "word": "Built",
+      "startMs": 20427,
+      "endMs": 20790
     },
     {
-      "word": "project",
-      "startMs": 18088,
-      "endMs": 18567
-    },
-    {
-      "word": "uses",
-      "startMs": 18594,
-      "endMs": 18868
-    },
-    {
-      "word": "plain",
-      "startMs": 18895,
-      "endMs": 19237
+      "word": "using",
+      "startMs": 20819,
+      "endMs": 21182
     },
     {
       "word": "HTML",
-      "startMs": 19264,
-      "endMs": 19538
+      "startMs": 21211,
+      "endMs": 21501
     },
     {
       "word": "and",
-      "startMs": 19565,
-      "endMs": 19770
+      "startMs": 21530,
+      "endMs": 21748
     },
     {
-      "word": "deploys",
-      "startMs": 19797,
-      "endMs": 20276
+      "word": "deployed",
+      "startMs": 21777,
+      "endMs": 22357
     },
     {
-      "word": "directly",
-      "startMs": 20303,
-      "endMs": 20850
+      "word": "live",
+      "startMs": 22386,
+      "endMs": 22676
     },
     {
       "word": "via",
-      "startMs": 20877,
-      "endMs": 21082
+      "startMs": 22705,
+      "endMs": 22923
     },
     {
       "word": "Vercel",
-      "startMs": 21109,
-      "endMs": 21519
+      "startMs": 22952,
+      "endMs": 23387
     },
     {
       "word": "for",
-      "startMs": 21546,
-      "endMs": 21751
+      "startMs": 23416,
+      "endMs": 23634
     },
     {
-      "word": "fast",
-      "startMs": 21778,
-      "endMs": 22052
-    },
-    {
-      "word": "pipeline",
-      "startMs": 22079,
-      "endMs": 22626
-    },
-    {
-      "word": "testing.",
-      "startMs": 22653,
-      "endMs": 23135
-    },
-    {
-      "word": "Check",
-      "startMs": 23603,
-      "endMs": 23941
-    },
-    {
-      "word": "out",
-      "startMs": 23968,
+      "word": "instant",
+      "startMs": 23663,
       "endMs": 24171
     },
     {
-      "word": "the",
-      "startMs": 24198,
-      "endMs": 24401
+      "word": "workflow",
+      "startMs": 24200,
+      "endMs": 24780
     },
     {
-      "word": "full",
-      "startMs": 24428,
-      "endMs": 24698
+      "word": "verification.",
+      "startMs": 24809,
+      "endMs": 25680
     },
     {
-      "word": "project",
-      "startMs": 24725,
-      "endMs": 25198
+      "word": "Check",
+      "startMs": 26167,
+      "endMs": 26513
     },
     {
-      "word": "and",
-      "startMs": 25225,
-      "endMs": 25428
+      "word": "out",
+      "startMs": 26541,
+      "endMs": 26749
     },
     {
       "word": "my",
-      "startMs": 25455,
-      "endMs": 25590
+      "startMs": 26777,
+      "endMs": 26915
     },
     {
       "word": "portfolio",
-      "startMs": 25617,
-      "endMs": 26226
+      "startMs": 26943,
+      "endMs": 27566
     },
     {
       "word": "at",
-      "startMs": 26253,
-      "endMs": 26388
+      "startMs": 27594,
+      "endMs": 27732
     },
     {
       "word": "m-abdullah.me.",
-      "startMs": 26415,
-      "endMs": 27295
+      "startMs": 27760,
+      "endMs": 28658
     }
   ]
 }

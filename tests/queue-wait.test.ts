@@ -83,6 +83,6 @@ describe('queue.yml scheduling', () => {
     expect(proc).toContain('needs: [gate, wait]');
     expect(proc).toMatch(/concurrency:\s+group: social-autopilot-queue\s+cancel-in-progress: false/);
     // the checkout happens inside process-queue, i.e. after waiting, so cancellations are seen
-    expect(proc).toContain('uses: actions/checkout@v4');
+    expect(proc).toContain('uses: actions/checkout@v7');
   });
 });

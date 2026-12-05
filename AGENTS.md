@@ -5,7 +5,7 @@ Permanent project context and rules for **social-autopilot**. Follow these instr
 ## Project Overview
 
 - **Name:** `social-autopilot`
-- **Stack:** Node.js 20 + TypeScript (ESM, `strict` mode)
+- **Stack:** Node.js 24 (CI; engines >=20) + TypeScript (ESM, `strict` mode)
 - **Purpose:** Automatically detects new public GitHub repositories from user `WebDesigner786` (listed on portfolio [m-abdullah.me](https://m-abdullah.me), a Vite/React site) and announces them on **LinkedIn**, **Facebook Page**, **Instagram**, and **X**.
 
 ## Permanent Rules

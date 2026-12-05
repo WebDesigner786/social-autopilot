@@ -77,6 +77,11 @@ Every message starts with `[social-autopilot]`.
 | **Blocked duplicate second-wave caption** | Wave 2 would have repeated wave 1's caption, so it was blocked on purpose. | Nothing. This is the safety check working. |
 | **Queue cancellation** | A queued item was cancelled (by you or by a workflow). | Check that the IDs listed are the ones you meant. |
 | **Failure alert** | A workflow failed. A GitHub Issue "Autopilot failed" is also opened or updated. | Go to section 7. |
+| **Queue item overdue** | A queued post is more than 45 min past its time (sent once per item). Scheduled runs are late, the waiter stopped, or the item is blocked (e.g. its platform is off). | Actions → **Publish Scheduled Queue** → Run workflow (dry_run off), once. If it is still pending afterwards, read that run's summary. See section 10. |
+| **Approval rejected** | You rejected the `production` gate. Nothing was posted; no Issue is opened. | Nothing. |
+| **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
+| **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; cards were posted instead. | Section 9. |
+| **⚠️ COPY FALLBACK** (inside Drafts ready) | Gemini could not write the captions; template captions are used. | Read them carefully before approving, or Reject and retry later. |
 
 If a message is missing entirely, Telegram may be down or the bot token was changed. Posting
 still works; check the Actions tab directly.
@@ -91,10 +96,17 @@ The repo variable `AUTOPILOT_ENABLED` controls every scheduled run.
   set to `false`. Or: `gh variable set AUTOPILOT_ENABLED -R WebDesigner786/social-autopilot --body false`
 - **Resume:** set it back to `true`.
 
-While paused, runs start and then exit cleanly with "Autopilot is paused". A run that is
-already **waiting for approval** is not affected by the switch; **Reject** it yourself. Queued
-wave 2 items stay queued and publish after you resume, if still due; cancel them if you don't
-want that (section 4).
+While paused, runs start and then exit cleanly with "Autopilot is paused". This covers Announce
+(including retries and second waves), the queue, the queue waiter, detect, video and the token
+checks. A run already **waiting for approval** also stops if you approve it while paused: the
+publish step re-checks the switch and posts nothing (Telegram "Publish stopped by kill switch").
+Rejecting it is still the cleaner choice. Queued wave 2 items stay queued and publish after you
+resume, if still due; cancel them if you don't want that (section 4). After resuming, the queue
+waiter restarts with the next queue run or Announce; to restart it at once, run **Queue Waiter**
+manually.
+
+The `production` environment must not have its own `AUTOPILOT_ENABLED` variable: it would
+shadow the repo variable inside the publish job.
 
 To stop only one platform, set its `ENABLE_<PLATFORM>` repo variable to `false` (for example
 `ENABLE_INSTAGRAM=false`). Platform flags live only at repo level; do not create them in the
@@ -224,3 +236,43 @@ This is implemented (2026-12-05): Announce voices published videos with Gemini T
 key, the per-run call cap) skips that language's video and posts cards; it never borrows the
 other language's video and never uses the Edge/Piper voice. Edge/Piper remain only for local
 `npm run voice` experiments.
+
+---
+
+## 10. How queued posts get published on time (queue waiter)
+
+GitHub's scheduled triggers are unreliable on this repo: in Nov–Dec 2026 the queue cron ran about
+10% of its slots, often hours late (the 2026-12-05 Instagram wave-2 post was 69 min late until it was
+dispatched by hand). So publishing does not depend on the cron any more:
+
+- **Queue Waiter** (`queue-waiter.yml`) is started automatically by every Publish Scheduled Queue
+  run and by Announce after it schedules wave 2. It uses the built-in `GITHUB_TOKEN` only.
+- It re-reads `state/queue.json` every 5 minutes (so cancellations and new items are seen), sleeps
+  until the next item is due, then starts **Publish Scheduled Queue**, which applies every guard
+  (kill switch, one-at-a-time, duplicate checks, posting window, daily cap).
+- One waiter runs at a time (per branch); a newer one replaces an older one. A waiter job lasts at most about
+  5h30, then hands over to a fresh one.
+- It never posts or changes state itself. If nothing is pending, it exits.
+- The queue cron (`17,47 * * * *`) stays on as a backup.
+- If any item is more than 45 minutes past due, you get one **Queue item overdue** Telegram alert
+  for that item.
+
+**Check it is alive:** Actions → **Queue Waiter**: while a wave 2 item is pending there should be one
+run in progress. To start one by hand: Run workflow (leave dry_run off). `dry_run=true` only prints
+what it would do.
+
+**End-to-end rehearsal (no posting):** on a throwaway branch whose `state/queue.json` holds a test
+item, run **Publish Scheduled Queue** on that branch with `dry_run=true` and `rehearse_waiter=true`.
+Its kick step starts a waiter in rehearsal mode, which really sleeps and dispatches, but the queue run
+it starts is a dry run and alerts are only logged. Waiters are per branch, so a rehearsal never
+replaces the production waiter on `main`. Delete the branch afterwards.
+
+**If the waiter keeps failing** (Issue "Autopilot failed", job `wait`): publish due items by running
+**Publish Scheduled Queue** once by hand; posts are never duplicated.
+
+### Fallback only: an external scheduler
+
+Not used. If GitHub ever stops running dispatched workflows reliably as well, a free external
+cron (Cloudflare Workers cron or cron-job.org) could call the GitHub API every 15 minutes to start
+**Publish Scheduled Queue**. That needs a new fine-grained token limited to this one repo with
+Actions read/write, stored only in that scheduler. Do this only after deciding it explicitly.

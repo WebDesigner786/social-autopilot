@@ -58,7 +58,7 @@ Important: never ask me to paste tokens, secrets or .env contents. You cannot he
 
 ## 4. KEY FACTS, DATA & REFERENCE DETAILS
 
-**Stack:** Node 20 + TypeScript (ESM, strict), vitest, tsx; GitHub Actions ubuntu-latest; Playwright Chromium; ffmpeg (libass/fribidi/harfbuzz needed for Urdu RTL; bundled caption fonts `assets/fonts/NotoNastaliqUrdu-Bold.ttf` + `assets/fonts/Inter-Bold.ttf` via `fontsdir`, configured in `src/fonts.ts`); satori + resvg + sharp for JPEG cards.
+**Stack:** Node 24 in CI (since 2026-12-06; engines >=20) + TypeScript (ESM, strict), vitest, tsx; GitHub Actions ubuntu-latest; Playwright Chromium; ffmpeg (libass/fribidi/harfbuzz needed for Urdu RTL; bundled caption fonts `assets/fonts/NotoNastaliqUrdu-Bold.ttf` + `assets/fonts/Inter-Bold.ttf` via `fontsdir`, configured in `src/fonts.ts`); satori + resvg + sharp for JPEG cards.
 
 **Models (from Antigravity; NOT independently verified — `npm run models:check` verifies):** text primary `gemini-3.5-flash-lite` (logs show this exact name), fallback `gemini-3.6-flash`, TTS `gemini-3.8-flash-tts`, voice `Charon`.
 

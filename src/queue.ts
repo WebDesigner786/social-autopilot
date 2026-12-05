@@ -1,6 +1,7 @@
 import { probeMediaUrl } from './media-ready.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { checkStatePushLock, type StatePushLock } from './state-commit.js';
+import { isBacklogEnabled, newRepoAnnouncedOnLocalDay } from './backlog.js';
 import { withPlatformDuplicateGuard } from './platform-duplicate.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -100,6 +101,8 @@ export const queueItemSchema = z.object({
   createdAt: z.string().min(1),
   wave: z.number().int().min(1).default(2),
   wave1Language: z.enum(VARIANT_LANGS).optional(),
+  /** Phase E1: 'backlog' items stay pending while BACKLOG_ENABLED is not "true". */
+  source: z.enum(['backlog']).optional(),
   wave1PostUrl: z.string().optional(),
   wave1Caption: z.string().optional(),
   hook: z.string().optional(),
@@ -222,6 +225,8 @@ export interface NewQueueItemSeed {
   createdAt: string;
   wave?: number;
   wave1Language?: VariantLang;
+  /** 'backlog' for Phase E1 items (re-checked against BACKLOG_ENABLED when due). */
+  source?: 'backlog';
   wave1PostUrl?: string;
   wave1Caption?: string;
   hook?: string;
@@ -315,6 +320,7 @@ export function buildScheduledQueueItems(
       createdAt: s.createdAt,
       wave,
       ...(s.wave1Language ? { wave1Language: s.wave1Language } : {}),
+      ...(s.source ? { source: s.source } : {}),
       ...(s.wave1PostUrl ? { wave1PostUrl: s.wave1PostUrl } : {}),
       ...(s.wave1Caption ? { wave1Caption: s.wave1Caption } : {}),
       ...(s.hook ? { hook: s.hook } : {}),
@@ -915,6 +921,54 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
         language: item.language,
         action: 'already-posted',
         detail: 'already recorded as ok in state/posted.json',
+      });
+      continue;
+    }
+
+    // 2a'. Phase E1 backlog items and staggered waves.
+    if (item.source === 'backlog' && !isBacklogEnabled(env)) {
+      executions.push({
+        id: item.id,
+        repo: item.repo,
+        platform: item.platform,
+        language: item.language,
+        action: 'disabled',
+        detail: 'backlog item: BACKLOG_ENABLED is not "true"; left pending, nothing posted',
+      });
+      continue;
+    }
+    const waitReason =
+      item.source === 'backlog' && newRepoAnnouncedOnLocalDay(postedState, nowMs, timeZone)
+        ? 'a new repo was announced today; backlog posts never share its day'
+        : item.wave >= 2 &&
+            queue.items.some(
+              (o) =>
+                o.id !== item.id &&
+                o.status === 'pending' &&
+                o.repoId === item.repoId &&
+                o.platform === item.platform &&
+                o.wave < item.wave,
+            )
+          ? `wave ${item.wave} waits until the earlier wave on ${item.platform} is published`
+          : null;
+    if (waitReason) {
+      const nextDay = addCalendarDays(todayLocal.year, todayLocal.month, todayLocal.day, 1);
+      const targetMin = window.startMinutes + Math.floor(Math.max(0, Math.min(0.999999, (options.rng ?? Math.random)())) * 15);
+      const nextUtcIso = new Date(
+        localDateTimeToUtcMs(nextDay.year, nextDay.month, nextDay.day, Math.floor(targetMin / 60), targetMin % 60, timeZone),
+      ).toISOString();
+      if (!options.dryRun) {
+        item.dueAt = nextUtcIso;
+        item.preAlertSentAt = undefined;
+        queueDirty = true;
+      }
+      executions.push({
+        id: item.id,
+        repo: item.repo,
+        platform: item.platform,
+        language: item.language,
+        action: 'slid-daily-cap',
+        detail: `${waitReason}; moved to ${formatLocalDateTime(nextUtcIso, timeZone)}`,
       });
       continue;
     }

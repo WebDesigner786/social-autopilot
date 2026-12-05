@@ -1,0 +1,4 @@
+{
+  "note": "Phase E1 backlog allow-list, in the order to announce. Only repos named here are ever backlog-posted (BACKLOG_ENABLED=true, max 1 per week, never on a day a new repo is announced, approval gate, posting window). Skip-listed repos (wasooli, autopilot-live-test) are refused: loading fails if one is listed. Preview with: npm run backlog:plan",
+  "repos": []
+}

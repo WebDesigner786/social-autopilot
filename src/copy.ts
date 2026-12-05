@@ -37,6 +37,8 @@ export interface RepoCopyInput {
   homepageUrl: string | null;
   repoUrl: string;
   brief?: ProjectBrief;
+  /** Phase E1 backlog: an older project, never presented as newly launched. */
+  isBacklog?: boolean;
 }
 
 export interface GeneratedCopy {
@@ -360,6 +362,13 @@ export function buildUserPrompt(input: RepoCopyInput): string {
     `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
     `Description: ${input.description?.trim() || 'None provided'}`,
   ];
+  if (input.isBacklog) {
+    lines.push(
+      '',
+      'IMPORTANT: this is a project I built earlier, not a new launch. Present it as "a project I built earlier" / "from my portfolio".',
+      'Never say "just launched", "just shipped", "just published", "new", "today" or similar.',
+    );
+  }
 
   if (input.brief) {
     lines.push(
@@ -627,7 +636,9 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
     LINKEDIN_MAX_CHARS,
   );
 
-  const facebookIntro = hasLiveSite
+  const facebookIntro = input.isBacklog
+    ? `A project I built earlier: ${cardTitle}. ${truncateAtWordBoundary(factualSummary, 180)}`
+    : hasLiveSite
     ? `I just shared ${cardTitle} along with its live site. ${truncateAtWordBoundary(factualSummary, 180)}`
     : `I just published ${cardTitle} on GitHub. ${truncateAtWordBoundary(factualSummary, 180)}`;
 

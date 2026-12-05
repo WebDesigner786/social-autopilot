@@ -46,6 +46,8 @@ export interface DraftsReadyNotice {
   templateFallbackWarning?: boolean;
   /** G4: Gemini copy failed; captions come from the deterministic template. */
   copyFallbackReason?: string;
+  /** Phase E1: an older repo; approving queues it into the posting window (not posted now). */
+  backlog?: boolean;
   variantSchedule?: readonly VariantScheduleSummary[];
   /** Exact captions each platform will post now (Wave 1), with the media it will use */
   finalCaptions?: readonly FinalCaptionPreview[];
@@ -56,7 +58,7 @@ export interface DraftsReadyNotice {
 export interface PublishedPlatformSummary {
   platform: PlatformName;
   lang?: VariantLang;
-  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed';
+  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed' | 'queued';
   detail: string;
   postUrl?: string;
   queuedNext?: { lang: VariantLang; notBefore: string };
@@ -223,6 +225,9 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
       ? [
           `⚠️ COPY FALLBACK: Gemini copy failed, captions use the deterministic template (${redactText(notice.copyFallbackReason || 'no reason given')}). Read them before approving.`,
         ]
+      : []),
+    ...(notice.backlog
+      ? ['BACKLOG (older project): approving queues it into the 19:00-21:30 PKT window; nothing is posted at approval time.']
       : []),
     `Repo: ${notice.repoFullName}`,
     `Title: ${notice.cardTitle}`,

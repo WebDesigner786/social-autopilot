@@ -24,6 +24,8 @@ export interface PostedRepoRecord {
   formats?: PlatformFormatStatuses;
   /** Staggered second-wave language posts waiting until `notBefore` (ISO UTC). */
   queue?: QueuedVariantPost[];
+  /** Phase E1: when this older repo was approved and queued as a backlog announcement (ISO UTC). */
+  backlogQueuedAt?: string;
 }
 
 export type PostedState = Record<string, PostedRepoRecord>;
@@ -101,6 +103,13 @@ export function validatePostedState(data: unknown, sourceLabel: string): PostedS
       name: record.name as string,
       announcedAt: record.announcedAt as string,
     };
+
+    if (record.backlogQueuedAt !== undefined) {
+      if (typeof record.backlogQueuedAt !== 'string' || !Number.isFinite(Date.parse(record.backlogQueuedAt))) {
+        throw new Error(`Invalid "backlogQueuedAt" field for repo ID "${repoId}" in "${sourceLabel}".`);
+      }
+      entry.backlogQueuedAt = record.backlogQueuedAt;
+    }
 
     if (record.originalLang !== undefined) {
       if (typeof record.originalLang !== 'string' || !VALID_LANG_SET.has(record.originalLang)) {
@@ -571,6 +580,7 @@ export function mergePublishResultsIntoState(
     name: repoName,
     announcedAt: existing?.announcedAt ?? timestamp,
     ...(existing?.originalLang ? { originalLang: existing.originalLang } : {}),
+    ...(existing?.backlogQueuedAt ? { backlogQueuedAt: existing.backlogQueuedAt } : {}),
     platforms: mergedPlatforms,
     ...(mergedFormats ? { formats: mergedFormats } : {}),
   };

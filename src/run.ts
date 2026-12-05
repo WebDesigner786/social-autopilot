@@ -3,6 +3,7 @@ import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from '
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import { checkStatePushLock, type StatePushLock } from './state-commit.js';
 import { withPlatformDuplicateGuard } from './platform-duplicate.js';
+import { backlogCandidates, backlogGate, isBacklogEnabled, loadBacklogList } from './backlog.js';
 import {
   collectPayloadMediaUrls,
   formatMediaNotReadyError,
@@ -77,6 +78,7 @@ import {
   fetchRepoByName,
   fetchRepoLogo,
   fetchRepoReadme,
+  evaluateRepoEligibility,
   resolveLiveUrl,
   type FetchLike,
 } from './github.js';
@@ -147,6 +149,7 @@ import {
   type FormatStatusMap,
   type PlatformFormatStatuses,
   type PlatformStatuses,
+  type PostedState,
   type QueuedVariantPost,
 } from './state.js';
 import {
@@ -172,7 +175,8 @@ export type SelectionReason =
   | 'new-candidate'
   | 'retry-failed-platforms'
   | 'second-wave'
-  | 'forced';
+  | 'forced'
+  | 'backlog';
 
 const cardAssetMetaSchema = z.object({
   fileName: z.string().min(1),
@@ -251,7 +255,7 @@ const draftLanguagePlanSchema = z.object({
 });
 
 const draftItemSchema = z.object({
-  selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'second-wave', 'forced']),
+  selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'second-wave', 'forced', 'backlog']),
   repo: z.object({
     id: z.number().int().positive(),
     name: z.string().min(1),
@@ -308,6 +312,8 @@ export type DraftItem = z.infer<typeof draftItemSchema>;
 export type DraftsFile = z.infer<typeof draftsFileSchema>;
 
 export interface PrepareOptions {
+  /** Phase E1 allow-list (default brand/backlog.json). */
+  backlogFile?: string;
   /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
   skipRepos?: SkipRepoList;
   username?: string;
@@ -355,7 +361,7 @@ export interface PrepareResult {
 export interface PlatformExecutionRecord {
   platform: PlatformName;
   lang?: VariantLang;
-  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed';
+  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed' | 'queued';
   format?: PostMediaFormat;
   fallbackFrom?: { format: PostMediaFormat; reason: string };
   queuedNext?: { lang: VariantLang; notBefore: string };
@@ -812,6 +818,45 @@ export function excludeSecondWaveResolvedInQueue(
   return result;
 }
 
+/** Phase E1: first allow-listed, never-announced, still-eligible repo, if the weekly gate allows. */
+async function selectBacklogTarget(o: {
+  postedState: PostedState;
+  queueFile: QueueFile;
+  skipRepos: SkipRepoList;
+  username: string;
+  nowIso: string;
+  timeZone: string;
+  token?: string;
+  fetchFn?: FetchLike;
+  backlogFile?: string;
+  log: (m: string) => void;
+}): Promise<SelectedRepoTarget | null> {
+  const gate = backlogGate(o.postedState, Date.parse(o.nowIso), o.timeZone);
+  if (!gate.allowed) {
+    o.log(`[backlog] Not selecting a backlog repo: ${gate.reason}.`);
+    return null;
+  }
+  const list = loadBacklogList(o.skipRepos, o.backlogFile); // throws on a skip-listed name
+  const pending = new Set(o.queueFile.items.filter((i) => i.status === 'pending').map((i) => i.repo.toLowerCase()));
+  for (const c of backlogCandidates({ state: o.postedState, backlogList: list, skipRepos: o.skipRepos, pendingQueueRepos: pending })) {
+    try {
+      const repo = await fetchRepoByName(o.username, c.name, { token: o.token, fetchFn: o.fetchFn });
+      const readme = await fetchRepoReadme(o.username, repo.name, { token: o.token, fetchFn: o.fetchFn });
+      const ev = evaluateRepoEligibility(repo, readme);
+      if (!ev.eligible || repo.archived) {
+        o.log(`[backlog] Skipping "${c.name}": ${repo.archived ? 'archived' : (ev.rejectionReasons ?? []).join('; ') || 'not eligible'}.`);
+        continue;
+      }
+      o.log(`[backlog] Selected backlog repo "${repo.name}" (allow-listed in brand/backlog.json, never announced).`);
+      return { selectionReason: 'backlog', owner: o.username, repoName: repo.name };
+    } catch (error) {
+      o.log(`[backlog] Skipping "${c.name}": ${error instanceof Error ? error.message : String(error)}.`);
+    }
+  }
+  o.log(`[backlog] No backlog repo to announce (brand/backlog.json has ${list.length} name(s); none is pending, eligible and never announced).`);
+  return null;
+}
+
 export async function runPrepare(options: PrepareOptions): Promise<PrepareResult> {
   const env = options.env ?? process.env;
   const log = options.logger ?? ((msg: string) => console.error(msg));
@@ -910,6 +955,20 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
             owner: owner || username,
             repoName: repoName || firstCandidate.name,
           };
+        } else if (isBacklogEnabled(env)) {
+          // Phase E1: only when there is no retry, no second wave and no new repo.
+          target = await selectBacklogTarget({
+            postedState,
+            queueFile: existingQueueFile,
+            skipRepos,
+            username,
+            nowIso,
+            timeZone: postingTimeZone,
+            token: options.githubToken,
+            fetchFn: options.fetchFn,
+            backlogFile: options.backlogFile,
+            log,
+          });
         }
       }
     }
@@ -965,6 +1024,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       homepageUrl: liveUrl,
       repoUrl: repo.html_url,
       brief: projectBrief,
+      ...(target.selectionReason === 'backlog' ? { isBacklog: true } : {}),
     };
 
     const copyResult = await generateCopy(copyInput, {
@@ -1045,7 +1105,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       langPlan,
       secondWaveDelayHours,
       nowIso,
-      selectionReason: target.selectionReason,
+      // A backlog repo is planned exactly like a new repo (it was never announced).
+      selectionReason: target.selectionReason === 'backlog' ? 'new-candidate' : target.selectionReason,
       existingQueue: existingRecord?.queue,
       failedVariants: failedVariantsForPlan,
       isVariantSucceeded: (platform, lang) =>
@@ -1566,6 +1627,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         ...(firstItem.copySource === 'fallback'
           ? { copyFallbackReason: firstItem.copyFallbackReason ?? '' }
           : {}),
+        ...(firstItem.selectionReason === 'backlog' ? { backlog: true } : {}),
         variantSchedule: buildVariantScheduleSummaries(firstItem),
         finalCaptions: buildFinalCaptionPreviews(firstItem, env),
         runUrl: buildGitHubActionsRunUrl(env),
@@ -1988,6 +2050,53 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
           },
         });
 
+        if (item.selectionReason === 'backlog') {
+          // Phase E1: never posted at approval time. Both waves go into the queue, inside the
+          // posting window; the queue re-checks BACKLOG_ENABLED and the "new repo today" rule.
+          if (!isBacklogEnabled(env)) {
+            results.push({
+              platform: publisher.name,
+              lang,
+              action: 'not-planned',
+              detail: 'backlog item: BACKLOG_ENABLED is not "true"; nothing queued or posted',
+            });
+            continue;
+          }
+          const wave1Seed = buildWave2Seed(publisher.name, lang, payload.text, undefined, {
+            platform: publisher.name,
+            lang,
+            wave: 1,
+            notBefore: nowIso,
+            delayHours: 1,
+            caption: payload.text,
+            coverImageUrl: assignment.coverImageUrl,
+          });
+          planBQueueSeeds.push({
+            ...wave1Seed,
+            earliestIso: nowIso,
+            wave1Language: undefined,
+            wave1Caption: undefined,
+            wave1PostUrl: undefined,
+            source: 'backlog',
+          });
+          const backlogWave2 = item.languagePlan?.queuedWave2.find(
+            (q) => q.platform === publisher.name && q.lang !== lang,
+          );
+          if (backlogWave2 && !isPlatformVariantSucceeded(existingRecord, publisher.name, backlogWave2.lang)) {
+            planBQueueSeeds.push({
+              ...buildWave2Seed(publisher.name, lang, payload.text, undefined, backlogWave2),
+              source: 'backlog',
+            });
+          }
+          results.push({
+            platform: publisher.name,
+            lang,
+            action: 'queued',
+            detail: 'backlog: queued into the posting window (not posted at approval time)',
+          });
+          continue;
+        }
+
         try {
           await ensureHostedMediaReady(publisher, payload, options, env, log);
           const outcome = await publisher.publish(payload, {
@@ -2211,14 +2320,18 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     const itemQueuedWave2 = scheduledPlanB.added;
     allQueuedItems.push(...itemQueuedWave2);
 
+    const isBacklogItem = item.selectionReason === 'backlog';
     for (const qItem of itemQueuedWave2) {
-      enqueueItems.push({
-        platform: qItem.platform,
-        lang: qItem.language,
-        notBefore: qItem.dueAt,
-        queuedAt: qItem.createdAt,
-        wave: qItem.wave,
-      });
+      // Backlog items live only in state/queue.json (never in the legacy record.queue).
+      if (!isBacklogItem) {
+        enqueueItems.push({
+          platform: qItem.platform,
+          lang: qItem.language,
+          notBefore: qItem.dueAt,
+          queuedAt: qItem.createdAt,
+          wave: qItem.wave,
+        });
+      }
       const row = results.find((r) => r.platform === qItem.platform);
       if (row) {
         row.queuedNext = { lang: qItem.language, notBefore: qItem.dueAt };
@@ -2235,8 +2348,9 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
     const alreadyHasLiveSuccess = Object.values(existingRecord?.platforms ?? {}).some(
       (status) => status === 'ok',
     );
+    const backlogQueued = isBacklogItem && !options.dryRun && itemQueuedWave2.length > 0;
     const shouldPersistState =
-      !options.dryRun && attemptedCount > 0 && (hasNewLiveSuccess || alreadyHasLiveSuccess);
+      (!options.dryRun && attemptedCount > 0 && (hasNewLiveSuccess || alreadyHasLiveSuccess)) || backlogQueued;
     let itemStateUpdated = false;
 
     if (shouldPersistState) {
@@ -2252,6 +2366,10 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
           ? { enqueue: enqueueItems, complete: completeItems }
           : undefined,
       );
+      if (backlogQueued) {
+        const key = String(item.repo.id);
+        postedState = { ...postedState, [key]: { ...postedState[key]!, backlogQueuedAt: nowIso } };
+      }
       await saveState(options.statePath, postedState);
       itemStateUpdated = true;
       anyStateUpdated = true;

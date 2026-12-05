@@ -136,6 +136,7 @@ jobs:
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           AI_VOICEOVER_DISCLOSURE: ${{ vars.AI_VOICEOVER_DISCLOSURE || 'true' }}
           SKIP_REPOS: ${{ vars.SKIP_REPOS || '' }}
+          BACKLOG_ENABLED: ${{ vars.BACKLOG_ENABLED || 'false' }} # Phase E1 (off by default)
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
           ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -223,6 +224,7 @@ jobs:
           ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
           AI_VOICEOVER_DISCLOSURE: ${{ vars.AI_VOICEOVER_DISCLOSURE || 'true' }}
           SKIP_REPOS: ${{ vars.SKIP_REPOS || '' }}
+          BACKLOG_ENABLED: ${{ vars.BACKLOG_ENABLED || 'false' }} # Phase E1 (off by default)
           ENABLE_X: ${{ vars.ENABLE_X || 'false' }}
           ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'false' }}
           MEDIA_READY_TIMEOUT_SECONDS: ${{ vars.MEDIA_READY_TIMEOUT_SECONDS || '300' }}

@@ -35,6 +35,7 @@
     "queue:waiter": "tsx src/cli/queue-waiter.ts",
     "queue:kick-waiter": "tsx src/cli/queue-waiter-kick.ts",
     "state:commit": "tsx src/cli/state-commit.ts",
+    "backlog:plan": "tsx src/cli/backlog-plan.ts",
     "state:reset-test-repo": "tsx src/cli/state-reset-test-repo.ts",
     "auth:linkedin": "tsx scripts/linkedin-auth.ts",
     "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts",

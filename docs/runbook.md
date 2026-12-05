@@ -1,0 +1,204 @@
+# social-autopilot runbook
+
+Short, practical answers for when something needs you. Read the heading that matches your
+problem and follow the steps in order. Every step happens either on github.com (repo
+**WebDesigner786/social-autopilot**, tab **Actions** or **Settings**) or in a terminal opened in
+the project folder.
+
+Golden rules, always:
+
+- Never paste a token into chat, an Issue, a commit, or a Telegram message. Tokens go only into
+  GitHub secrets (and your local `.secrets.local` / `.env`, which are never committed).
+- Never edit `state/posted.json` by hand. Only the workflows write it.
+- Never remove `wasooli` from `brand/skip-repos.json`.
+- Never force-push. Run `git pull --rebase` before every `git push`, because bots commit state.
+- When unsure, **pause first** (kill switch, section 3), think later. Pausing is always safe.
+
+---
+
+## 1. Renewing tokens
+
+You get a warning before a token expires:
+
+- **LinkedIn:** the daily workflow "Check LinkedIn Token Expiry" opens a GitHub Issue (you get an
+  email) 7 days before `LINKEDIN_TOKEN_EXPIRES`. LinkedIn tokens last about 60 days.
+- **Meta (Facebook Page + Instagram):** the weekly workflow "Check Meta Token Health" (Mondays)
+  opens an Issue when the Page token is close to expiry or invalid.
+- A publish that fails with HTTP 401 or Meta error code 190 also means "token expired or revoked".
+
+### 1a. LinkedIn
+
+1. On your own computer, in the project folder, run `npm run auth:linkedin`.
+2. A browser opens on LinkedIn. Log in as yourself and click **Allow**.
+   If the browser does not open, copy the printed URL into the browser yourself.
+3. The terminal prints three values: `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_URN` and
+   `LINKEDIN_TOKEN_EXPIRES`.
+4. Save each one as a GitHub secret. Either:
+   - github.com → repo → **Settings → Secrets and variables → Actions → Secrets** → click the
+     secret name → **Update**, paste, save; or
+   - in a terminal: `gh secret set LINKEDIN_ACCESS_TOKEN -R WebDesigner786/social-autopilot`
+     (it asks you to paste the value; it is not shown on screen). Repeat for the other two.
+5. Clear the terminal window (the token was printed there).
+6. Check it: Actions → **Check LinkedIn Token Expiry** → **Run workflow**. It should go green and
+   say how many days are left. Close the reminder Issue.
+
+### 1b. Meta (Facebook Page + Instagram)
+
+1. Run `npm run auth:meta`.
+2. It tells you to open Graph API Explorer. There: pick your app (top right), choose
+   **User Token**, add every permission the script lists, click **Generate Access Token**, and
+   approve your Facebook Page **and** the linked Instagram account. Copy the token.
+3. Paste it into the terminal when asked. The script swaps it for a long-lived token, lists your
+   Pages, and asks you to pick the right one. Tokens are masked on screen.
+4. It tells you which secrets to update: `META_PAGE_TOKEN` (always), and `META_PAGE_ID` /
+   `META_IG_USER_ID` only if they changed. Set them the same way as in 1a step 4.
+5. Check it: Actions → **Check Meta Token Health** → **Run workflow**. It must say
+   `Meta token status: ok`. Close the reminder Issue.
+
+If Instagram fails with "permission" errors after renewing, the most likely cause is that you
+did not tick the Instagram account when approving in step 2. Repeat 1b.
+
+---
+
+## 2. What each Telegram message means
+
+Every message starts with `[social-autopilot]`.
+
+| Message | What it means | What to do |
+| --- | --- | --- |
+| **Drafts ready — approval needed** | A new repo was prepared. Cards, videos and the exact final captions are ready, and the run is waiting at the `production` gate. Long previews arrive as several numbered parts (1/2, 2/2). | Read every caption and open the video links. If all is good: Actions → the run → **Review deployments** → `production` → **Approve**. If anything is wrong: **Reject**. Nothing posts until you approve. |
+| **Drafts ready (DRY RUN)** | A test run. Nothing will be posted. | Nothing. |
+| **Plan B approved & scheduled** | You approved; wave 1 is posting now and wave 2 items are queued with their times. | Nothing, unless you want to cancel a wave 2 item (section 4). |
+| **Published** | Posts went out. Links are in the message. | Open each link once and check the text and video. |
+| **Upcoming queued post (~N min)** | A wave 2 post publishes in about N minutes. | Nothing if you are happy. To stop it, cancel it now (section 4). |
+| **Queue pre-publish alert (media / token)** | Before a queued post, the media URL was not reachable or the token looked bad. | Media: wait for the next queue run, then check section 6. Token: renew it (section 1). |
+| **Format fallback on <platform>** | The video post failed, so the carousel or image went out instead. The post is live, just not as a video. | Read the reason. If it was a one-off (timeout), ignore it. If it repeats, open an Issue for yourself and check the video specs. |
+| **Language variant fallback** | One language's video failed to render, so that language used cards or the other video. | Check the render log (section 7). |
+| **Blocked duplicate second-wave caption** | Wave 2 would have repeated wave 1's caption, so it was blocked on purpose. | Nothing. This is the safety check working. |
+| **Queue cancellation** | A queued item was cancelled (by you or by a workflow). | Check that the IDs listed are the ones you meant. |
+| **Failure alert** | A workflow failed. A GitHub Issue "Autopilot failed" is also opened or updated. | Go to section 7. |
+
+If a message is missing entirely, Telegram may be down or the bot token was changed. Posting
+still works; check the Actions tab directly.
+
+---
+
+## 3. The kill switch (pause everything)
+
+The repo variable `AUTOPILOT_ENABLED` controls every scheduled run.
+
+- **Pause:** Settings → Secrets and variables → Actions → **Variables** → `AUTOPILOT_ENABLED` →
+  set to `false`. Or: `gh variable set AUTOPILOT_ENABLED -R WebDesigner786/social-autopilot --body false`
+- **Resume:** set it back to `true`.
+
+While paused, runs start and then exit cleanly with "Autopilot is paused". A run that is
+already **waiting for approval** is not affected by the switch; **Reject** it yourself. Queued
+wave 2 items stay queued and publish after you resume, if still due; cancel them if you don't
+want that (section 4).
+
+To stop only one platform, set its `ENABLE_<PLATFORM>` repo variable to `false` (for example
+`ENABLE_INSTAGRAM=false`). Platform flags live only at repo level; do not create them in the
+`production` environment.
+
+---
+
+## 4. Cancelling a queued post
+
+1. Find the item ID. It is in the Telegram "Upcoming queued post" or "Plan B approved"
+   message, or run `npm run queue:status` locally (after `git pull`). IDs look like
+   `autopilot-live-test-linkedin-ur-w2-62af89`.
+2. Actions → **cancel_queue_item** → **Run workflow**. Then either:
+   - `id`: the exact ID (cancels one item), or
+   - `repo`: a repo name (cancels **all** pending items for that repo).
+3. Tick `dry_run` first if you want a preview of what would be cancelled.
+4. Run it. You get a "Queue cancellation" Telegram message listing the cancelled IDs.
+
+Cancelled items never publish. Already published posts are not touched; delete those on the
+platform itself.
+
+---
+
+## 5. Resetting a test repo
+
+Only for throwaway repos listed in `brand/test-repos.json` (for example `autopilot-live-test`).
+Wasooli and anything in `brand/skip-repos.json` is always refused.
+
+1. Delete the test post on the platform first (if you want to post it again).
+2. Actions → **reset_test_repo_state** → **Run workflow**:
+   - `repo`: `autopilot-live-test`
+   - `platforms`: for example `linkedin` or `linkedin,facebook,instagram,x,youtube`
+   - `dry_run`: **ticked** the first time.
+3. Read the log. It lists exactly what it would remove.
+4. Run again with `dry_run` unticked. A bot commit `chore: update state [skip ci]` appears.
+5. Run `git pull --rebase` locally before your next push.
+
+---
+
+## 6. Rolling back a bad media publish
+
+Media (cards and videos) is served from the `gh-pages` branch at `https://media.m-abdullah.me`.
+Every file name has a content hash (for example `landscape.70aafa6614ab.mp4`), so a new render
+never overwrites an old file.
+
+**Bad media, not posted yet** (you saw it in the "Drafts ready" preview):
+
+1. **Reject** the run at the approval gate. Nothing is posted.
+2. Cancel any queued items for that repo (section 4).
+3. Fix the cause, then re-run Announce for that repo when ready. The new files get new hashes.
+4. The old files can stay; they are harmless and are pruned automatically after announcement.
+   If you must remove them now: on github.com open the `gh-pages` branch, find the commit
+   "chore(media): publish media for <repo> [skip ci]" that added them, and use `git revert <commit>` on a local checkout of `gh-pages`,
+   then `git pull --rebase` and `git push` (never force-push).
+
+**Bad media, already posted:**
+
+1. Delete or edit the post on the platform. LinkedIn and Facebook keep their own copy of the
+   video, so changing `gh-pages` does **not** change a live post.
+2. Cancel the repo's remaining queued items (section 4) so wave 2 does not repeat the mistake.
+3. Fix the cause before reposting.
+
+---
+
+## 7. A workflow failed — what to check
+
+You get a "Failure alert" on Telegram and the GitHub Issue "Autopilot failed" is opened or
+updated.
+
+1. Open the run link. Find the red step and read the last 30 lines of its log.
+2. Match the message:
+
+| You see | Meaning | Fix |
+| --- | --- | --- |
+| `HTTP 401`, `token expired`, Meta `code=190` | Token expired or revoked | Section 1, then re-run the failed job |
+| `publish` failed right after you clicked **Reject** | You rejected the run; this is expected | Close the Issue with a short note |
+| `Autopilot is paused` | Kill switch is off | Nothing, or section 3 to resume |
+| `HTTP 429`, `rate limit`, Meta `2207042` | Daily limit hit | Wait 24 h. Queued items retry with backoff a limited number of times, then show as `failed` in `npm run queue:status`; decide then whether to post that one by hand |
+| `media URL(s) not ready` / `HTTP 404` on media.m-abdullah.me | GitHub Pages had not deployed yet | Re-run the failed job after 5 minutes |
+| `TEMPLATE FALLBACK` warning | Gemini scripts failed validation 5 times; video was skipped on purpose | Nothing posts a bad video. Pin an approved script or re-run later |
+| `fonts:check` / `ffmpeg` capability error | The runner's ffmpeg or fonts are broken | Re-run once; if it repeats, open an Issue for a code fix |
+| `Pinned approved script ... failed validation` | A file in `brand/approved-scripts/` no longer passes the rules | Fix that file locally, run tests, push |
+| `Caption zone violation` | Captions would overlap the mockup | Code fix needed; do not post |
+
+3. Re-run: on the run page → **Re-run jobs → Re-run failed jobs**.
+4. When it is fixed, close the "Autopilot failed" Issue with one line on the cause.
+   Later failures reopen or update it automatically.
+
+---
+
+## 8. Monthly health check (15 minutes, first weekend of the month)
+
+1. **Actions tab:** no red runs you don't understand in the last month.
+2. **Tokens:** run "Check LinkedIn Token Expiry" and "Check Meta Token Health". If either has less
+   than 14 days left, renew now (section 1) rather than at midnight later.
+3. **Queue:** `git pull --rebase`, then `npm run queue:status`. No item should be `pending` with a
+   `dueAt` in the past.
+4. **Variables:** Settings → Variables. `AUTOPILOT_ENABLED=true`; only the platforms you want have
+   `ENABLE_*=true`; the `production` environment has **no** `ENABLE_*` variables.
+5. **Skip list:** `brand/skip-repos.json` still contains `wasooli`.
+6. **Gemini models:** `npm run models:check` passes. Model names change; if it fails, update the
+   model variable before the next new repo.
+7. **Local sanity:** `npm run typecheck` and `npm test` both pass on `main`.
+8. **Keep-alive:** the "Monthly Keep-Alive" workflow ran on the 1st (it stops GitHub from disabling
+   scheduled workflows after 60 days of inactivity).
+9. Look at your last real post on each enabled platform: captions complete (nothing cut off),
+   video plays, AI voiceover line present on video posts.

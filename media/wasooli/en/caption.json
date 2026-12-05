@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "repoName": "wasooli",
-  "language": "en",
-  "captionScriptMode": "english",
-  "spokenScript": "I built Wasooli to create PKR invoices and get paid faster. Manual billing and payment follow-ups take too much time for local developers and freelancers. Wasooli lets you build invoices in sixty seconds, attach payment details like Raast QR or JazzCash, and send scheduled WhatsApp reminders. The stack uses Next.js, TypeScript, and Supabase with one hundred six-nine tracked files in the repository. Check out the live project and explore my full-stack portfolio at m-abdullah.me.",
-  "captionScript": "I built Wasooli to create PKR invoices and get paid faster. Manual billing and payment follow-ups take too much time for local developers. Generate PKR invoices in sixty seconds and attach your payment details. Built with Next.js, TypeScript, and Supabase across 169 repository files. Check out the live project and explore my full-stack portfolio at m-abdullah.me.",
-  "platforms": {}
-}

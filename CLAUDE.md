@@ -35,8 +35,9 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 
 ## Settled decisions (do not re-litigate; detail in docs/handoff.md section 5 and Appendix A section 5)
 1. Voice: Gemini TTS "Charon" for EN and UR. Edge/Piper are only fallbacks.
-2. Template-fallback gate: 3 failed script validations mean `scriptSource='template'`, and then video and TTS are skipped
-   unless `FORCE_TEMPLATE_VIDEO=true`. The final retry uses `GEMINI_FALLBACK_MODEL`.
+2. Template-fallback gate: 5 failed script validations (or the `MAX_GEMINI_SCRIPT_CALLS` cap, default 12 HTTP calls) mean
+   `scriptSource='template'`, and then video and TTS are skipped unless `FORCE_TEMPLATE_VIDEO=true`. Attempts alternate
+   primary / `GEMINI_FALLBACK_MODEL`; Urdu guard rejections are retried with feedback naming the exact tokens, code points and Unicode ranges.
 3. The English caption is derived from the spoken script. Urdu uses an Urdu-script spoken text plus a Roman Urdu caption with the same
    sentence count (≤18 words per sentence, 5-part structure, "یاد دلانا/یاد دہانی" rather than "یاد کروانا").
 4. Dev tools (Vitest, ESLint, Prettier, Playwright…) are removed from the displayed tech stack unless the product is a dev tool.

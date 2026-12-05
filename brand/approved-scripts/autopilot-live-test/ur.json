@@ -1,0 +1,54 @@
+{
+  "repo": "autopilot-live-test",
+  "language": "ur",
+  "approvedAt": "2026-12-05T00:00:00.000Z",
+  "scriptSource": "gemini",
+  "briefHash": "d7b3b20b7c520283ef06e444",
+  "approval": "test",
+  "note": "APPROVED TEST SCRIPT for the throwaway repo autopilot-live-test (platform live tests only, not a real announcement). Exact script from Announce run 47510282762 (voice.json generatedAt 2026-12-05T10:40:56.624Z, spokenTextHash 05e533be09f2c72d8c68e12e), published to media.m-abdullah.me and viewed by the owner. Used verbatim instead of Gemini generation so platform tests are deterministic; bypass with --regen-script (or --regen for npm run video).",
+  "sourceRun": 47510282762,
+  "script": {
+    "language": "ur",
+    "hook": "کیا آپ کو بھی آٹومیٹڈ ڈیپلائمنٹ چیک کرنے میں مشکل ہوتی ہے؟",
+    "problem": "ڈویلپرز کو آٹومیٹڈ ڈیپلائمنٹ اور لائیو یو آر ایل انٹیگریشن کے لیے ہمیشہ ایک وقف شدہ ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
+    "whatItDoes": "Autopilot Live Test ریپوزیٹری ایک کم از کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتی ہے۔",
+    "proofDetail": "اس منصوبے میں صرف HTML ٹیکنالوجی استعمال ہوئی ہے۔",
+    "callToAction": "مکمل پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "fullScript": "Kia aap ko bhi automated deployment check karne mein mushkil hoti hai? Developers ko automated deployment aur live URL integration ke liye testing environment chahiye. Autopilot Live Test repository ek minimal static landing page aur project documentation faraham karti hai. Is mansoobay mein sirf HTML technology istemal hui hai. Mukamal portfolio dekhne ke liye m-abdullah.me visit karein.",
+    "spokenScript": "کیا آپ کو بھی آٹومیٹڈ ڈیپلائمنٹ چیک کرنے میں مشکل ہوتی ہے؟ ڈویلپرز کو آٹومیٹڈ ڈیپلائمنٹ اور لائیو یو آر ایل انٹیگریشن کے لیے ہمیشہ ایک وقف شدہ ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔ Autopilot Live Test ریپوزیٹری ایک کم از کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتی ہے۔ اس منصوبے میں صرف HTML ٹیکنالوجی استعمال ہوئی ہے۔ مکمل پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "captionScript": "Kia aap ko bhi automated deployment check karne mein mushkil hoti hai? Developers ko automated deployment aur live URL integration ke liye testing environment chahiye. Autopilot Live Test repository ek minimal static landing page aur project documentation faraham karti hai. Is mansoobay mein sirf HTML technology istemal hui hai. Mukamal portfolio dekhne ke liye m-abdullah.me visit karein.",
+    "estimatedDurationSec": 25.9,
+    "shots": [
+      {
+        "text": "Kia aap ko bhi automated deployment check karne mein mushkil hoti hai?",
+        "spokenText": "کیا آپ کو بھی آٹومیٹڈ ڈیپلائمنٹ چیک کرنے میں مشکل ہوتی ہے؟",
+        "startHint": 0,
+        "screenAction": "Show developer looking at screen with workflow error"
+      },
+      {
+        "text": "Developers ko automated deployment aur live URL integration ke liye testing environment chahiye.",
+        "spokenText": "ڈویلپرز کو آٹومیٹڈ ڈیپلائمنٹ اور لائیو یو آر ایل انٹیگریشن کے لیے ہمیشہ ایک وقف شدہ ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
+        "startHint": 4,
+        "screenAction": "Display text highlighting testing environment requirement"
+      },
+      {
+        "text": "Autopilot Live Test repository ek minimal static landing page aur project documentation faraham karti hai.",
+        "spokenText": "Autopilot Live Test ریپوزیٹری ایک کم از کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتی ہے۔",
+        "startHint": 12,
+        "screenAction": "Show static landing page preview on screen"
+      },
+      {
+        "text": "Is mansoobay mein sirf HTML technology istemal hui hai.",
+        "spokenText": "اس منصوبے میں صرف HTML ٹیکنالوجی استعمال ہوئی ہے۔",
+        "startHint": 20,
+        "screenAction": "Show code editor displaying simple HTML code"
+      },
+      {
+        "text": "Mukamal portfolio dekhne ke liye m-abdullah.me visit karein.",
+        "spokenText": "مکمل پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+        "startHint": 27,
+        "screenAction": "Display website URL on screen"
+      }
+    ]
+  }
+}

@@ -4,11 +4,12 @@ import {
   isDeveloperToolBrief,
   type ProjectBrief,
 } from './brief.js';
-import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
-import { callGeminiWithRetry, type GeminiRetryOptions } from './gemini.js';
+import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel, getMaxGeminiScriptCalls } from './env.js';
+import { callGeminiWithRetry, DEFAULT_GEMINI_MAX_ATTEMPTS, type GeminiRetryOptions } from './gemini.js';
 import type { FetchLike } from './github.js';
 import { redactErrorMessage } from './redact.js';
 import {
+  describeUnicodeBlockRange,
   findDisallowedRomanUrduChars,
   findDisallowedUrduScriptChars,
   findHindiVocabularyInRomanUrdu,
@@ -55,7 +56,8 @@ export const MIN_HOOK_WORDS = 3;
 export const MAX_HOOK_WORDS = 12;
 export const MIN_SHOTS = 5;
 export const MAX_SHOTS = 8;
-export const MAX_SCRIPT_VALIDATION_RETRIES = 2;
+/** 1 initial attempt + 4 validation retries = 5 attempts, alternating primary / fallback model. */
+export const MAX_SCRIPT_VALIDATION_RETRIES = 4;
 
 export interface ScriptWordBounds {
   speakingWpm: number;
@@ -311,6 +313,17 @@ export interface GenerateScriptOptions {
   fetchFn?: FetchLike;
   retryOptions?: GeminiRetryOptions;
   logger?: (message: string) => void;
+  /**
+   * Cap on Gemini HTTP requests for this script (all attempts + transient retries).
+   * Default: MAX_GEMINI_SCRIPT_CALLS env, else 12.
+   */
+  maxGeminiCalls?: number;
+}
+
+export interface ScriptAttemptRejection {
+  attempt: number;
+  model: string;
+  reason: string;
 }
 
 export interface GenerateScriptResult {
@@ -320,6 +333,120 @@ export interface GenerateScriptResult {
   model: string;
   attempts: number;
   fallbackReason?: string;
+  /** Every rejected attempt, in order (empty when the first attempt validated). */
+  rejections?: ScriptAttemptRejection[];
+}
+
+interface PurityOffender {
+  token: string;
+  fields: string[];
+  chars: Array<{ char: string; codePoint: string; blockRange: string }>;
+}
+
+function collectOffenders(
+  sources: Array<{ label: string; text: string }>,
+  scan: (text: string) => Array<{ char: string; codePoint: string; token: string }>,
+): PurityOffender[] {
+  const byToken = new Map<string, PurityOffender>();
+  for (const { label, text } of sources) {
+    for (const issue of scan(text)) {
+      let entry = byToken.get(issue.token);
+      if (!entry) {
+        entry = { token: issue.token, fields: [], chars: [] };
+        byToken.set(issue.token, entry);
+      }
+      if (!entry.fields.includes(label)) entry.fields.push(label);
+      if (!entry.chars.some((c) => c.char === issue.char)) {
+        entry.chars.push({ char: issue.char, codePoint: issue.codePoint, blockRange: describeUnicodeBlockRange(issue.char) });
+      }
+    }
+  }
+  return [...byToken.values()];
+}
+
+function stringField(obj: Record<string, unknown>, key: string): string {
+  const v = obj[key];
+  return typeof v === 'string' ? v : '';
+}
+
+/**
+ * Targeted retry feedback for Urdu script-purity failures (Bengali/Devanagari letters spliced into
+ * loanwords, Latin glued to Urdu, Hindi vocabulary). Names each offending token, the exact
+ * characters with code points and their Unicode block ranges, and the fields they appear in.
+ * Returns null when the attempt has no such issues (or the language is not Urdu).
+ */
+export function buildUrduScriptPurityFeedback(raw: unknown, language: VoiceLanguage): string | null {
+  if (!isUrduVoiceLanguage(language) || typeof raw !== 'object' || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+  const shots = Array.isArray(obj.shots) ? (obj.shots as Array<Record<string, unknown>>) : [];
+  const urduSources = [
+    ...(['hook', 'problem', 'whatItDoes', 'proofDetail', 'callToAction', 'spokenScript'] as const).map((k) => ({
+      label: k,
+      text: stringField(obj, k),
+    })),
+    ...shots.map((shot, i) => ({ label: `shots[${i}].spokenText`, text: stringField(shot ?? {}, 'spokenText') })),
+  ];
+  const romanSources = [
+    ...(['captionScript', 'fullScript'] as const).map((k) => ({ label: k, text: stringField(obj, k) })),
+    ...shots.map((shot, i) => ({ label: `shots[${i}].text`, text: stringField(shot ?? {}, 'text') })),
+  ];
+
+  const urduOffenders = collectOffenders(urduSources, findDisallowedUrduScriptChars);
+  const romanOffenders = collectOffenders(romanSources, findDisallowedRomanUrduChars);
+  const glued = new Map<string, string[]>();
+  const hindi = new Map<string, { suggestion: string; fields: string[] }>();
+  for (const { label, text } of urduSources) {
+    for (const token of findUrduMixedScriptIssues(text).mixedTokens) {
+      glued.set(token, [...new Set([...(glued.get(token) ?? []), label])]);
+    }
+    for (const hit of findHindiVocabularyInUrduScript(text)) {
+      const e = hindi.get(hit.word) ?? { suggestion: hit.suggestion, fields: [] };
+      if (!e.fields.includes(label)) e.fields.push(label);
+      hindi.set(hit.word, e);
+    }
+  }
+  for (const { label, text } of romanSources) {
+    for (const hit of findHindiVocabularyInRomanUrdu(text)) {
+      const e = hindi.get(hit.word) ?? { suggestion: hit.suggestion, fields: [] };
+      if (!e.fields.includes(label)) e.fields.push(label);
+      hindi.set(hit.word, e);
+    }
+  }
+  if (urduOffenders.length === 0 && romanOffenders.length === 0 && glued.size === 0 && hindi.size === 0) {
+    return null;
+  }
+
+  const describe = (o: PurityOffender) =>
+    `- "${o.token}" (in ${o.fields.join(', ')}): ${o.chars.map((c) => `"${c.char}" ${c.codePoint} ${c.blockRange}`).join(', ')}`;
+  const ranges = [...new Set([...urduOffenders, ...romanOffenders].flatMap((o) => o.chars.map((c) => c.blockRange)))];
+  const lines: string[] = ['SCRIPT PURITY ERRORS: your previous JSON was rejected because these exact words are not plain Urdu.'];
+  if (urduOffenders.length > 0) {
+    lines.push('Urdu-script fields contain letters from other scripts:', ...urduOffenders.map(describe));
+    lines.push(
+      `Rewrite each word above COMPLETELY in plain Urdu letters (Arabic script, U+0600–U+06FF only). Do not use any character from ${ranges.join(', ')}. Keep the Urdu letters that were already correct and finish the word in Urdu letters, e.g. "ڈیپلائمنٹ" (deployment), "آٹوپائلٹ" (autopilot), "آٹومیٹڈ" (automated).`,
+    );
+  }
+  if (romanOffenders.length > 0) {
+    lines.push('Roman Urdu fields must use only Latin letters but contain:', ...romanOffenders.map(describe));
+    lines.push('Transliterate each of those words into Roman Urdu with basic Latin letters (A–Z, a–z) only.');
+  }
+  if (glued.size > 0) {
+    lines.push(
+      'Latin letters glued to Urdu letters inside one word:',
+      ...[...glued].map(([t, fields]) => `- "${t}" (in ${fields.join(', ')})`),
+      'Split the Urdu word from the English word with a space, and write the English word in Urdu letters (e.g. "ورک فلوز").',
+    );
+  }
+  if (hindi.size > 0) {
+    lines.push(
+      'Hindi (Sanskrit-derived) vocabulary:',
+      ...[...hindi].map(([w, e]) => `- "${w}" (in ${e.fields.join(', ')}) -> use "${e.suggestion}"`),
+    );
+  }
+  lines.push(
+    'Use standard Urdu vocabulary derived from Persian/Arabic, never Hindi words or Devanagari/Bengali letters. Change only these words; keep the rest of the script, the structure and the word counts.',
+  );
+  return lines.join('\n');
 }
 
 export function isUrduVoiceLanguage(language: VoiceLanguage): boolean {
@@ -1905,34 +2032,71 @@ export async function generateNarrationScript(
     { role: 'user', parts: [{ text: userPrompt }] },
   ];
 
-  const maxAttempts = MAX_SCRIPT_VALIDATION_RETRIES + 1; // 1 initial + up to 2 validation retries
+  const maxAttempts = MAX_SCRIPT_VALIDATION_RETRIES + 1; // 1 initial + 4 validation retries
+  const maxGeminiCalls = Math.max(1, Math.floor(options.maxGeminiCalls ?? getMaxGeminiScriptCalls()));
+  const perCallMaxAttempts = Math.max(1, options.retryOptions?.maxAttempts ?? DEFAULT_GEMINI_MAX_ATTEMPTS);
+  const alternateModel = fallbackModel && fallbackModel !== model ? fallbackModel : undefined;
   let lastReason = 'Unknown Gemini script error';
   let activeModel = model;
-  let usedFallbackModel = false;
+  let httpCallsUsed = 0;
+  let attemptsMade = 0;
+  const rejections: ScriptAttemptRejection[] = [];
+
+  const templateResult = (reason: string): GenerateScriptResult => ({
+    script: buildFallbackScript(normalizedInput),
+    source: 'fallback',
+    scriptSource: 'template',
+    model: activeModel,
+    attempts: attemptsMade,
+    fallbackReason: reason,
+    rejections,
+  });
+
+  const reject = (attempt: number, reason: string, feedback: string, rawText: string) => {
+    lastReason = reason;
+    rejections.push({ attempt, model: activeModel, reason });
+    const last = attempt >= maxAttempts;
+    logger(
+      `[script:${language}] attempt ${attempt}/${maxAttempts} (model=${activeModel}) rejected: ${reason}; ${last ? 'falling back to template' : `retrying with feedback (${attempt}/${MAX_SCRIPT_VALIDATION_RETRIES})`}`,
+    );
+    if (!last) {
+      contents.push({ role: 'model', parts: [{ text: rawText }] });
+      contents.push({ role: 'user', parts: [{ text: feedback }] });
+    }
+  };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    // On the LAST validation retry, switch to GEMINI_FALLBACK_MODEL when configured
-    if (
-      attempt === maxAttempts &&
-      maxAttempts > 1 &&
-      fallbackModel &&
-      !usedFallbackModel &&
-      fallbackModel !== activeModel
-    ) {
-      const previousModel = activeModel;
-      activeModel = fallbackModel;
-      usedFallbackModel = true;
-      logger(
-        `[script:${language}] switching to fallback model "${fallbackModel}" for final validation retry (attempt ${attempt}/${maxAttempts}) after "${previousModel}" failed validation`,
-      );
+    const remainingCalls = maxGeminiCalls - httpCallsUsed;
+    if (remainingCalls <= 0) {
+      const reason = `Gemini script call cap reached (${httpCallsUsed}/${maxGeminiCalls} HTTP calls, MAX_GEMINI_SCRIPT_CALLS) before attempt ${attempt}/${maxAttempts}; last rejection: ${lastReason}`;
+      logger(`[script:${language}] ${reason}; falling back to template`);
+      return templateResult(reason);
     }
 
+    // Alternate models between validation attempts: odd = primary, even = GEMINI_FALLBACK_MODEL.
+    const plannedModel = alternateModel && attempt % 2 === 0 ? alternateModel : model;
+    const backupModel = alternateModel ? (plannedModel === model ? alternateModel : model) : undefined;
+    if (attempt > 1 && plannedModel !== activeModel) {
+      logger(
+        `[script:${language}] switching to ${plannedModel === model ? 'primary' : 'fallback'} model "${plannedModel}" for attempt ${attempt}/${maxAttempts} after "${activeModel}" was rejected`,
+      );
+    }
+    activeModel = plannedModel;
+    // Respect the call cap: split the remaining HTTP budget between the planned model and its
+    // HTTP-failure backup, never exceeding the per-call retry limit.
+    const useBackup = backupModel !== undefined && remainingCalls >= 2;
+    const perModelAttempts = Math.max(
+      1,
+      Math.min(perCallMaxAttempts, useBackup ? Math.floor(remainingCalls / 2) : remainingCalls),
+    );
+
     let callRes: Awaited<ReturnType<typeof callGeminiWithRetry>>;
+    attemptsMade = attempt;
     try {
       callRes = await callGeminiWithRetry({
         label: 'script',
         primaryModel: activeModel,
-        fallbackModel: usedFallbackModel ? undefined : fallbackModel,
+        fallbackModel: useBackup ? backupModel : undefined,
         apiKey,
         systemPrompt,
         contents,
@@ -1940,28 +2104,22 @@ export async function generateNarrationScript(
         fetchFn,
         retryOptions: {
           ...options.retryOptions,
+          maxAttempts: perModelAttempts,
           logger,
         },
       });
     } catch (error) {
       lastReason = redactErrorMessage(error, process.env, [apiKey]);
+      rejections.push({ attempt, model: activeModel, reason: lastReason });
       logger(
         `[script:${language}] attempt ${attempt}/${maxAttempts} failed (${lastReason}); falling back to template`,
       );
-      return {
-        script: buildFallbackScript(normalizedInput),
-        source: 'fallback',
-        scriptSource: 'template',
-        model: activeModel,
-        attempts: attempt,
-        fallbackReason: lastReason,
-      };
+      return templateResult(lastReason);
     }
 
+    httpCallsUsed += callRes.totalHttpAttempts;
     activeModel = callRes.model;
-    if (callRes.source === 'gemini-fallback-model') {
-      usedFallbackModel = true;
-    }
+    const attemptUsedFallbackModel = alternateModel !== undefined && activeModel === alternateModel;
 
     const rawText = callRes.text;
     let parsedJson: unknown;
@@ -1969,25 +2127,12 @@ export async function generateNarrationScript(
       parsedJson = JSON.parse(rawText);
     } catch (error) {
       const parseMsg = redactErrorMessage(error, process.env, [apiKey]);
-      lastReason = `Output was not valid JSON: ${parseMsg}`;
-      if (attempt < maxAttempts) {
-        logger(
-          `[script:${language}] attempt ${attempt}/${maxAttempts} (model=${activeModel}) failed (${lastReason}); retrying with feedback (${attempt}/${MAX_SCRIPT_VALIDATION_RETRIES})`,
-        );
-        contents.push({ role: 'model', parts: [{ text: rawText }] });
-        contents.push({
-          role: 'user',
-          parts: [
-            {
-              text: `Your previous response was not valid JSON (${parseMsg}). Return ONLY valid JSON matching the schema.`,
-            },
-          ],
-        });
-      } else {
-        logger(
-          `[script:${language}] attempt ${attempt}/${maxAttempts} (model=${activeModel}) failed (${lastReason}); falling back to template`,
-        );
-      }
+      reject(
+        attempt,
+        `Output was not valid JSON: ${parseMsg}`,
+        `Your previous response was not valid JSON (${parseMsg}). Return ONLY valid JSON matching the schema.`,
+        rawText,
+      );
       continue;
     }
 
@@ -1998,7 +2143,7 @@ export async function generateNarrationScript(
 
     const validated = validateNarrationScript(parsedJson, normalizedInput);
     if (validated.success) {
-      const scriptSource: ScriptSource = usedFallbackModel ? 'gemini-fallback-model' : 'gemini';
+      const scriptSource: ScriptSource = attemptUsedFallbackModel ? 'gemini-fallback-model' : 'gemini';
       logger(
         `[script:${language}] validated on attempt ${attempt}/${maxAttempts} (model=${activeModel}, scriptSource=${scriptSource})`,
       );
@@ -2008,39 +2153,21 @@ export async function generateNarrationScript(
         scriptSource,
         model: activeModel,
         attempts: attempt,
+        rejections,
       };
     }
 
-    lastReason = `Validation failed: ${validated.errors.join('; ')}`;
-    if (attempt < maxAttempts) {
-      logger(
-        `[script:${language}] attempt ${attempt}/${maxAttempts} failed (${lastReason}); retrying with feedback (${attempt}/${MAX_SCRIPT_VALIDATION_RETRIES})`,
-      );
-      contents.push({ role: 'model', parts: [{ text: rawText }] });
-      contents.push({
-        role: 'user',
-        parts: [
-          {
-            text: [
-              'Your previous JSON failed strict validation. Fix ONLY these errors while keeping every claim strictly grounded in the brief:',
-              ...validated.errors.map((e) => `- ${e}`),
-            ].join('\n'),
-          },
-        ],
-      });
-    } else {
-      logger(
-        `[script:${language}] attempt ${attempt}/${maxAttempts} failed (${lastReason}); falling back to template`,
-      );
+    const purityFeedback = buildUrduScriptPurityFeedback(parsedJson, language);
+    const feedback = [
+      'Your previous JSON failed strict validation. Fix ONLY these errors while keeping every claim strictly grounded in the brief:',
+      ...validated.errors.map((e) => `- ${e}`),
+      ...(purityFeedback ? ['', purityFeedback] : []),
+    ].join('\n');
+    if (purityFeedback) {
+      logger(`[script:${language}] attempt ${attempt}/${maxAttempts} guard feedback:\n${purityFeedback}`);
     }
+    reject(attempt, `Validation failed: ${validated.errors.join('; ')}`, feedback, rawText);
   }
 
-  return {
-    script: buildFallbackScript(normalizedInput),
-    source: 'fallback',
-    scriptSource: 'template',
-    model: activeModel,
-    attempts: maxAttempts,
-    fallbackReason: lastReason,
-  };
+  return templateResult(lastReason);
 }

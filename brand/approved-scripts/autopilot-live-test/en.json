@@ -1,0 +1,54 @@
+{
+  "repo": "autopilot-live-test",
+  "language": "en",
+  "approvedAt": "2026-12-05T00:00:00.000Z",
+  "scriptSource": "gemini",
+  "briefHash": "d7b3b20b7c520283ef06e444",
+  "approval": "test",
+  "note": "APPROVED TEST SCRIPT for the throwaway repo autopilot-live-test (platform live tests only, not a real announcement). Exact script from Announce run 47510282762 (voice.json generatedAt 2026-12-05T10:41:46.071Z, spokenTextHash 8c243850248e24fa52f8adf2), published to media.m-abdullah.me and viewed by the owner. Used verbatim instead of Gemini generation so platform tests are deterministic; bypass with --regen-script (or --regen for npm run video).",
+  "sourceRun": 47510282762,
+  "script": {
+    "language": "en",
+    "hook": "Testing automated deployment pipelines just got simpler.",
+    "problem": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+    "whatItDoes": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+    "proofDetail": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+    "callToAction": "Check out my portfolio at m-abdullah.me.",
+    "fullScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "spokenScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "captionScript": "Testing automated deployment pipelines just got simpler. Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments. This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks. Built using HTML and deployed live via Vercel for instant workflow verification. Check out my portfolio at m-abdullah.me.",
+    "estimatedDurationSec": 27.1,
+    "shots": [
+      {
+        "text": "Testing automated deployment pipelines just got simpler.",
+        "spokenText": "Testing automated deployment pipelines just got simpler.",
+        "startHint": 0,
+        "screenAction": "Show clean code editor terminal."
+      },
+      {
+        "text": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+        "spokenText": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
+        "startHint": 4,
+        "screenAction": "Display documentation overview screen."
+      },
+      {
+        "text": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+        "spokenText": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
+        "startHint": 12,
+        "screenAction": "Show browser preview of the minimal static landing page."
+      },
+      {
+        "text": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+        "spokenText": "Built using HTML and deployed live via Vercel for instant workflow verification.",
+        "startHint": 24,
+        "screenAction": "Highlight Vercel deployment status badge."
+      },
+      {
+        "text": "Check out my portfolio at m-abdullah.me.",
+        "spokenText": "Check out my portfolio at m-abdullah.me.",
+        "startHint": 35,
+        "screenAction": "Display browser showing m-abdullah.me."
+      }
+    ]
+  }
+}

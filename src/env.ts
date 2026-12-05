@@ -304,6 +304,17 @@ export function getMaxTtsCallsPerRun(env: NodeJS.ProcessEnv = process.env): numb
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 4;
 }
 
+/**
+ * Total Gemini HTTP requests allowed for one narration-script generation (one language), across all
+ * validation attempts and their transient-error retries. Default 12.
+ */
+export const DEFAULT_MAX_GEMINI_SCRIPT_CALLS = 12;
+
+export function getMaxGeminiScriptCalls(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.MAX_GEMINI_SCRIPT_CALLS);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_MAX_GEMINI_SCRIPT_CALLS;
+}
+
 export function getMaxGeminiTtsCallsPerRun(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.MAX_GEMINI_TTS_CALLS_PER_RUN);
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;

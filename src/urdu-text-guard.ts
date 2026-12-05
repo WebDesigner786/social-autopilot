@@ -85,6 +85,17 @@ export function describeUnicodeBlock(char: string): string {
   return NAMED_BLOCKS.find((b) => cp >= b.from && cp <= b.to)?.name ?? 'other';
 }
 
+function formatHex(cp: number): string {
+  return `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+/** Block name plus its code-point range, e.g. "Bengali (U+0980–U+09FF)". */
+export function describeUnicodeBlockRange(char: string): string {
+  const cp = char.codePointAt(0) ?? 0;
+  const block = NAMED_BLOCKS.find((b) => cp >= b.from && cp <= b.to);
+  return block ? `${block.name} (${formatHex(block.from)}–${formatHex(block.to)})` : `other (${formatHex(cp)})`;
+}
+
 function scanChars(text: string, isAllowed: (ch: string) => boolean): DisallowedCharIssue[] {
   const issues: DisallowedCharIssue[] = [];
   const seen = new Set<string>();

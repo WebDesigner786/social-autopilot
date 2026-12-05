@@ -440,7 +440,7 @@ describe('Urdu spoken-vs-caption separation (English path unchanged)', () => {
   );
 });
 
-describe('language & pace-aware word bounds + 2 validation retries with feedback', () => {
+describe('language & pace-aware word bounds + 4 validation retries with feedback', () => {
   it('derives English and Roman Urdu bounds from calibrated speaking pace (160 WPM Urdu, 135 WPM English)', () => {
     const enBounds = getScriptWordBounds('en');
     const urBounds = getScriptWordBounds('ur');
@@ -588,7 +588,7 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
     }
   });
 
-  it('retries up to 2 times with exact validator feedback on too-short output and succeeds on attempt 3', async () => {
+  it('retries with exact validator feedback on too-short output and succeeds on attempt 3', async () => {
     const enInput: NarrationScriptInput = {
       repoName: 'wasooli',
       homepageUrl: 'https://wasooli-gold.vercel.app',
@@ -639,13 +639,14 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
     const feedbackSent = retry2Body.contents.map((c) => c.parts[0]?.text ?? '').join('\n');
     expect(feedbackSent).toMatch(/your spoken script had \d+ words/i);
     expect(feedbackSent).toMatch(/produce \d+-\d+ words/i);
-    expect(logs.some((l) => l.includes('attempt 1/3 failed'))).toBe(true);
-    expect(logs.some((l) => l.includes('attempt 2/3 failed'))).toBe(true);
-    expect(logs.some((l) => l.includes('validated on attempt 3/3'))).toBe(true);
+    expect(logs.some((l) => l.includes('attempt 1/5 (model=') && l.includes('rejected: Validation failed'))).toBe(true);
+    expect(logs.some((l) => l.includes('attempt 2/5 (model=') && l.includes('rejected: Validation failed'))).toBe(true);
+    expect(logs.some((l) => l.includes('validated on attempt 3/5'))).toBe(true);
+    expect(res.rejections).toHaveLength(2);
     expect(logs.join('\n')).not.toContain('secret-script-key-123');
   });
 
-  it('falls back to template after persistent validation failures across all 3 attempts', async () => {
+  it('falls back to template after persistent validation failures across all 5 attempts', async () => {
     const enInput: NarrationScriptInput = {
       repoName: 'wasooli',
       homepageUrl: 'https://wasooli-gold.vercel.app',
@@ -681,9 +682,10 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
 
     expect(res.source).toBe('fallback');
     expect(res.scriptSource).toBe('template');
-    expect(res.attempts).toBe(3);
-    expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(logs.some((l) => l.includes('attempt 3/3 failed') && l.includes('falling back to template'))).toBe(true);
+    expect(res.attempts).toBe(5);
+    expect(fetchFn).toHaveBeenCalledTimes(5);
+    expect(res.rejections?.map((r) => r.attempt)).toEqual([1, 2, 3, 4, 5]);
+    expect(logs.some((l) => l.includes('attempt 5/5') && l.includes('falling back to template'))).toBe(true);
     expect(logs.join('\n')).not.toContain('secret-script-key-456');
   });
 
@@ -866,7 +868,7 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
     }
   });
 
-  it('logs per-attempt model + beat word counts and switches to GEMINI_FALLBACK_MODEL on the final validation retry', async () => {
+  it('logs per-attempt model + beat word counts and alternates primary / GEMINI_FALLBACK_MODEL between attempts', async () => {
     const enInput: NarrationScriptInput = {
       repoName: 'wasooli',
       homepageUrl: 'https://wasooli-gold.vercel.app',
@@ -903,7 +905,7 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
     const requestedUrls: string[] = [];
     const fetchFn = vi.fn<typeof fetch>(async (url) => {
       requestedUrls.push(String(url));
-      if (requestedUrls.length <= 2) {
+      if (requestedUrls.length <= 3) {
         return geminiOk(tooShort);
       }
       return geminiOk(valid);
@@ -922,22 +924,25 @@ describe('language & pace-aware word bounds + 2 validation retries with feedback
     expect(res.source).toBe('gemini');
     expect(res.scriptSource).toBe('gemini-fallback-model');
     expect(res.model).toBe('gemini-3.5-flash');
-    expect(res.attempts).toBe(3);
+    expect(res.attempts).toBe(4);
 
-    // Attempts 1 & 2 used primary model; attempt 3 switched to fallback model
+    // Attempts alternate: 1 primary, 2 fallback, 3 primary, 4 fallback (validated there)
     expect(requestedUrls[0]).toContain('/models/gemini-3.5-flash-lite:generateContent');
-    expect(requestedUrls[1]).toContain('/models/gemini-3.5-flash-lite:generateContent');
-    expect(requestedUrls[2]).toContain('/models/gemini-3.5-flash:generateContent');
+    expect(requestedUrls[1]).toContain('/models/gemini-3.5-flash:generateContent');
+    expect(requestedUrls[2]).toContain('/models/gemini-3.5-flash-lite:generateContent');
+    expect(requestedUrls[3]).toContain('/models/gemini-3.5-flash:generateContent');
 
     // Logs include per-attempt model & all beat word counts + fallback switch, without secrets
     const allLogs = logs.join('\n');
     expect(allLogs).not.toContain('secret-fallback-test-key');
-    expect(allLogs).toContain('switching to fallback model "gemini-3.5-flash" for final validation retry (attempt 3/3)');
+    expect(allLogs).toContain('switching to fallback model "gemini-3.5-flash" for attempt 2/5');
+    expect(allLogs).toContain('switching to primary model "gemini-3.5-flash-lite" for attempt 3/5');
     const wordLogLines = logs.filter((l) => l.includes(' words: hook='));
-    expect(wordLogLines).toHaveLength(3);
+    expect(wordLogLines).toHaveLength(4);
     expect(wordLogLines[0]).toContain('model=gemini-3.5-flash-lite');
-    expect(wordLogLines[1]).toContain('model=gemini-3.5-flash-lite');
-    expect(wordLogLines[2]).toContain('model=gemini-3.5-flash');
+    expect(wordLogLines[1]).toContain('model=gemini-3.5-flash)');
+    expect(wordLogLines[2]).toContain('model=gemini-3.5-flash-lite');
+    expect(wordLogLines[3]).toContain('model=gemini-3.5-flash)');
     for (const line of wordLogLines) {
       expect(line).toMatch(
         /hook=\d+ problem=\d+ whatItDoes=\d+ proofDetail=\d+ callToAction=\d+ spokenScript=\d+ captionScript=\d+/,

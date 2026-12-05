@@ -789,3 +789,124 @@ describe('Per-platform & per-format state tracking + Telegram fallback notice (s
     expect(merged['505']?.formats?.instagram?.carousel).toBe('ok');
   });
 });
+
+describe('Platforms enabled at publish time but absent from the prepared language plan (run 47428625837)', () => {
+  async function setup(initialState: Parameters<typeof saveState>[1]) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-not-planned-'));
+    tempDirs.push(dir);
+    const statePath = path.join(dir, 'posted.json');
+    const draftsPath = path.join(dir, 'drafts.json');
+    await saveState(statePath, initialState);
+    const drafts: DraftsFile = {
+      version: 1,
+      generatedAt: '2026-12-04T21:28:12.965Z',
+      dryRun: false,
+      forcedRepo: 'autopilot-live-test',
+      items: [
+        {
+          selectionReason: 'forced',
+          repo: {
+            id: 1483990471,
+            name: 'autopilot-live-test',
+            fullName: 'WebDesigner786/autopilot-live-test',
+            htmlUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+            description: 'Throwaway test repository',
+            liveUrl: 'https://autopilot-live-test.vercel.app',
+            primaryLink: 'https://autopilot-live-test.vercel.app',
+            language: 'HTML',
+            topics: [],
+          },
+          copySource: 'fallback',
+          copyModel: 'gemini-3.5-flash-lite',
+          copy: {
+            linkedin: 'LinkedIn copy',
+            facebook: 'Facebook copy',
+            instagram: 'Instagram copy',
+            x: 'X copy {{LINK}}',
+            hashtags: ['#HTML', '#Vercel', '#WebDev', '#OSS', '#Testing'],
+            cardTitle: 'Autopilot Live Test',
+            cardTagline: 'Throwaway test repo',
+            techStack: ['HTML'],
+          },
+          xResolvedText: 'X copy https://autopilot-live-test.vercel.app',
+          cards: {
+            usedLogo: false,
+            logoPath: null,
+            monogram: 'AL',
+            written: true,
+            portrait: {
+              fileName: 'portrait.jpg',
+              width: 1080,
+              height: 1350,
+              bytes: 12000,
+              filePath: '/tmp/portrait.jpg',
+              publicUrl: 'https://media.m-abdullah.me/cards/autopilot-live-test/portrait.jpg',
+            },
+            landscape: {
+              fileName: 'landscape.jpg',
+              width: 1200,
+              height: 630,
+              bytes: 12000,
+              filePath: '/tmp/landscape.jpg',
+              publicUrl: 'https://media.m-abdullah.me/cards/autopilot-live-test/landscape.jpg',
+            },
+          },
+          // Prepared while only ENABLE_FACEBOOK was true: no linkedin assignment at all.
+          languagePlan: {
+            secondWaveDelayHours: 1,
+            activeAssignments: [],
+            queuedWave2: [],
+            variants: {},
+          },
+          alreadySucceededPlatforms: [],
+        },
+      ],
+    };
+    await writeFile(draftsPath, JSON.stringify(drafts, null, 2), 'utf8');
+    const liPublisher: PlatformPublisher = {
+      name: 'linkedin',
+      envFlag: 'ENABLE_LINKEDIN',
+      isEnabled: () => true,
+      publish: vi.fn(async () => ({ status: 'ok' as const, dryRun: false, detail: 'should not be called' })),
+    };
+    const run = () =>
+      runPublish({
+        skipRepos: NO_SKIP_REPOS,
+        mediaReady: false,
+        statePath,
+        draftsPath,
+        dryRun: false,
+        env: { ENABLE_LINKEDIN: 'true' },
+        platforms: [liPublisher],
+        logger: () => {},
+      });
+    return { statePath, liPublisher, run };
+  }
+
+  it('reports "not-planned" (not "already-posted"), never publishes and never writes state', async () => {
+    const { statePath, liPublisher, run } = await setup({});
+    const result = await run();
+    const row = result.reports[0]!.results.find((r) => r.platform === 'linkedin')!;
+    expect(row.action).toBe('not-planned');
+    expect(row.stateStatus).toBeUndefined();
+    expect(row.detail).toMatch(/ENABLE_LINKEDIN was not enabled at prepare time/);
+    expect(liPublisher.publish).not.toHaveBeenCalled();
+    expect(result.stateUpdated).toBe(false);
+    expect(await loadState(statePath)).toEqual({});
+  });
+
+  it('still reports "already-posted" when state really holds an ok record for the platform', async () => {
+    const { liPublisher, run } = await setup({
+      '1483990471': {
+        name: 'autopilot-live-test',
+        announcedAt: '2026-12-04T21:33:44.901Z',
+        platforms: { linkedin: 'ok' },
+      },
+    });
+    const result = await run();
+    const row = result.reports[0]!.results.find((r) => r.platform === 'linkedin')!;
+    expect(row.action).toBe('already-posted');
+    expect(row.stateStatus).toBe('ok');
+    expect(liPublisher.publish).not.toHaveBeenCalled();
+  });
+});

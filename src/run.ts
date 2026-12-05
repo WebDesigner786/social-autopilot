@@ -112,6 +112,7 @@ import {
   loadQueue,
   saveQueue,
   type NewQueueItemSeed,
+  type QueueFile,
   type QueueItem,
 } from './queue.js';
 import { redactErrorMessage, redactText } from './redact.js';
@@ -138,6 +139,7 @@ import {
   loadState,
   mergePublishResultsIntoState,
   saveState,
+  type DueSecondWaveEntry,
   type FormatStatusMap,
   type PlatformFormatStatuses,
   type PlatformStatuses,
@@ -349,7 +351,7 @@ export interface PrepareResult {
 export interface PlatformExecutionRecord {
   platform: PlatformName;
   lang?: VariantLang;
-  action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
+  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed';
   format?: PostMediaFormat;
   fallbackFrom?: { format: PostMediaFormat; reason: string };
   queuedNext?: { lang: VariantLang; notBefore: string };
@@ -754,6 +756,42 @@ interface SelectedRepoTarget {
   failedVariants?: Array<{ platform: PlatformName; lang: VariantLang }>;
 }
 
+/**
+ * state/queue.json is authoritative for second-wave posts once it holds a matching item: if the
+ * queue processor already skipped (e.g. Wave-1 post deleted), cancelled, failed or completed it,
+ * the announce path must not re-select the stale `record.queue` entry in state/posted.json.
+ * (Run 47482451795 re-selected a facebook:en wave-2 item that queue.yml had skipped because the
+ * Wave-1 post was deleted.)
+ */
+export function excludeSecondWaveResolvedInQueue(
+  entries: DueSecondWaveEntry[],
+  queueFile: QueueFile,
+  log: (message: string) => void = () => {},
+): DueSecondWaveEntry[] {
+  const result: DueSecondWaveEntry[] = [];
+  for (const entry of entries) {
+    const dueItems = entry.dueItems.filter((due) => {
+      const resolved = queueFile.items.find(
+        (q) =>
+          (q.repoId === Number(entry.repoId) || q.repo === entry.record.name) &&
+          q.platform === due.platform &&
+          q.language === due.lang &&
+          q.wave === due.wave &&
+          q.status !== 'pending',
+      );
+      if (resolved) {
+        log(
+          `Not re-selecting second-wave ${entry.record.name} ${due.platform}:${due.lang}: queue item "${resolved.id}" is already ${resolved.status}${resolved.skipReason ? ` (${resolved.skipReason})` : ''}.`,
+        );
+        return false;
+      }
+      return true;
+    });
+    if (dueItems.length > 0) result.push({ ...entry, dueItems });
+  }
+  return result;
+}
+
 export async function runPrepare(options: PrepareOptions): Promise<PrepareResult> {
   const env = options.env ?? process.env;
   const log = options.logger ?? ((msg: string) => console.error(msg));
@@ -818,7 +856,11 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       };
     } else {
       const dueSecondWave = notSkipped(
-        getDueSecondWaveRepoEntries(postedState, enabledPlatformNames, nowIso),
+        excludeSecondWaveResolvedInQueue(
+          getDueSecondWaveRepoEntries(postedState, enabledPlatformNames, nowIso),
+          existingQueueFile,
+          log,
+        ),
         'announce (second wave)',
       );
       const firstDue = dueSecondWave[0];
@@ -1793,22 +1835,30 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       if (hasLanguagePlan) {
         const assignment = activeByPlatform.get(publisher.name);
         if (!assignment) {
+          // Only claim "already-posted" when state really holds an ok record for this platform.
+          // Otherwise the platform was simply not in this run's language plan (e.g. its ENABLE_*
+          // flag was false in the prepare job but true in the publish job's environment).
+          const stateHasOk = existingRecord?.platforms?.[publisher.name] === 'ok';
           const pendingFuture = item.languagePlan?.queuedWave2.find(
             (q) => q.platform === publisher.name,
           );
-          if (pendingFuture) {
+          if (stateHasOk) {
             results.push({
               platform: publisher.name,
               action: 'already-posted',
               stateStatus: 'ok',
-              detail: `current wave already posted; wave ${pendingFuture.wave} (${pendingFuture.lang}) queued after ${pendingFuture.notBefore}`,
+              detail: pendingFuture
+                ? `current wave already posted; wave ${pendingFuture.wave} (${pendingFuture.lang}) queued after ${pendingFuture.notBefore}`
+                : 'all planned language variants already recorded as ok in state/posted.json',
             });
           } else {
+            log(
+              `[${publisher.name}] ${publisher.envFlag}=true in this job, but "${item.repo.fullName}" has no ${publisher.name} assignment in the prepared language plan (it was not enabled when the plan was prepared); nothing posted or recorded.`,
+            );
             results.push({
               platform: publisher.name,
-              action: 'already-posted',
-              stateStatus: 'ok',
-              detail: 'all planned language variants already recorded as ok in state/posted.json',
+              action: 'not-planned',
+              detail: `not in this run's language plan (${publisher.envFlag} was not enabled at prepare time); nothing posted, nothing recorded in state/posted.json`,
             });
           }
           continue;

@@ -50,7 +50,7 @@ export interface DraftsReadyNotice {
 export interface PublishedPlatformSummary {
   platform: PlatformName;
   lang?: VariantLang;
-  action: 'posted' | 'dry-run' | 'already-posted' | 'disabled' | 'failed';
+  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed';
   detail: string;
   postUrl?: string;
   queuedNext?: { lang: VariantLang; notBefore: string };

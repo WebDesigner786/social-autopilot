@@ -942,3 +942,68 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
     expect(createEmptyQueue()).toEqual({ version: 1, items: [] });
   });
 });
+
+describe('announce second-wave selection defers to queue.json (run 47482451795)', () => {
+  it('does not re-select a record.queue entry whose queue.json item was skipped, but keeps pending ones', async () => {
+    const { excludeSecondWaveResolvedInQueue } = await import('../src/run.js');
+    const { getDueSecondWaveRepoEntries } = await import('../src/state.js');
+    const state = {
+      '1483990471': {
+        name: 'autopilot-live-test',
+        announcedAt: '2026-12-04T21:33:44.901Z',
+        platforms: { facebook: 'ok' },
+        formats: { facebook: { 'video:ur': 'ok' } },
+        queue: [
+          {
+            platform: 'facebook' as const,
+            lang: 'en' as const,
+            notBefore: '2026-12-04T22:43:00.000Z',
+            queuedAt: '2026-12-04T21:33:44.901Z',
+            wave: 2,
+          },
+        ],
+      },
+    };
+    const due = getDueSecondWaveRepoEntries(state, ['facebook'], '2026-12-05T05:10:00.000Z');
+    expect(due).toHaveLength(1);
+
+    const queueItem = {
+      id: 'autopilot-live-test-facebook-en-w2-693eff',
+      repo: 'autopilot-live-test',
+      repoId: 1483990471,
+      fullName: 'WebDesigner786/autopilot-live-test',
+      platform: 'facebook' as const,
+      language: 'en' as const,
+      format: 'video' as const,
+      dueAt: '2026-12-04T22:43:00.000Z',
+      attempts: 0,
+      createdAt: '2026-12-04T21:33:44.901Z',
+      wave: 2,
+    };
+    const logs: string[] = [];
+    const skipped = excludeSecondWaveResolvedInQueue(
+      due,
+      {
+        version: 1,
+        items: [
+          {
+            ...queueItem,
+            status: 'skipped',
+            skipReason: 'Wave-1 post 1787569092307682 no longer exists on facebook.',
+          },
+        ],
+      },
+      (m) => logs.push(m),
+    );
+    expect(skipped).toEqual([]);
+    expect(logs.join('\n')).toMatch(/already skipped \(Wave-1 post 1787569092307682 no longer exists/);
+
+    for (const status of ['cancelled', 'done', 'failed'] as const) {
+      expect(excludeSecondWaveResolvedInQueue(due, { version: 1, items: [{ ...queueItem, status }] })).toEqual([]);
+    }
+    expect(
+      excludeSecondWaveResolvedInQueue(due, { version: 1, items: [{ ...queueItem, status: 'pending' }] }),
+    ).toHaveLength(1);
+    expect(excludeSecondWaveResolvedInQueue(due, { version: 1, items: [] })).toHaveLength(1);
+  });
+});

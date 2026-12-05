@@ -2,7 +2,7 @@
   "version": 1,
   "repoName": "autopilot-live-test",
   "variantSubdir": "en",
-  "generatedAt": "2026-12-05T10:41:46.071Z",
+  "generatedAt": "2026-12-05T13:30:52.020Z",
   "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/voice.mp3",
   "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/captions.srt",
   "provider": "gemini-tts",
@@ -17,9 +17,9 @@
   "requestedProviderMode": "gemini-tts",
   "loudnessLufs": -16,
   "twoPassLoudnorm": true,
-  "durationMs": 28950,
+  "durationMs": 29040,
   "timingSource": "silencedetect",
-  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.25s after 2 adaptive attempts; 5 silences detected) and distributed words by character weight.",
+  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.25s after 2 adaptive attempts; 4 silences detected) and distributed words by character weight.",
   "cacheHit": false,
   "cacheKey": "cf99589ad5635d5f5e21f87a",
   "fallbackUsed": false,
@@ -77,356 +77,356 @@
       "startHint": 0,
       "screenAction": "Show clean code editor terminal.",
       "startMs": 0,
-      "endMs": 2834,
+      "endMs": 2732,
       "startSec": 0,
-      "endSec": 2.83
+      "endSec": 2.73
     },
     {
       "text": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
       "spokenText": "Manual verification of automated deployment workflows and live URL integration usually requires dedicated testing environments.",
       "startHint": 4,
       "screenAction": "Display documentation overview screen.",
-      "startMs": 3369,
-      "endMs": 10865,
-      "startSec": 3.37,
-      "endSec": 10.87
+      "startMs": 3596,
+      "endMs": 10486,
+      "startSec": 3.6,
+      "endSec": 10.49
     },
     {
       "text": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
       "spokenText": "This project provides a minimal static landing page and project documentation to test and verify automated deployment pipelines and repository checks.",
       "startHint": 12,
       "screenAction": "Show browser preview of the minimal static landing page.",
-      "startMs": 11382,
-      "endMs": 19840,
-      "startSec": 11.38,
-      "endSec": 19.84
+      "startMs": 11346,
+      "endMs": 19991,
+      "startSec": 11.35,
+      "endSec": 19.99
     },
     {
       "text": "Built using HTML and deployed live via Vercel for instant workflow verification.",
       "spokenText": "Built using HTML and deployed live via Vercel for instant workflow verification.",
       "startHint": 24,
       "screenAction": "Highlight Vercel deployment status badge.",
-      "startMs": 20427,
-      "endMs": 25680,
-      "startSec": 20.43,
-      "endSec": 25.68
+      "startMs": 21100,
+      "endMs": 25804,
+      "startSec": 21.1,
+      "endSec": 25.8
     },
     {
       "text": "Check out my portfolio at m-abdullah.me.",
       "spokenText": "Check out my portfolio at m-abdullah.me.",
       "startHint": 35,
       "screenAction": "Display browser showing m-abdullah.me.",
-      "startMs": 26167,
-      "endMs": 28658,
-      "startSec": 26.17,
-      "endSec": 28.66
+      "startMs": 26562,
+      "endMs": 29040,
+      "startSec": 26.56,
+      "endSec": 29.04
     }
   ],
   "words": [
     {
       "word": "Testing",
       "startMs": 0,
-      "endMs": 386
+      "endMs": 372
     },
     {
       "word": "automated",
-      "startMs": 408,
-      "endMs": 904
+      "startMs": 393,
+      "endMs": 871
     },
     {
       "word": "deployment",
-      "startMs": 926,
-      "endMs": 1477
+      "startMs": 892,
+      "endMs": 1424
     },
     {
       "word": "pipelines",
-      "startMs": 1499,
-      "endMs": 1995
+      "startMs": 1445,
+      "endMs": 1923
     },
     {
       "word": "just",
-      "startMs": 2017,
-      "endMs": 2238
+      "startMs": 1944,
+      "endMs": 2157
     },
     {
       "word": "got",
-      "startMs": 2260,
-      "endMs": 2425
+      "startMs": 2178,
+      "endMs": 2337
     },
     {
       "word": "simpler.",
-      "startMs": 2447,
-      "endMs": 2834
+      "startMs": 2358,
+      "endMs": 2732
     },
     {
       "word": "Manual",
-      "startMs": 3369,
-      "endMs": 3751
+      "startMs": 3596,
+      "endMs": 3948
     },
     {
       "word": "verification",
-      "startMs": 3776,
-      "endMs": 4541
+      "startMs": 3971,
+      "endMs": 4674
     },
     {
       "word": "of",
-      "startMs": 4566,
-      "endMs": 4693
+      "startMs": 4697,
+      "endMs": 4814
     },
     {
       "word": "automated",
-      "startMs": 4718,
-      "endMs": 5292
+      "startMs": 4837,
+      "endMs": 5364
     },
     {
       "word": "deployment",
-      "startMs": 5317,
-      "endMs": 5954
+      "startMs": 5387,
+      "endMs": 5973
     },
     {
       "word": "workflows",
-      "startMs": 5979,
-      "endMs": 6553
+      "startMs": 5996,
+      "endMs": 6523
     },
     {
       "word": "and",
-      "startMs": 6578,
-      "endMs": 6769
+      "startMs": 6546,
+      "endMs": 6722
     },
     {
       "word": "live",
-      "startMs": 6794,
-      "endMs": 7049
+      "startMs": 6745,
+      "endMs": 6979
     },
     {
       "word": "URL",
-      "startMs": 7074,
-      "endMs": 7265
+      "startMs": 7002,
+      "endMs": 7178
     },
     {
       "word": "integration",
-      "startMs": 7290,
-      "endMs": 7991
+      "startMs": 7201,
+      "endMs": 7845
     },
     {
       "word": "usually",
-      "startMs": 8016,
-      "endMs": 8462
+      "startMs": 7868,
+      "endMs": 8278
     },
     {
       "word": "requires",
-      "startMs": 8487,
-      "endMs": 8997
+      "startMs": 8301,
+      "endMs": 8770
     },
     {
       "word": "dedicated",
-      "startMs": 9022,
-      "endMs": 9596
+      "startMs": 8793,
+      "endMs": 9320
     },
     {
       "word": "testing",
-      "startMs": 9621,
-      "endMs": 10067
+      "startMs": 9343,
+      "endMs": 9753
     },
     {
       "word": "environments.",
-      "startMs": 10092,
-      "endMs": 10865
+      "startMs": 9776,
+      "endMs": 10486
     },
     {
       "word": "This",
-      "startMs": 11382,
-      "endMs": 11627
+      "startMs": 11346,
+      "endMs": 11597
     },
     {
       "word": "project",
-      "startMs": 11652,
-      "endMs": 12081
+      "startMs": 11622,
+      "endMs": 12061
     },
     {
       "word": "provides",
-      "startMs": 12106,
-      "endMs": 12596
+      "startMs": 12086,
+      "endMs": 12587
     },
     {
       "word": "a",
-      "startMs": 12621,
-      "endMs": 12744
+      "startMs": 12612,
+      "endMs": 12737
     },
     {
       "word": "minimal",
-      "startMs": 12769,
-      "endMs": 13198
+      "startMs": 12762,
+      "endMs": 13201
     },
     {
       "word": "static",
-      "startMs": 13223,
-      "endMs": 13591
+      "startMs": 13226,
+      "endMs": 13602
     },
     {
       "word": "landing",
-      "startMs": 13616,
-      "endMs": 14045
+      "startMs": 13627,
+      "endMs": 14066
     },
     {
       "word": "page",
-      "startMs": 14070,
-      "endMs": 14315
+      "startMs": 14091,
+      "endMs": 14342
     },
     {
       "word": "and",
-      "startMs": 14340,
-      "endMs": 14524
+      "startMs": 14367,
+      "endMs": 14555
     },
     {
       "word": "project",
-      "startMs": 14549,
-      "endMs": 14978
+      "startMs": 14580,
+      "endMs": 15019
     },
     {
       "word": "documentation",
-      "startMs": 15003,
-      "endMs": 15800
+      "startMs": 15044,
+      "endMs": 15858
     },
     {
       "word": "to",
-      "startMs": 15825,
-      "endMs": 15948
+      "startMs": 15883,
+      "endMs": 16008
     },
     {
       "word": "test",
-      "startMs": 15973,
-      "endMs": 16218
+      "startMs": 16033,
+      "endMs": 16284
     },
     {
       "word": "and",
-      "startMs": 16243,
-      "endMs": 16427
+      "startMs": 16309,
+      "endMs": 16497
     },
     {
       "word": "verify",
-      "startMs": 16452,
-      "endMs": 16820
+      "startMs": 16522,
+      "endMs": 16898
     },
     {
       "word": "automated",
-      "startMs": 16845,
-      "endMs": 17397
+      "startMs": 16923,
+      "endMs": 17487
     },
     {
       "word": "deployment",
-      "startMs": 17422,
-      "endMs": 18035
+      "startMs": 17512,
+      "endMs": 18138
     },
     {
       "word": "pipelines",
-      "startMs": 18060,
-      "endMs": 18612
+      "startMs": 18163,
+      "endMs": 18727
     },
     {
       "word": "and",
-      "startMs": 18637,
-      "endMs": 18821
+      "startMs": 18752,
+      "endMs": 18940
     },
     {
       "word": "repository",
-      "startMs": 18846,
-      "endMs": 19459
+      "startMs": 18965,
+      "endMs": 19591
     },
     {
       "word": "checks.",
-      "startMs": 19484,
-      "endMs": 19840
+      "startMs": 19616,
+      "endMs": 19991
     },
     {
       "word": "Built",
-      "startMs": 20427,
-      "endMs": 20790
+      "startMs": 21100,
+      "endMs": 21425
     },
     {
       "word": "using",
-      "startMs": 20819,
-      "endMs": 21182
+      "startMs": 21451,
+      "endMs": 21776
     },
     {
       "word": "HTML",
-      "startMs": 21211,
-      "endMs": 21501
+      "startMs": 21802,
+      "endMs": 22062
     },
     {
       "word": "and",
-      "startMs": 21530,
-      "endMs": 21748
+      "startMs": 22088,
+      "endMs": 22283
     },
     {
       "word": "deployed",
-      "startMs": 21777,
-      "endMs": 22357
+      "startMs": 22309,
+      "endMs": 22829
     },
     {
       "word": "live",
-      "startMs": 22386,
-      "endMs": 22676
+      "startMs": 22855,
+      "endMs": 23115
     },
     {
       "word": "via",
-      "startMs": 22705,
-      "endMs": 22923
+      "startMs": 23141,
+      "endMs": 23336
     },
     {
       "word": "Vercel",
-      "startMs": 22952,
-      "endMs": 23387
+      "startMs": 23362,
+      "endMs": 23752
     },
     {
       "word": "for",
-      "startMs": 23416,
-      "endMs": 23634
+      "startMs": 23778,
+      "endMs": 23973
     },
     {
       "word": "instant",
-      "startMs": 23663,
-      "endMs": 24171
+      "startMs": 23999,
+      "endMs": 24454
     },
     {
       "word": "workflow",
-      "startMs": 24200,
-      "endMs": 24780
+      "startMs": 24480,
+      "endMs": 25000
     },
     {
       "word": "verification.",
-      "startMs": 24809,
-      "endMs": 25680
+      "startMs": 25026,
+      "endMs": 25804
     },
     {
       "word": "Check",
-      "startMs": 26167,
-      "endMs": 26513
+      "startMs": 26562,
+      "endMs": 26906
     },
     {
       "word": "out",
-      "startMs": 26541,
-      "endMs": 26749
+      "startMs": 26934,
+      "endMs": 27141
     },
     {
       "word": "my",
-      "startMs": 26777,
-      "endMs": 26915
+      "startMs": 27169,
+      "endMs": 27307
     },
     {
       "word": "portfolio",
-      "startMs": 26943,
-      "endMs": 27566
+      "startMs": 27335,
+      "endMs": 27955
     },
     {
       "word": "at",
-      "startMs": 27594,
-      "endMs": 27732
+      "startMs": 27983,
+      "endMs": 28121
     },
     {
       "word": "m-abdullah.me.",
-      "startMs": 27760,
-      "endMs": 28658
+      "startMs": 28149,
+      "endMs": 29040
     }
   ]
 }

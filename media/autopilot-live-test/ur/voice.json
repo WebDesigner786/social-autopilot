@@ -2,7 +2,7 @@
   "version": 1,
   "repoName": "autopilot-live-test",
   "variantSubdir": "ur",
-  "generatedAt": "2026-12-05T10:40:56.624Z",
+  "generatedAt": "2026-12-05T13:31:31.284Z",
   "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/ur/voice.mp3",
   "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/ur/captions.srt",
   "provider": "gemini-tts",
@@ -17,9 +17,9 @@
   "requestedProviderMode": "gemini-tts",
   "loudnessLufs": -16,
   "twoPassLoudnorm": true,
-  "durationMs": 32420,
+  "durationMs": 29100,
   "timingSource": "silencedetect",
-  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.35s after 3 adaptive attempts; 4 silences detected) and distributed words by character weight.",
+  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.25s after 2 adaptive attempts; 5 silences detected) and distributed words by character weight.",
   "cacheHit": false,
   "cacheKey": "5879c786ea84e5f30cc704e4",
   "fallbackUsed": false,
@@ -77,1065 +77,1065 @@
       "startHint": 0,
       "screenAction": "Show developer looking at screen with workflow error",
       "startMs": 0,
-      "endMs": 4589,
+      "endMs": 3700,
       "startSec": 0,
-      "endSec": 4.59
+      "endSec": 3.7
     },
     {
       "text": "Developers ko automated deployment aur live URL integration ke liye testing environment chahiye.",
       "spokenText": "ڈویلپرز کو آٹومیٹڈ ڈیپلائمنٹ اور لائیو یو آر ایل انٹیگریشن کے لیے ہمیشہ ایک وقف شدہ ٹیسٹنگ ماحول کی ضرورت ہوتی ہے۔",
       "startHint": 4,
       "screenAction": "Display text highlighting testing environment requirement",
-      "startMs": 6055,
-      "endMs": 14576,
-      "startSec": 6.05,
-      "endSec": 14.58
+      "startMs": 4468,
+      "endMs": 12344,
+      "startSec": 4.47,
+      "endSec": 12.34
     },
     {
       "text": "Autopilot Live Test repository ek minimal static landing page aur project documentation faraham karti hai.",
       "spokenText": "Autopilot Live Test ریپوزیٹری ایک کم از کم اسٹیٹک لینڈنگ پیج اور پروجیکٹ ڈاکومنٹیشن فراہم کرتی ہے۔",
       "startHint": 12,
       "screenAction": "Show static landing page preview on screen",
-      "startMs": 15433,
-      "endMs": 22649,
-      "startSec": 15.43,
-      "endSec": 22.65
+      "startMs": 12908,
+      "endMs": 19700,
+      "startSec": 12.91,
+      "endSec": 19.7
     },
     {
       "text": "Is mansoobay mein sirf HTML technology istemal hui hai.",
       "spokenText": "اس منصوبے میں صرف HTML ٹیکنالوجی استعمال ہوئی ہے۔",
       "startHint": 20,
       "screenAction": "Show code editor displaying simple HTML code",
-      "startMs": 23449,
-      "endMs": 26990,
-      "startSec": 23.45,
-      "endSec": 26.99
+      "startMs": 20634,
+      "endMs": 23831,
+      "startSec": 20.63,
+      "endSec": 23.83
     },
     {
       "text": "Mukamal portfolio dekhne ke liye m-abdullah.me visit karein.",
       "spokenText": "مکمل پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
       "startHint": 27,
       "screenAction": "Display website URL on screen",
-      "startMs": 27640,
-      "endMs": 32420,
-      "startSec": 27.64,
-      "endSec": 32.42
+      "startMs": 24616,
+      "endMs": 28799,
+      "startSec": 24.62,
+      "endSec": 28.8
     }
   ],
   "words": [
     {
       "word": "Kia",
       "startMs": 0,
-      "endMs": 221
+      "endMs": 178
     },
     {
       "word": "aap",
-      "startMs": 250,
-      "endMs": 471
+      "startMs": 202,
+      "endMs": 380
     },
     {
       "word": "ko",
-      "startMs": 500,
-      "endMs": 647
+      "startMs": 404,
+      "endMs": 523
     },
     {
       "word": "bhi",
-      "startMs": 676,
-      "endMs": 897
+      "startMs": 547,
+      "endMs": 725
     },
     {
       "word": "automated",
-      "startMs": 926,
-      "endMs": 1588
+      "startMs": 749,
+      "endMs": 1283
     },
     {
       "word": "deployment",
-      "startMs": 1617,
-      "endMs": 2352
+      "startMs": 1307,
+      "endMs": 1900
     },
     {
       "word": "check",
-      "startMs": 2381,
-      "endMs": 2749
+      "startMs": 1924,
+      "endMs": 2220
     },
     {
       "word": "karne",
-      "startMs": 2778,
-      "endMs": 3146
+      "startMs": 2244,
+      "endMs": 2540
     },
     {
       "word": "mein",
-      "startMs": 3175,
-      "endMs": 3469
+      "startMs": 2564,
+      "endMs": 2801
     },
     {
       "word": "mushkil",
-      "startMs": 3498,
-      "endMs": 4013
+      "startMs": 2825,
+      "endMs": 3240
     },
     {
       "word": "hoti",
-      "startMs": 4042,
-      "endMs": 4336
+      "startMs": 3264,
+      "endMs": 3501
     },
     {
       "word": "hai?",
-      "startMs": 4365,
-      "endMs": 4589
+      "startMs": 3525,
+      "endMs": 3700
     },
     {
       "word": "Developers",
-      "startMs": 6055,
-      "endMs": 7026
+      "startMs": 4468,
+      "endMs": 5365
     },
     {
       "word": "ko",
-      "startMs": 7065,
-      "endMs": 7259
+      "startMs": 5401,
+      "endMs": 5580
     },
     {
       "word": "automated",
-      "startMs": 7298,
-      "endMs": 8171
+      "startMs": 5616,
+      "endMs": 6423
     },
     {
       "word": "deployment",
-      "startMs": 8210,
-      "endMs": 9181
+      "startMs": 6459,
+      "endMs": 7356
     },
     {
       "word": "aur",
-      "startMs": 9220,
-      "endMs": 9511
+      "startMs": 7392,
+      "endMs": 7661
     },
     {
       "word": "live",
-      "startMs": 9550,
-      "endMs": 9938
+      "startMs": 7697,
+      "endMs": 8056
     },
     {
       "word": "URL",
-      "startMs": 9977,
-      "endMs": 10268
+      "startMs": 8092,
+      "endMs": 8361
     },
     {
       "word": "integration",
-      "startMs": 10307,
-      "endMs": 11375
+      "startMs": 8397,
+      "endMs": 9384
     },
     {
       "word": "ke",
-      "startMs": 11414,
-      "endMs": 11608
+      "startMs": 9420,
+      "endMs": 9599
     },
     {
       "word": "liye",
-      "startMs": 11647,
-      "endMs": 12035
+      "startMs": 9635,
+      "endMs": 9994
     },
     {
       "word": "testing",
-      "startMs": 12074,
-      "endMs": 12753
+      "startMs": 10030,
+      "endMs": 10658
     },
     {
       "word": "environment",
-      "startMs": 12792,
-      "endMs": 13860
+      "startMs": 10694,
+      "endMs": 11681
     },
     {
       "word": "chahiye.",
-      "startMs": 13899,
-      "endMs": 14576
+      "startMs": 11717,
+      "endMs": 12344
     },
     {
       "word": "Autopilot",
-      "startMs": 15433,
-      "endMs": 16105
+      "startMs": 12908,
+      "endMs": 13541
     },
     {
       "word": "Live",
-      "startMs": 16135,
-      "endMs": 16434
+      "startMs": 13569,
+      "endMs": 13850
     },
     {
       "word": "Test",
-      "startMs": 16464,
-      "endMs": 16763
+      "startMs": 13878,
+      "endMs": 14159
     },
     {
       "word": "repository",
-      "startMs": 16793,
-      "endMs": 17540
+      "startMs": 14187,
+      "endMs": 14890
     },
     {
       "word": "ek",
-      "startMs": 17570,
-      "endMs": 17719
+      "startMs": 14918,
+      "endMs": 15059
     },
     {
       "word": "minimal",
-      "startMs": 17749,
-      "endMs": 18272
+      "startMs": 15087,
+      "endMs": 15579
     },
     {
       "word": "static",
-      "startMs": 18302,
-      "endMs": 18750
+      "startMs": 15607,
+      "endMs": 16029
     },
     {
       "word": "landing",
-      "startMs": 18780,
-      "endMs": 19303
+      "startMs": 16057,
+      "endMs": 16549
     },
     {
       "word": "page",
-      "startMs": 19333,
-      "endMs": 19632
+      "startMs": 16577,
+      "endMs": 16858
     },
     {
       "word": "aur",
-      "startMs": 19662,
-      "endMs": 19886
+      "startMs": 16886,
+      "endMs": 17097
     },
     {
       "word": "project",
-      "startMs": 19916,
-      "endMs": 20439
+      "startMs": 17125,
+      "endMs": 17617
     },
     {
       "word": "documentation",
-      "startMs": 20469,
-      "endMs": 21440
+      "startMs": 17645,
+      "endMs": 18559
     },
     {
       "word": "faraham",
-      "startMs": 21470,
-      "endMs": 21993
+      "startMs": 18587,
+      "endMs": 19079
     },
     {
       "word": "karti",
-      "startMs": 22023,
-      "endMs": 22396
+      "startMs": 19107,
+      "endMs": 19459
     },
     {
       "word": "hai.",
-      "startMs": 22426,
-      "endMs": 22649
+      "startMs": 19487,
+      "endMs": 19700
     },
     {
       "word": "Is",
-      "startMs": 23449,
-      "endMs": 23593
+      "startMs": 20634,
+      "endMs": 20764
     },
     {
       "word": "mansoobay",
-      "startMs": 23622,
-      "endMs": 24270
+      "startMs": 20790,
+      "endMs": 21375
     },
     {
       "word": "mein",
-      "startMs": 24299,
-      "endMs": 24587
+      "startMs": 21401,
+      "endMs": 21661
     },
     {
       "word": "sirf",
-      "startMs": 24616,
-      "endMs": 24904
+      "startMs": 21687,
+      "endMs": 21947
     },
     {
       "word": "HTML",
-      "startMs": 24933,
-      "endMs": 25221
+      "startMs": 21973,
+      "endMs": 22233
     },
     {
       "word": "technology",
-      "startMs": 25250,
-      "endMs": 25970
+      "startMs": 22259,
+      "endMs": 22909
     },
     {
       "word": "istemal",
-      "startMs": 25999,
-      "endMs": 26503
+      "startMs": 22935,
+      "endMs": 23390
     },
     {
       "word": "hui",
-      "startMs": 26532,
-      "endMs": 26748
+      "startMs": 23416,
+      "endMs": 23611
     },
     {
       "word": "hai.",
-      "startMs": 26777,
-      "endMs": 26990
+      "startMs": 23637,
+      "endMs": 23831
     },
     {
       "word": "Mukamal",
-      "startMs": 27640,
-      "endMs": 28251
+      "startMs": 24616,
+      "endMs": 25150
     },
     {
       "word": "portfolio",
-      "startMs": 28286,
-      "endMs": 29071
+      "startMs": 25181,
+      "endMs": 25868
     },
     {
       "word": "dekhne",
-      "startMs": 29106,
-      "endMs": 29629
+      "startMs": 25899,
+      "endMs": 26357
     },
     {
       "word": "ke",
-      "startMs": 29664,
-      "endMs": 29838
+      "startMs": 26388,
+      "endMs": 26541
     },
     {
       "word": "liye",
-      "startMs": 29873,
-      "endMs": 30222
+      "startMs": 26572,
+      "endMs": 26877
     },
     {
       "word": "m-abdullah.me",
-      "startMs": 30257,
-      "endMs": 31391
+      "startMs": 26908,
+      "endMs": 27900
     },
     {
       "word": "visit",
-      "startMs": 31426,
-      "endMs": 31862
+      "startMs": 27931,
+      "endMs": 28313
     },
     {
       "word": "karein.",
-      "startMs": 31897,
-      "endMs": 32420
+      "startMs": 28344,
+      "endMs": 28799
     }
   ],
   "urduCaptionWords": [
     {
       "word": "کیا",
       "startMs": 0,
-      "endMs": 267
+      "endMs": 216
     },
     {
       "word": "آپ",
-      "startMs": 312,
-      "endMs": 490
+      "startMs": 251,
+      "endMs": 395
     },
     {
       "word": "کو",
-      "startMs": 535,
-      "endMs": 713
+      "startMs": 431,
+      "endMs": 575
     },
     {
       "word": "بھی",
-      "startMs": 758,
-      "endMs": 1025
+      "startMs": 611,
+      "endMs": 827
     },
     {
       "word": "آٹومیٹڈ",
-      "startMs": 1070,
-      "endMs": 1694
+      "startMs": 862,
+      "endMs": 1365
     },
     {
       "word": "ڈیپلائمنٹ",
-      "startMs": 1738,
-      "endMs": 2540
+      "startMs": 1401,
+      "endMs": 2048
     },
     {
       "word": "چیک",
-      "startMs": 2585,
-      "endMs": 2852
+      "startMs": 2084,
+      "endMs": 2300
     },
     {
       "word": "کرنے",
-      "startMs": 2897,
-      "endMs": 3253
+      "startMs": 2335,
+      "endMs": 2622
     },
     {
       "word": "میں",
-      "startMs": 3298,
-      "endMs": 3565
+      "startMs": 2658,
+      "endMs": 2874
     },
     {
       "word": "مشکل",
-      "startMs": 3610,
-      "endMs": 3966
+      "startMs": 2909,
+      "endMs": 3196
     },
     {
       "word": "ہوتی",
-      "startMs": 4011,
-      "endMs": 4367
+      "startMs": 3232,
+      "endMs": 3519
     },
     {
       "word": "ہے؟",
-      "startMs": 4412,
-      "endMs": 4589
+      "startMs": 3555,
+      "endMs": 3700
     },
     {
       "word": "ڈویلپرز",
-      "startMs": 6055,
-      "endMs": 6637
+      "startMs": 4468,
+      "endMs": 5006
     },
     {
       "word": "کو",
-      "startMs": 6678,
-      "endMs": 6844
+      "startMs": 5044,
+      "endMs": 5198
     },
     {
       "word": "آٹومیٹڈ",
-      "startMs": 6886,
-      "endMs": 7468
+      "startMs": 5236,
+      "endMs": 5774
     },
     {
       "word": "ڈیپلائمنٹ",
-      "startMs": 7509,
-      "endMs": 8257
+      "startMs": 5812,
+      "endMs": 6504
     },
     {
       "word": "اور",
-      "startMs": 8299,
-      "endMs": 8548
+      "startMs": 6542,
+      "endMs": 6773
     },
     {
       "word": "لائیو",
-      "startMs": 8590,
-      "endMs": 9006
+      "startMs": 6811,
+      "endMs": 7195
     },
     {
       "word": "یو",
-      "startMs": 9047,
-      "endMs": 9213
+      "startMs": 7234,
+      "endMs": 7388
     },
     {
       "word": "آر",
-      "startMs": 9255,
-      "endMs": 9421
+      "startMs": 7426,
+      "endMs": 7580
     },
     {
       "word": "ایل",
-      "startMs": 9463,
-      "endMs": 9712
+      "startMs": 7618,
+      "endMs": 7849
     },
     {
       "word": "انٹیگریشن",
-      "startMs": 9754,
-      "endMs": 10502
+      "startMs": 7887,
+      "endMs": 8579
     },
     {
       "word": "کے",
-      "startMs": 10544,
-      "endMs": 10710
+      "startMs": 8617,
+      "endMs": 8771
     },
     {
       "word": "لیے",
-      "startMs": 10752,
-      "endMs": 11001
+      "startMs": 8809,
+      "endMs": 9040
     },
     {
       "word": "ہمیشہ",
-      "startMs": 11043,
-      "endMs": 11459
+      "startMs": 9078,
+      "endMs": 9462
     },
     {
       "word": "ایک",
-      "startMs": 11500,
-      "endMs": 11749
+      "startMs": 9501,
+      "endMs": 9732
     },
     {
       "word": "وقف",
-      "startMs": 11791,
-      "endMs": 12040
+      "startMs": 9770,
+      "endMs": 10001
     },
     {
       "word": "شدہ",
-      "startMs": 12082,
-      "endMs": 12331
+      "startMs": 10039,
+      "endMs": 10270
     },
     {
       "word": "ٹیسٹنگ",
-      "startMs": 12373,
-      "endMs": 12872
+      "startMs": 10308,
+      "endMs": 10769
     },
     {
       "word": "ماحول",
-      "startMs": 12913,
-      "endMs": 13329
+      "startMs": 10807,
+      "endMs": 11191
     },
     {
       "word": "کی",
-      "startMs": 13370,
-      "endMs": 13536
+      "startMs": 11230,
+      "endMs": 11384
     },
     {
       "word": "ضرورت",
-      "startMs": 13578,
-      "endMs": 13994
+      "startMs": 11422,
+      "endMs": 11806
     },
     {
       "word": "ہوتی",
-      "startMs": 14035,
-      "endMs": 14368
+      "startMs": 11845,
+      "endMs": 12152
     },
     {
       "word": "ہے۔",
-      "startMs": 14409,
-      "endMs": 14576
+      "startMs": 12191,
+      "endMs": 12344
     },
     {
       "word": "Autopilot",
-      "startMs": 15433,
-      "endMs": 16163
+      "startMs": 12908,
+      "endMs": 13595
     },
     {
       "word": "Live",
-      "startMs": 16203,
-      "endMs": 16527
+      "startMs": 13633,
+      "endMs": 13938
     },
     {
       "word": "Test",
-      "startMs": 16568,
-      "endMs": 16892
+      "startMs": 13976,
+      "endMs": 14281
     },
     {
       "word": "ریپوزیٹری",
-      "startMs": 16933,
-      "endMs": 17663
+      "startMs": 14319,
+      "endMs": 15006
     },
     {
       "word": "ایک",
-      "startMs": 17703,
-      "endMs": 17946
+      "startMs": 15044,
+      "endMs": 15273
     },
     {
       "word": "کم",
-      "startMs": 17987,
-      "endMs": 18149
+      "startMs": 15311,
+      "endMs": 15464
     },
     {
       "word": "از",
-      "startMs": 18190,
-      "endMs": 18352
+      "startMs": 15502,
+      "endMs": 15655
     },
     {
       "word": "کم",
-      "startMs": 18393,
-      "endMs": 18555
+      "startMs": 15693,
+      "endMs": 15846
     },
     {
       "word": "اسٹیٹک",
-      "startMs": 18596,
-      "endMs": 19082
+      "startMs": 15884,
+      "endMs": 16342
     },
     {
       "word": "لینڈنگ",
-      "startMs": 19123,
-      "endMs": 19609
+      "startMs": 16380,
+      "endMs": 16838
     },
     {
       "word": "پیج",
-      "startMs": 19650,
-      "endMs": 19893
+      "startMs": 16876,
+      "endMs": 17105
     },
     {
       "word": "اور",
-      "startMs": 19934,
-      "endMs": 20177
+      "startMs": 17143,
+      "endMs": 17372
     },
     {
       "word": "پروجیکٹ",
-      "startMs": 20218,
-      "endMs": 20786
+      "startMs": 17410,
+      "endMs": 17944
     },
     {
       "word": "ڈاکومنٹیشن",
-      "startMs": 20826,
-      "endMs": 21637
+      "startMs": 17982,
+      "endMs": 18745
     },
     {
       "word": "فراہم",
-      "startMs": 21677,
-      "endMs": 22082
+      "startMs": 18783,
+      "endMs": 19165
     },
     {
       "word": "کرتی",
-      "startMs": 22123,
-      "endMs": 22447
+      "startMs": 19203,
+      "endMs": 19508
     },
     {
       "word": "ہے۔",
-      "startMs": 22488,
-      "endMs": 22649
+      "startMs": 19546,
+      "endMs": 19700
     },
     {
       "word": "اس",
-      "startMs": 23449,
-      "endMs": 23610
+      "startMs": 20634,
+      "endMs": 20779
     },
     {
       "word": "منصوبے",
-      "startMs": 23650,
-      "endMs": 24133
+      "startMs": 20816,
+      "endMs": 21252
     },
     {
       "word": "میں",
-      "startMs": 24173,
-      "endMs": 24414
+      "startMs": 21288,
+      "endMs": 21506
     },
     {
       "word": "صرف",
-      "startMs": 24455,
-      "endMs": 24696
+      "startMs": 21542,
+      "endMs": 21760
     },
     {
       "word": "HTML",
-      "startMs": 24737,
-      "endMs": 25059
+      "startMs": 21796,
+      "endMs": 22087
     },
     {
       "word": "ٹیکنالوجی",
-      "startMs": 25099,
-      "endMs": 25823
+      "startMs": 22123,
+      "endMs": 22777
     },
     {
       "word": "استعمال",
-      "startMs": 25864,
-      "endMs": 26427
+      "startMs": 22813,
+      "endMs": 23322
     },
     {
       "word": "ہوئی",
-      "startMs": 26468,
-      "endMs": 26790
+      "startMs": 23358,
+      "endMs": 23649
     },
     {
       "word": "ہے۔",
-      "startMs": 26830,
-      "endMs": 26990
+      "startMs": 23685,
+      "endMs": 23831
     },
     {
       "word": "مکمل",
-      "startMs": 27640,
-      "endMs": 28038
+      "startMs": 24616,
+      "endMs": 24965
     },
     {
       "word": "پورٹ",
-      "startMs": 28088,
-      "endMs": 28486
+      "startMs": 25008,
+      "endMs": 25357
     },
     {
       "word": "فولیو",
-      "startMs": 28536,
-      "endMs": 29034
+      "startMs": 25400,
+      "endMs": 25836
     },
     {
       "word": "دیکھنے",
-      "startMs": 29084,
-      "endMs": 29682
+      "startMs": 25879,
+      "endMs": 26402
     },
     {
       "word": "کے",
-      "startMs": 29731,
-      "endMs": 29930
+      "startMs": 26445,
+      "endMs": 26619
     },
     {
       "word": "لیے",
-      "startMs": 29980,
-      "endMs": 30279
+      "startMs": 26663,
+      "endMs": 26924
     },
     {
       "word": "m-abdullah.me",
-      "startMs": 30329,
-      "endMs": 31624
+      "startMs": 26968,
+      "endMs": 28101
     },
     {
       "word": "وزٹ",
-      "startMs": 31673,
-      "endMs": 31972
+      "startMs": 28144,
+      "endMs": 28405
     },
     {
       "word": "کریں۔",
-      "startMs": 32022,
-      "endMs": 32420
+      "startMs": 28449,
+      "endMs": 28799
     }
   ],
   "spokenWords": [
     {
       "word": "کیا",
       "startMs": 0,
-      "endMs": 268
+      "endMs": 240
     },
     {
       "word": "آپ",
-      "startMs": 312,
-      "endMs": 490
+      "startMs": 280,
+      "endMs": 440
     },
     {
       "word": "کو",
-      "startMs": 535,
-      "endMs": 713
+      "startMs": 480,
+      "endMs": 640
     },
     {
       "word": "بھی",
-      "startMs": 758,
-      "endMs": 1026
+      "startMs": 680,
+      "endMs": 920
     },
     {
       "word": "آٹومیٹڈ",
-      "startMs": 1070,
-      "endMs": 1695
+      "startMs": 960,
+      "endMs": 1521
     },
     {
       "word": "ڈیپلائمنٹ",
-      "startMs": 1739,
-      "endMs": 2542
+      "startMs": 1561,
+      "endMs": 2282
     },
     {
       "word": "چیک",
-      "startMs": 2587,
-      "endMs": 2855
+      "startMs": 2322,
+      "endMs": 2562
     },
     {
       "word": "کرنے",
-      "startMs": 2899,
-      "endMs": 3256
+      "startMs": 2602,
+      "endMs": 2922
     },
     {
       "word": "میں",
-      "startMs": 3301,
-      "endMs": 3569
+      "startMs": 2962,
+      "endMs": 3202
     },
     {
       "word": "مشکل",
-      "startMs": 3613,
-      "endMs": 3970
+      "startMs": 3242,
+      "endMs": 3562
     },
     {
       "word": "ہوتی",
-      "startMs": 4015,
-      "endMs": 4372
+      "startMs": 3602,
+      "endMs": 3922
     },
     {
       "word": "ہے؟",
-      "startMs": 4417,
-      "endMs": 4595
+      "startMs": 3962,
+      "endMs": 4122
     },
     {
       "word": "ڈویلپرز",
-      "startMs": 4881,
-      "endMs": 5506
+      "startMs": 4379,
+      "endMs": 4940
     },
     {
       "word": "کو",
-      "startMs": 5550,
-      "endMs": 5728
+      "startMs": 4980,
+      "endMs": 5140
     },
     {
       "word": "آٹومیٹڈ",
-      "startMs": 5773,
-      "endMs": 6398
+      "startMs": 5180,
+      "endMs": 5741
     },
     {
       "word": "ڈیپلائمنٹ",
-      "startMs": 6442,
-      "endMs": 7245
+      "startMs": 5781,
+      "endMs": 6502
     },
     {
       "word": "اور",
-      "startMs": 7290,
-      "endMs": 7558
+      "startMs": 6542,
+      "endMs": 6782
     },
     {
       "word": "لائیو",
-      "startMs": 7602,
-      "endMs": 8048
+      "startMs": 6822,
+      "endMs": 7222
     },
     {
       "word": "یو",
-      "startMs": 8093,
-      "endMs": 8271
+      "startMs": 7263,
+      "endMs": 7423
     },
     {
       "word": "آر",
-      "startMs": 8316,
-      "endMs": 8494
+      "startMs": 7463,
+      "endMs": 7623
     },
     {
       "word": "ایل",
-      "startMs": 8539,
-      "endMs": 8807
+      "startMs": 7663,
+      "endMs": 7903
     },
     {
       "word": "انٹیگریشن",
-      "startMs": 8851,
-      "endMs": 9654
+      "startMs": 7943,
+      "endMs": 8664
     },
     {
       "word": "کے",
-      "startMs": 9699,
-      "endMs": 9877
+      "startMs": 8704,
+      "endMs": 8864
     },
     {
       "word": "لیے",
-      "startMs": 9922,
-      "endMs": 10190
+      "startMs": 8904,
+      "endMs": 9144
     },
     {
       "word": "ہمیشہ",
-      "startMs": 10234,
-      "endMs": 10680
+      "startMs": 9184,
+      "endMs": 9584
     },
     {
       "word": "ایک",
-      "startMs": 10725,
-      "endMs": 10993
+      "startMs": 9625,
+      "endMs": 9865
     },
     {
       "word": "وقف",
-      "startMs": 11037,
-      "endMs": 11305
+      "startMs": 9905,
+      "endMs": 10145
     },
     {
       "word": "شدہ",
-      "startMs": 11349,
-      "endMs": 11617
+      "startMs": 10185,
+      "endMs": 10425
     },
     {
       "word": "ٹیسٹنگ",
-      "startMs": 11661,
-      "endMs": 12196
+      "startMs": 10465,
+      "endMs": 10946
     },
     {
       "word": "ماحول",
-      "startMs": 12241,
-      "endMs": 12687
+      "startMs": 10986,
+      "endMs": 11386
     },
     {
       "word": "کی",
-      "startMs": 12732,
-      "endMs": 12910
+      "startMs": 11427,
+      "endMs": 11587
     },
     {
       "word": "ضرورت",
-      "startMs": 12955,
-      "endMs": 13401
+      "startMs": 11627,
+      "endMs": 12027
     },
     {
       "word": "ہوتی",
-      "startMs": 13446,
-      "endMs": 13803
+      "startMs": 12068,
+      "endMs": 12388
     },
     {
       "word": "ہے۔",
-      "startMs": 13848,
-      "endMs": 14026
+      "startMs": 12428,
+      "endMs": 12588
     },
     {
       "word": "Autopilot",
-      "startMs": 14312,
-      "endMs": 15115
+      "startMs": 12845,
+      "endMs": 13566
     },
     {
       "word": "Live",
-      "startMs": 15160,
-      "endMs": 15517
+      "startMs": 13606,
+      "endMs": 13926
     },
     {
       "word": "Test",
-      "startMs": 15562,
-      "endMs": 15919
+      "startMs": 13966,
+      "endMs": 14286
     },
     {
       "word": "ریپوزیٹری",
-      "startMs": 15964,
-      "endMs": 16767
+      "startMs": 14326,
+      "endMs": 15047
     },
     {
       "word": "ایک",
-      "startMs": 16812,
-      "endMs": 17080
+      "startMs": 15087,
+      "endMs": 15327
     },
     {
       "word": "کم",
-      "startMs": 17124,
-      "endMs": 17302
+      "startMs": 15367,
+      "endMs": 15527
     },
     {
       "word": "از",
-      "startMs": 17347,
-      "endMs": 17525
+      "startMs": 15567,
+      "endMs": 15727
     },
     {
       "word": "کم",
-      "startMs": 17570,
-      "endMs": 17748
+      "startMs": 15767,
+      "endMs": 15927
     },
     {
       "word": "اسٹیٹک",
-      "startMs": 17793,
-      "endMs": 18328
+      "startMs": 15967,
+      "endMs": 16448
     },
     {
       "word": "لینڈنگ",
-      "startMs": 18373,
-      "endMs": 18908
+      "startMs": 16488,
+      "endMs": 16969
     },
     {
       "word": "پیج",
-      "startMs": 18953,
-      "endMs": 19221
+      "startMs": 17009,
+      "endMs": 17249
     },
     {
       "word": "اور",
-      "startMs": 19265,
-      "endMs": 19533
+      "startMs": 17289,
+      "endMs": 17529
     },
     {
       "word": "پروجیکٹ",
-      "startMs": 19577,
-      "endMs": 20202
+      "startMs": 17569,
+      "endMs": 18130
     },
     {
       "word": "ڈاکومنٹیشن",
-      "startMs": 20246,
-      "endMs": 21138
+      "startMs": 18170,
+      "endMs": 18971
     },
     {
       "word": "فراہم",
-      "startMs": 21183,
-      "endMs": 21629
+      "startMs": 19011,
+      "endMs": 19411
     },
     {
       "word": "کرتی",
-      "startMs": 21674,
-      "endMs": 22031
+      "startMs": 19452,
+      "endMs": 19772
     },
     {
       "word": "ہے۔",
-      "startMs": 22076,
-      "endMs": 22254
+      "startMs": 19812,
+      "endMs": 19972
     },
     {
       "word": "اس",
-      "startMs": 22540,
-      "endMs": 22718
+      "startMs": 20229,
+      "endMs": 20389
     },
     {
       "word": "منصوبے",
-      "startMs": 22763,
-      "endMs": 23298
+      "startMs": 20429,
+      "endMs": 20910
     },
     {
       "word": "میں",
-      "startMs": 23343,
-      "endMs": 23611
+      "startMs": 20950,
+      "endMs": 21190
     },
     {
       "word": "صرف",
-      "startMs": 23655,
-      "endMs": 23923
+      "startMs": 21230,
+      "endMs": 21470
     },
     {
       "word": "ایچ",
-      "startMs": 23967,
-      "endMs": 24235
+      "startMs": 21510,
+      "endMs": 21750
     },
     {
       "word": "ٹی",
-      "startMs": 24279,
-      "endMs": 24457
+      "startMs": 21790,
+      "endMs": 21950
     },
     {
       "word": "ایم",
-      "startMs": 24502,
-      "endMs": 24770
+      "startMs": 21990,
+      "endMs": 22230
     },
     {
       "word": "ایل",
-      "startMs": 24814,
-      "endMs": 25082
+      "startMs": 22270,
+      "endMs": 22510
     },
     {
       "word": "ٹیکنالوجی",
-      "startMs": 25126,
-      "endMs": 25929
+      "startMs": 22550,
+      "endMs": 23271
     },
     {
       "word": "استعمال",
-      "startMs": 25974,
-      "endMs": 26599
+      "startMs": 23311,
+      "endMs": 23872
     },
     {
       "word": "ہوئی",
-      "startMs": 26643,
-      "endMs": 27000
+      "startMs": 23912,
+      "endMs": 24232
     },
     {
       "word": "ہے۔",
-      "startMs": 27045,
-      "endMs": 27223
+      "startMs": 24272,
+      "endMs": 24432
     },
     {
       "word": "مکمل",
-      "startMs": 27509,
-      "endMs": 27866
+      "startMs": 24689,
+      "endMs": 25009
     },
     {
       "word": "پورٹ",
-      "startMs": 27911,
-      "endMs": 28268
+      "startMs": 25049,
+      "endMs": 25369
     },
     {
       "word": "فولیو",
-      "startMs": 28313,
-      "endMs": 28759
+      "startMs": 25409,
+      "endMs": 25809
     },
     {
       "word": "دیکھنے",
-      "startMs": 28804,
-      "endMs": 29339
+      "startMs": 25850,
+      "endMs": 26331
     },
     {
       "word": "کے",
-      "startMs": 29384,
-      "endMs": 29562
+      "startMs": 26371,
+      "endMs": 26531
     },
     {
       "word": "لیے",
-      "startMs": 29607,
-      "endMs": 29875
+      "startMs": 26571,
+      "endMs": 26811
     },
     {
       "word": "ایم",
-      "startMs": 29919,
-      "endMs": 30187
+      "startMs": 26851,
+      "endMs": 27091
     },
     {
       "word": "عبداللہ",
-      "startMs": 30231,
-      "endMs": 30856
+      "startMs": 27131,
+      "endMs": 27692
     },
     {
       "word": "ڈاٹ",
-      "startMs": 30900,
-      "endMs": 31168
+      "startMs": 27732,
+      "endMs": 27972
     },
     {
       "word": "ایم",
-      "startMs": 31212,
-      "endMs": 31480
+      "startMs": 28012,
+      "endMs": 28252
     },
     {
       "word": "ای",
-      "startMs": 31524,
-      "endMs": 31702
+      "startMs": 28292,
+      "endMs": 28452
     },
     {
       "word": "وزٹ",
-      "startMs": 31747,
-      "endMs": 32015
+      "startMs": 28492,
+      "endMs": 28732
     },
     {
       "word": "کریں۔",
-      "startMs": 32059,
-      "endMs": 32420
+      "startMs": 28772,
+      "endMs": 29100
     }
   ]
 }

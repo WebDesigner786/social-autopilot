@@ -2,7 +2,8 @@ name: Publish Scheduled Queue
 
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    # Every 30 min at odd minutes: GitHub delays/drops scheduled runs at :00 most often.
+    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -11,9 +12,8 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: social-autopilot-queue
-  cancel-in-progress: false
+# The queue concurrency group is held only by the process-queue job (below), so a run that is
+# waiting for an item to become due never blocks cancel_queue_item or reset_test_repo_state.
 
 jobs:
   gate:
@@ -39,11 +39,46 @@ jobs:
           fi
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
-  process-queue:
+  wait:
+    # Sleep until due: if a pending item becomes due within the next hour, wait for it here so it
+    # publishes on time even when the cron fires early or a later run is dropped. Read-only.
     needs: gate
     if: ${{ needs.gate.outputs.enabled == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Wait until the next item is due (max 60 min)
+        run: npm run -s queue:wait
+        env:
+          QUEUE_FILE: state/queue.json
+          QUEUE_WAIT_MAX_MINUTES: ${{ github.event_name == 'workflow_dispatch' && '0' || '60' }}
+
+  process-queue:
+    needs: [gate, wait]
+    if: ${{ needs.gate.outputs.enabled == 'true' && !cancelled() }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Serializes publishing with other queue/state workflows; duplicates are also prevented by
+    # per-item status in state/queue.json (checked out fresh after the wait).
+    concurrency:
+      group: social-autopilot-queue
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -121,7 +156,7 @@ jobs:
           fi
 
   notify-failure:
-    needs: [gate, process-queue]
+    needs: [gate, wait, process-queue]
     if: ${{ !cancelled() && needs.process-queue.result == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

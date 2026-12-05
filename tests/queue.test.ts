@@ -907,7 +907,7 @@ describe('Single-approval Plan B end-to-end, dry-run simulation, queue:status & 
 
     // Verify workflows exist with required cron, kill switch, concurrency, timeout, and cancel_queue_item inputs
     const queueYml = await readFile(path.resolve('.github/workflows/queue.yml'), 'utf8');
-    expect(queueYml).toContain("cron: '0 */2 * * *'");
+    expect(queueYml).toContain("cron: '17,47 * * * *'");
     expect(queueYml).toContain('workflow_dispatch:');
     expect(queueYml).toContain('AUTOPILOT_ENABLED');
     expect(queueYml).toContain('group: social-autopilot-queue');

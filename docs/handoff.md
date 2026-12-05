@@ -1,4 +1,4 @@
-# HANDOFF — social-autopilot: Gate 1 live tests passed, production reset done, Gate 2 next
+# HANDOFF — social-autopilot: LIVE since Gate 2 (2026-12-06), approval mode on
 
 Date of handoff: Friday, 2026-12-04 (section 6 top block, sections 8 and 9 updated Sunday, 2026-12-06)
 Owner: Muhammad Abdullah (Islamabad, Asia/Karachi UTC+5; Windows 11 + Git Bash; GitHub `WebDesigner786`; portfolio https://m-abdullah.me)
@@ -125,7 +125,25 @@ npm run typecheck && npm test
 
 ## 6. CURRENT PROGRESS & STATE
 
-**Updated 2026-12-06 (Claude Code session).** Everything below this block (2026-12-04) is history.
+**Gate 2 (2026-12-06): DONE - live.** Read-only preflight passed (AUTOPILOT_ENABLED=true, every ENABLE_* false, BACKLOG_ENABLED
+unset, `production` environment empty, no open Issues, no active runs, 0 pending queue items; Meta token 84 days with all
+permissions and 2/100 IG publishes used, LinkedIn 54 days). `ENABLE_LINKEDIN`, `ENABLE_FACEBOOK`, `ENABLE_INSTAGRAM` set to
+`true` at repo level only. Simulation with the real variables: 0 retries, no second wave due (now / +7 d / +30 d), 0 new
+candidates (wasooli skipped), backlog off. Approval mode stays on; the user approves every Announce.
+
+**Settled facts of the day** (CLAUDE.md decisions 14-16): (1) queue waiter publishes wave 2 on time, cron is backup, one alert per
+item >45 min overdue; (2) safe state save (`state:commit`, merge + retry, rescue branch + `state-push-failed` Issue that pauses
+posting); (3) Facebook/Instagram duplicate check before every live post (LinkedIn cannot read its posts); (4) Phase E1 backlog
+behind `BACKLOG_ENABLED`.
+
+**Backlog (2026-12-06):** `brand/backlog.json` = `nust-concordia-app`, `hooklabs-ai`; flag still off. Both are recorded, never
+announced, not skip-listed and pass eligibility. `hooklabs-ai.vercel.app` returns 200 (README 5.7 kB). nust-concordia-app: README
+542 B, but its repo Website field `nust-concordia-app.vercel.app` is a dead Vercel deployment (404 DEPLOYMENT_NOT_FOUND); the
+real site is `https://nust-concordia.vercel.app` (200). Eligibility only checks that a URL exists. Planned earliest dates once the
+flag is on: nust-concordia-app 2026-12-06 19:00 PKT, hooklabs-ai 2026-12-13 19:00 PKT. Copy and narration of a backlog repo (also
+a forced preview of one) say "a project I built earlier", never "new/just launched".
+
+**Updated 2026-12-06 (Claude Code session, before Gate 2).** Everything below the Gate 2 blocks (2026-12-04) is history.
 
 **Gate 1 / Phase D - live tests: DONE.** Throwaway repo `autopilot-live-test`, one platform at a time, temporary overrides
 (window 00:00-23:59, wave 2 after 1 h, 3 posts/day). Facebook, LinkedIn and Instagram all passed in English and Urdu; the user
@@ -147,7 +165,7 @@ https://www.instagram.com/reel/DglETBZCXL7/ via run 47561661123) and then delete
   reset workflows (5 attempts, per-record merge; on failure rescue branch + `state-push-failed` Issue that pauses publishing).
   Live Facebook/Instagram posts check the account for the same caption first. Verified on a throwaway branch under checkout@v7
   (plain push, and a push that lost a race: attempt 2 merged by record).
-- Phase E1 backlog (decision 16) implemented behind `BACKLOG_ENABLED=false`; `brand/backlog.json` is empty.
+- Phase E1 backlog (decision 16) implemented behind `BACKLOG_ENABLED=false`.
 
 **Production reset (2026-12-06): DONE.** Deleted `POSTING_WINDOW_LOCAL`, `SECOND_WAVE_DELAY_HOURS`,
 `MAX_POSTS_PER_PLATFORM_PER_DAY` (code defaults 19:00-21:30, 60 h, 1/day); every `ENABLE_*` false; `production` environment has no
@@ -269,14 +287,18 @@ gh-pages clutter, Node 24 bump, pinned approved scripts, scheduled-run unreliabi
 
 ## 9. NEXT STEPS & LEFTOVER TASKS (in order; one checkpoint at a time)
 
-1. **GATE 2 (user only):** set `ENABLE_LINKEDIN`, `ENABLE_FACEBOOK`, `ENABLE_INSTAGRAM` to `true` at repo level (never in the
-   `production` environment). Keep approval mode and `AUTOPILOT_ENABLED=true`. Nothing is announced until a new eligible repo appears.
-2. **First real announcement:** approve only after reading the Telegram drafts (COPY FALLBACK flag, captions, video links). Watch that
-   the publish job's state push succeeds and a Queue Waiter run starts for wave 2.
-3. **Phase E1 backlog (optional):** review `npm run backlog:plan`, put the repos you approve into `brand/backlog.json` in order, then set
-   `BACKLOG_ENABLED=true`. Max 1 per week.
-4. **Phase E next** (plan order): release posts, weekly digest, veto mode (docs/phase-e-plan.md).
-5. Polish: Whisper alignment (optional), Jummah-aware scheduling, `brand/voice.md`.
+1. ~~GATE 2~~ done 2026-12-06 (section 6).
+2. **nust-concordia-app Website field (user):** GitHub repo -> About -> Website = `https://nust-concordia.vercel.app` (the current
+   value is a dead deployment). Optionally add a description.
+3. **Backlog previews:** forced Announce dry-run `repo=nust-concordia-app` (the user rejects the gate). Note: a dry run generates
+   scripts and captions but renders no audio/video; the videos and frames come from a Render Project Video run (no gh-pages
+   publish). Report scripts word for word, captions, frames, character check, media links, fallback warnings. After the user
+   approves or edits the scripts, pin them in `brand/approved-scripts/nust-concordia-app/{en,ur}.json`; then the same for hooklabs-ai.
+4. **Then** set `BACKLOG_ENABLED=true` (user decision). Max 1 per week, approval gate, queued into the window.
+5. **First real announcement of a new repo:** approve only after reading the Telegram drafts (COPY FALLBACK flag, captions, video
+   links). Watch that the publish job's state push succeeds and a Queue Waiter run starts for wave 2.
+6. **Phase E next** (plan order): release posts, weekly digest, veto mode (docs/phase-e-plan.md).
+7. Polish: Whisper alignment (optional), Jummah-aware scheduling, `brand/voice.md`.
 
 ---
 

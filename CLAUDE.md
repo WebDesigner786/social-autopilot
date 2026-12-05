@@ -66,15 +66,15 @@ Everything else (model IDs, variables and secret names, approved scripts, measur
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.
 
 ## Current state / next step
-As of 2026-12-06: **Gate 1 is complete.** Live tests passed on Facebook, LinkedIn and Instagram in English and Urdu (Instagram EN
-Reel https://www.instagram.com/reel/DglETBZCXL7/ verified with the AI label); the user deleted all test posts. Fonts are final
-(decision 13); Gemini script retries name the exact rejected tokens (decision 2); Gemini-only TTS (decision 1). Since then:
-queue waiter + one-time overdue alert (decision 14, verified end to end in a dry-run rehearsal), readiness gaps G1-G5 (Announce
-defers to queue items, kill switch re-checked after approval, capture errors fall back to cards, COPY FALLBACK flag, rejected gate
-= Telegram note), Node 24 + current Actions, safe state commits and duplicate guards (decision 15, verified on a throwaway branch),
-Phase E1 backlog behind `BACKLOG_ENABLED=false` (decision 16).
-**Production reset done:** test overrides deleted (window 19:00-21:30, wave 2 after 60 h, 1 post/platform/day), every `ENABLE_*`
-false, the `production` environment has no variables or secrets (approval reviewer: the user), gh-pages holds only CNAME,
-.nojekyll and index.html. `autopilot-live-test` is retired: skip-listed, private, removed from `brand/test-repos.json`.
-**Next: GATE 2 (user only)** - set `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true` at repo level, keep approval mode. See docs/handoff.md
-section 9 and docs/runbook.md.
+As of 2026-12-06: **Gate 2 is done - the autopilot is live.** `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true` at repo level (never in
+the `production` environment, which has no variables or secrets); `AUTOPILOT_ENABLED=true`; approval mode on (the user is the
+only reviewer). Gate 1 live tests passed on all three platforms in EN and UR; the production reset is done (window 19:00-21:30,
+wave 2 after 60 h, 1 post/platform/day; gh-pages holds only CNAME/.nojekyll/index.html; `autopilot-live-test` retired).
+Settled today: queue waiter + overdue alert (decision 14), safe state save + `state-push-failed` lock and the Facebook/Instagram
+duplicate check (decision 15), Phase E1 backlog (decision 16). Token checks at Gate 2: Meta 84 days, LinkedIn 54 days.
+**Backlog:** `brand/backlog.json` = nust-concordia-app, hooklabs-ai (in that order); `BACKLOG_ENABLED` unset (off). A forced
+Announce of a backlog-listed, never-announced repo uses the "a project I built earlier" framing in copy and narration.
+nust-concordia-app's repo Website field is dead (Vercel DEPLOYMENT_NOT_FOUND); the live site is https://nust-concordia.vercel.app.
+**Next:** the user fixes that Website field, then a forced Announce dry-run preview of nust-concordia-app (user rejects the gate),
+the user approves the scripts, Claude pins them in `brand/approved-scripts/`, then the same for hooklabs-ai. The first real
+announcement waits for a new eligible repo (approval gate). See docs/handoff.md section 9 and docs/runbook.md.

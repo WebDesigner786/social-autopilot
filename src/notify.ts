@@ -90,6 +90,8 @@ export interface VariantFallbackNotice {
   fallbackLang?: VariantLang;
   reason: string;
   runUrl?: string;
+  /** Video skipped because Gemini TTS failed or is no longer free. */
+  ttsUnavailable?: boolean;
 }
 
 export interface PlanBScheduledItemNotice {
@@ -333,6 +335,19 @@ export function formatVariantFallbackMessage(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
   const safeReason = redactText(notice.reason, env);
+  if (notice.ttsUnavailable) {
+    return clampTelegramText(
+      [
+        `[social-autopilot] Video skipped: Gemini TTS unavailable (${notice.failedLang})`,
+        `Repo: ${notice.repoFullName}`,
+        'Posting cards/carousel instead of the video. No fallback voice was used and no money was spent.',
+        `Reason: ${safeReason}`,
+        notice.runUrl ? `Run: ${notice.runUrl}` : null,
+      ]
+        .filter((line): line is string => Boolean(line))
+        .join('\n'),
+    );
+  }
   const targetDesc =
     notice.fallbackMode === 'other-language-video' && notice.fallbackLang
       ? `using "${notice.fallbackLang}" video instead`

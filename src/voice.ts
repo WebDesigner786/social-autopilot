@@ -2161,7 +2161,30 @@ async function persistCachedSynthesis(
 // High-Level Pluggable Synthesis & Repo Voiceover Pipeline
 // ============================================================================
 
+/**
+ * Thrown when no allowed TTS provider produced audio. For published videos the only allowed
+ * provider is Gemini TTS (decision 2026-12-05: if Gemini TTS fails or is no longer free, skip the
+ * video and post cards; never fall back to Edge/Piper, never spend money).
+ */
+export class TtsUnavailableError extends Error {
+  readonly failedProviders: string[];
+  constructor(message: string, failedProviders: string[]) {
+    super(message);
+    this.name = 'TtsUnavailableError';
+    this.failedProviders = failedProviders;
+  }
+}
+
+export function isTtsUnavailableError(error: unknown): error is TtsUnavailableError {
+  return error instanceof TtsUnavailableError || (error as { name?: string } | null)?.name === 'TtsUnavailableError';
+}
+
 export interface SynthesizeVoiceoverOptions {
+  /**
+   * Published videos: use Gemini TTS only (no Edge/Piper fallback voice). When it fails the
+   * caller skips the video and posts cards.
+   */
+  geminiOnly?: boolean;
   language: VoiceLanguage;
   voice?: string;
   rate?: string;
@@ -2212,8 +2235,13 @@ export function createDefaultProviders(
     edgeOptions?: EdgeTtsProviderOptions;
     piperOptions?: PiperTtsProviderOptions;
     geminiOptions?: GeminiTtsProviderOptions;
+    /** Published videos: Gemini TTS only, no fallback voices. */
+    geminiOnly?: boolean;
   } = {},
 ): TtsProvider[] {
+  if (options.geminiOnly) {
+    return [new GeminiTtsProvider(options.geminiOptions)];
+  }
   const language = options.language ?? 'en';
   const mode = resolveVoiceProviderModeForLanguage(language, {
     explicitMode: options.explicitProviderMode,
@@ -2256,6 +2284,7 @@ export async function synthesizeVoiceover(
           edgeOptions: options.edgeOptions,
           piperOptions: options.piperOptions,
           geminiOptions: options.geminiOptions,
+          geminiOnly: options.geminiOnly,
         });
 
   const maxRetries = Math.max(0, options.retryAttempts ?? DEFAULT_TTS_RETRY_ATTEMPTS);
@@ -2432,7 +2461,10 @@ export async function synthesizeVoiceover(
     );
   }
 
-  throw new Error(`All configured TTS providers failed:\n- ${failures.join('\n- ')}`);
+  throw new TtsUnavailableError(
+    `All configured TTS providers failed:\n- ${failures.join('\n- ')}`,
+    failedProviders,
+  );
 }
 
 export const DEFAULT_MAX_TTS_CALLS_PER_RUN = 4;
@@ -2520,6 +2552,8 @@ export interface RepoVoiceoverMetadata {
 }
 
 export interface GenerateRepoVoiceoverOptions {
+  /** Published videos: Gemini TTS only (see TtsUnavailableError). */
+  geminiOnly?: boolean;
   mediaDir?: string;
   /** Optional language variant subdirectory under media/<repo>/ (e.g. "en" or "ur") */
   variantSubdir?: string;
@@ -3297,6 +3331,7 @@ export async function generateRepoVoiceover(
           edgeOptions,
           piperOptions,
           geminiOptions,
+          geminiOnly: options.geminiOnly,
         });
 
   if (options.dryRun) {

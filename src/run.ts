@@ -1166,6 +1166,8 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           runCommand: options.runCommand,
           captureFn: options.captureFn,
           onProgress: log,
+          // Published videos: Gemini TTS only. If it fails, skip the video and post cards.
+          geminiOnlyTts: true,
           onVariantFallback: async (alert) => {
             if (!options.dryRun) {
               await notifyVariantFallback(

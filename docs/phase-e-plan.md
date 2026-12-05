@@ -199,10 +199,11 @@ Everything stays within free tiers on these assumptions. Things to check or deci
 
 Still open (not blocking): whether backlog posts use video or cards only.
 
-## TTS fallback rule (to implement)
+## TTS fallback rule (implemented 2026-12-05)
 
-Current code (settled decision 1): Gemini TTS "Charon" first, Edge/Piper as fallback voices.
-New rule from 2026-12-05:
+Implemented: `geminiOnlyTts` (Announce) -> `TtsUnavailableError` -> variant `ttsUnavailable` -> cards +
+Telegram "Video skipped: Gemini TTS unavailable". Any Gemini TTS failure counts (not only billing).
+Rule from 2026-12-05:
 
 1. Detect "not free / unavailable": HTTP 429 with a quota or billing message, HTTP 403 billing
    or permission errors, the model missing from `npm run models:check`, or the

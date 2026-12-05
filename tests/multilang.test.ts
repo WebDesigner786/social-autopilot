@@ -59,7 +59,10 @@ import {
 import {
   estimateWordTimestamps,
   generateRepoVoiceover,
+  createDefaultProviders,
+  synthesizeVoiceover,
   TtsCallBudget,
+  TtsUnavailableError,
   type CommandRunner,
   type TtsProvider,
 } from '../src/voice.js';
@@ -1282,5 +1285,129 @@ describe('Nested variant gh-pages hosting, queue prune guard, caption helper & w
       expect(p.landscapeVideo).toBeUndefined();
       expect(p.portraitImageUrl).toBeTruthy();
     }
+  });
+});
+
+describe('TTS fallback rule: Gemini TTS fails -> skip video, post cards, alert (never Edge/Piper)', () => {
+  it('createDefaultProviders(geminiOnly) returns Gemini only, for both languages', () => {
+    expect(createDefaultProviders({ language: 'en', geminiOnly: true }).map((p) => p.name)).toEqual(['gemini-tts']);
+    expect(createDefaultProviders({ language: 'ur', geminiOnly: true }).map((p) => p.name)).toEqual(['gemini-tts']);
+    // local/dev default chain is unchanged
+    expect(createDefaultProviders({ language: 'ur', providerMode: 'gemini-tts' }).map((p) => p.name)).toEqual([
+      'gemini-tts',
+      'edge-tts',
+      'piper',
+    ]);
+  });
+
+  it('synthesizeVoiceover throws TtsUnavailableError when every allowed provider fails', async () => {
+    await expect(
+      synthesizeVoiceover('hello world', {
+        language: 'en',
+        providers: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
+        retryAttempts: 0,
+      }),
+    ).rejects.toBeInstanceOf(TtsUnavailableError);
+  });
+
+  it('with geminiOnlyTts both variants fall back to cards, never another voice or the other video, and alert', async () => {
+    const dir = await makeTempDir();
+    const copy = buildFallbackCopy({
+      name: 'autopilot-live-test',
+      description: 'test',
+      readme: 'README',
+      language: 'HTML',
+      topics: [],
+      homepageUrl: null,
+      repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+      brief: SAMPLE_BRIEF,
+    });
+    const alerts: string[] = [];
+    const res = await renderLanguageVariants(
+      {
+        repoName: 'autopilot-live-test',
+        repoOwner: 'WebDesigner786',
+        fullName: 'WebDesigner786/autopilot-live-test',
+        repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+        homepageUrl: null,
+        primaryLink: 'https://github.com/WebDesigner786/autopilot-live-test',
+        brief: SAMPLE_BRIEF,
+        copy,
+        xResolvedText: 'x',
+        languages: ['en', 'ur'],
+      },
+      {
+        mediaDir: path.join(dir, 'media'),
+        cardsDir: path.join(dir, 'cards'),
+        videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
+        skipCapture: true,
+        noAi: true,
+        forceTemplateVideo: true,
+        geminiOnlyTts: true,
+        providersByLang: {
+          en: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
+          ur: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
+        },
+        runCommand: createMockVideoFfmpegRunner(),
+        onVariantFallback: (alert) => {
+          alerts.push(formatVariantFallbackMessage(alert));
+        },
+      },
+    );
+    for (const lang of ['en', 'ur'] as const) {
+      expect(res.variants[lang]?.status).toBe('fallback');
+      expect(res.variants[lang]?.fallbackToCarousel).toBe(true);
+      expect(res.variants[lang]?.ttsUnavailable).toBe(true);
+      expect(res.variants[lang]?.videos).toBeUndefined();
+    }
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toContain('Video skipped: Gemini TTS unavailable');
+    expect(alerts[0]).toContain('No fallback voice was used and no money was spent');
+  });
+
+  it('when only one language fails TTS, it posts cards instead of borrowing the other video', async () => {
+    const dir = await makeTempDir();
+    const copy = buildFallbackCopy({
+      name: 'autopilot-live-test',
+      description: 'test',
+      readme: 'README',
+      language: 'HTML',
+      topics: [],
+      homepageUrl: null,
+      repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+      brief: SAMPLE_BRIEF,
+    });
+    const res = await renderLanguageVariants(
+      {
+        repoName: 'autopilot-live-test',
+        repoOwner: 'WebDesigner786',
+        fullName: 'WebDesigner786/autopilot-live-test',
+        repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+        homepageUrl: null,
+        primaryLink: 'https://github.com/WebDesigner786/autopilot-live-test',
+        brief: SAMPLE_BRIEF,
+        copy,
+        xResolvedText: 'x',
+        languages: ['en', 'ur'],
+      },
+      {
+        mediaDir: path.join(dir, 'media'),
+        cardsDir: path.join(dir, 'cards'),
+        videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
+        skipCapture: true,
+        noAi: true,
+        forceTemplateVideo: true,
+        geminiOnlyTts: true,
+        providersByLang: {
+          en: [makeMockTtsProvider('gemini-tts', 'Charon')],
+          ur: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
+        },
+        runCommand: createMockVideoFfmpegRunner(),
+      },
+    );
+    expect(res.variants.en?.status).toBe('ready');
+    expect(res.variants.ur?.fallbackToCarousel).toBe(true);
+    expect(res.variants.ur?.fallbackToLang).toBeUndefined();
+    expect(res.variants.ur?.videos).toBeUndefined();
   });
 });

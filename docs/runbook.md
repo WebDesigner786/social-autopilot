@@ -219,6 +219,8 @@ free quota, or is unavailable:
   `npm run models:check` for a free TTS model, then re-render with the Render Project Video
   workflow.
 
-Note: until this rule is implemented in code (Phase E plan, "TTS fallback rule"), the pipeline
-still falls back to the Edge/Piper voice instead of skipping the video. Check the voice on any
-video whose run log mentions a TTS fallback before approving it.
+This is implemented (2026-12-05): Announce voices published videos with Gemini TTS only
+(`geminiOnlyTts` in `src/run.ts`). Any Gemini TTS failure (quota, billing, 429/403, missing
+key, the per-run call cap) skips that language's video and posts cards; it never borrows the
+other language's video and never uses the Edge/Piper voice. Edge/Piper remain only for local
+`npm run voice` experiments.

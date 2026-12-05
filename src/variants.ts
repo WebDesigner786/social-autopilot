@@ -37,6 +37,7 @@ import {
   readMeasuredSpeakingWpm,
   TtsCallBudget,
   type CaptionAlignMode,
+  isTtsUnavailableError,
   type CommandRunner,
   type EdgeTtsProviderOptions,
   type GeminiTtsProviderOptions,
@@ -87,6 +88,8 @@ export interface VariantRenderArtifact {
   captionsByPlatform: Record<PlatformName, string>;
   fallbackToLang?: VariantLang;
   fallbackToCarousel?: boolean;
+  /** Gemini TTS failed or is no longer free: video skipped, cards posted (never another voice). */
+  ttsUnavailable?: boolean;
   error?: string;
 }
 
@@ -96,6 +99,8 @@ export interface VariantFallbackAlert {
   fallbackMode: 'other-language-video' | 'carousel';
   fallbackLang?: VariantLang;
   reason: string;
+  /** True when the video was skipped because Gemini TTS was unavailable. */
+  ttsUnavailable?: boolean;
 }
 
 export function resolvePlatformCaptionForLang(
@@ -400,6 +405,11 @@ export interface RenderLanguageVariantsOptions {
   providerUr?: VoiceProviderMode;
   explicitProviderMode?: VoiceProviderMode;
   providersByLang?: Partial<Record<VariantLang, readonly TtsProvider[]>>;
+  /**
+   * Published videos (Announce): voice with Gemini TTS only. If it fails, the variant skips the
+   * video and falls back to cards (not another language's video, not Edge/Piper).
+   */
+  geminiOnlyTts?: boolean;
   voiceOverride?: string;
   voiceRate?: string;
   voicePitch?: string;
@@ -582,6 +592,7 @@ export async function renderLanguageVariants(
           providerUr: options.providerUr,
           explicitProviderMode: options.explicitProviderMode,
           providers: options.providersByLang?.[lang],
+          geminiOnly: options.geminiOnlyTts,
           pronunciationPath: options.pronunciationPath,
           captionAlign: options.captionAlign ?? 'silencedetect',
           edgeOptions: options.edgeOptions,
@@ -692,11 +703,13 @@ export async function renderLanguageVariants(
       } catch (error) {
         const reason = redactErrorMessage(error).slice(0, 260);
         options.onProgress?.(`[variant:${lang} error] ${reason}`);
+        const ttsUnavailable = Boolean(options.geminiOnlyTts) && isTtsUnavailableError(error);
         variants[lang] = {
           lang,
           status: 'failed',
           captionsByPlatform,
-          error: reason,
+          ...(ttsUnavailable ? { ttsUnavailable: true } : {}),
+          error: ttsUnavailable ? `Gemini TTS unavailable; video skipped (${reason})` : reason,
         };
       }
     }
@@ -708,10 +721,12 @@ export async function renderLanguageVariants(
 
       const otherLang = getAlternateVariantLang(lang);
       const otherEntry = variants[otherLang];
-      let fallbackVideos = otherEntry?.status === 'ready' ? otherEntry.videos : undefined;
+      // TTS unavailable: decided rule is "skip video, post cards" (no other-language video).
+      let fallbackVideos =
+        !entry.ttsUnavailable && otherEntry?.status === 'ready' ? otherEntry.videos : undefined;
 
       // Also check if the other language was already pre-rendered on disk from an earlier run
-      if (!fallbackVideos) {
+      if (!fallbackVideos && !entry.ttsUnavailable) {
         const discoveredOther = await discoverVariantVideos(
           mediaDir,
           input.repoName,
@@ -744,6 +759,7 @@ export async function renderLanguageVariants(
           failedLang: lang,
           fallbackMode: 'carousel',
           reason: entry.error ?? 'variant render failed',
+          ...(entry.ttsUnavailable ? { ttsUnavailable: true } : {}),
         };
         fallbackAlerts.push(alert);
         await options.onVariantFallback?.(alert);

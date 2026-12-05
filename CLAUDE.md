@@ -34,7 +34,8 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 - Don't run workflows, commit or push unless the user asks for it in that turn.
 
 ## Settled decisions (do not re-litigate; detail in docs/handoff.md section 5 and Appendix A section 5)
-1. Voice: Gemini TTS "Charon" for EN and UR. Edge/Piper are only fallbacks.
+1. Voice: Gemini TTS "Charon" for EN and UR. Published videos use Gemini only: if it fails or is no longer free,
+   skip the video, post cards, Telegram alert, never spend money. Edge/Piper only for local experiments.
 2. Template-fallback gate: 5 failed script validations (or the `MAX_GEMINI_SCRIPT_CALLS` cap, default 12 HTTP calls) mean
    `scriptSource='template'`, and then video and TTS are skipped unless `FORCE_TEMPLATE_VIDEO=true`. Attempts alternate
    primary / `GEMINI_FALLBACK_MODEL`; Urdu guard rejections are retried with feedback naming the exact tokens, code points and Unicode ranges.

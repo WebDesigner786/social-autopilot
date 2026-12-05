@@ -1,11 +1,11 @@
-import type { FinalCaptionPreview } from './final-caption.js';
-import type { FetchLike } from './github.js';
-import type { VariantLang } from './lang-plan.js';
-import type { PlatformName } from './platforms/types.js';
-import { redactErrorMessage, redactText } from './redact.js';
-import { DEFAULT_POSTING_TIMEZONE, formatLocalDateTime } from './schedule.js';
+import type { FinalCaptionPreview } from "./final-caption.js";
+import type { FetchLike } from "./github.js";
+import type { VariantLang } from "./lang-plan.js";
+import type { PlatformName } from "./platforms/types.js";
+import { redactErrorMessage, redactText } from "./redact.js";
+import { DEFAULT_POSTING_TIMEZONE, formatLocalDateTime } from "./schedule.js";
 
-export const TELEGRAM_API_BASE = 'https://api.telegram.org';
+export const TELEGRAM_API_BASE = "https://api.telegram.org";
 export const TELEGRAM_MAX_MESSAGE_CHARS = 4000;
 const TELEGRAM_TIMEOUT_MS = 10_000;
 
@@ -23,10 +23,14 @@ export interface NotifyResult {
 
 export interface VariantScheduleSummary {
   lang: VariantLang;
-  status: 'ready' | 'fallback' | 'failed' | 'cards-only';
+  status: "ready" | "fallback" | "failed" | "cards-only";
   captionMode?: string;
   targetsNow: PlatformName[];
-  queuedLater: Array<{ platform: PlatformName; notBefore: string; wave: number }>;
+  queuedLater: Array<{
+    platform: PlatformName;
+    notBefore: string;
+    wave: number;
+  }>;
   videoUrl?: string;
   fallbackNote?: string;
 }
@@ -38,7 +42,7 @@ export interface DraftsReadyNotice {
   previewText: string;
   portraitUrl: string;
   landscapeUrl: string;
-  scriptSource?: 'gemini' | 'gemini-fallback-model' | 'template';
+  scriptSource?: "gemini" | "gemini-fallback-model" | "template";
   templateFallbackWarning?: boolean;
   variantSchedule?: readonly VariantScheduleSummary[];
   /** Exact captions each platform will post now (Wave 1), with the media it will use */
@@ -50,7 +54,13 @@ export interface DraftsReadyNotice {
 export interface PublishedPlatformSummary {
   platform: PlatformName;
   lang?: VariantLang;
-  action: 'posted' | 'dry-run' | 'already-posted' | 'not-planned' | 'disabled' | 'failed';
+  action:
+    | "posted"
+    | "dry-run"
+    | "already-posted"
+    | "not-planned"
+    | "disabled"
+    | "failed";
   detail: string;
   postUrl?: string;
   queuedNext?: { lang: VariantLang; notBefore: string };
@@ -82,7 +92,7 @@ export interface FormatFallbackNotice {
 export interface VariantFallbackNotice {
   repoFullName: string;
   failedLang: VariantLang;
-  fallbackMode: 'other-language-video' | 'carousel';
+  fallbackMode: "other-language-video" | "carousel";
   fallbackLang?: VariantLang;
   reason: string;
   runUrl?: string;
@@ -136,7 +146,7 @@ export interface QueueMediaOrTokenAlertNotice {
   repo: string;
   platform: PlatformName;
   language: VariantLang;
-  kind: 'token' | 'media' | 'wave1-deleted' | 'wave1-failed';
+  kind: "token" | "media" | "wave1-deleted" | "wave1-failed";
   detail: string;
   runUrl?: string;
 }
@@ -148,14 +158,51 @@ export interface QueueCancelledNotice {
   runUrl?: string;
 }
 
-export function buildGitHubActionsRunUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const server = (env.GITHUB_SERVER_URL?.trim() || 'https://github.com').replace(/\/+$/, '');
+export function buildGitHubActionsRunUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const server = (
+    env.GITHUB_SERVER_URL?.trim() || "https://github.com"
+  ).replace(/\/+$/, "");
   const repo = env.GITHUB_REPOSITORY?.trim();
   const runId = env.GITHUB_RUN_ID?.trim();
   if (!repo || !runId) {
     return undefined;
   }
   return `${server}/${repo}/actions/runs/${runId}`;
+}
+
+/**
+ * Splits a long message into Telegram-sized parts on line boundaries (hard-splitting only a single
+ * line longer than the limit), each prefixed "(i/n)". Nothing is dropped.
+ */
+export function splitTelegramText(
+  text: string,
+  max: number = TELEGRAM_MAX_MESSAGE_CHARS,
+): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return [trimmed];
+  const budget = max - 12; // room for the "(i/n)\n" prefix
+  const pieces = trimmed.split("\n").flatMap((line) => {
+    if (line.length <= budget) return [line];
+    const out: string[] = [];
+    for (let i = 0; i < line.length; i += budget)
+      out.push(line.slice(i, i + budget));
+    return out;
+  });
+  const parts: string[] = [];
+  let current = "";
+  for (const piece of pieces) {
+    const candidate = current ? `${current}\n${piece}` : piece;
+    if (candidate.length > budget && current) {
+      parts.push(current);
+      current = piece;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) parts.push(current);
+  return parts.map((p, i) => `(${i + 1}/${parts.length})\n${p.trim()}`);
 }
 
 function clampTelegramText(text: string): string {
@@ -173,90 +220,101 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
       : notice.previewText.trim();
 
   const lines = [
-    `[social-autopilot] Drafts ready${notice.dryRun ? ' (DRY RUN)' : ' — approval needed'}`,
-    ...(notice.templateFallbackWarning || notice.scriptSource === 'template'
+    `[social-autopilot] Drafts ready${notice.dryRun ? " (DRY RUN)" : " — approval needed"}`,
+    ...(notice.templateFallbackWarning || notice.scriptSource === "template"
       ? [
-          '⚠️ TEMPLATE FALLBACK: Narration script used deterministic template (cards allowed; video skipped unless FORCE_TEMPLATE_VIDEO=true).',
+          "⚠️ TEMPLATE FALLBACK: Narration script used deterministic template (cards allowed; video skipped unless FORCE_TEMPLATE_VIDEO=true).",
         ]
       : []),
     `Repo: ${notice.repoFullName}`,
     `Title: ${notice.cardTitle}`,
     `Tagline: ${notice.cardTagline}`,
-    '',
+    "",
     notice.dryRun
-      ? '⚠️ DRY RUN: media was rendered but NOT published. Every media link below is a placeholder for the file this run WOULD publish and will not open (404). It is never an older video.'
-      : 'Media links point to the exact files rendered in this run (content-hashed). They are published to gh-pages right after this message and open within a few minutes.',
+      ? "⚠️ DRY RUN: media was rendered but NOT published. Every media link below is a placeholder for the file this run WOULD publish and will not open (404). It is never an older video."
+      : "Media links point to the exact files rendered in this run (content-hashed). They are published to gh-pages right after this message and open within a few minutes.",
   ];
-  const mediaLabel = notice.dryRun ? 'Media (placeholder, not published)' : 'Media';
+  const mediaLabel = notice.dryRun
+    ? "Media (placeholder, not published)"
+    : "Media";
 
   if (notice.variantSchedule && notice.variantSchedule.length > 0) {
-    lines.push('', 'Variants & Schedule:');
+    lines.push("", "Variants & Schedule:");
     for (const v of notice.variantSchedule) {
       const nowPart =
-        v.targetsNow.length > 0 ? `NOW -> ${v.targetsNow.join(', ')}` : 'NOW -> (none)';
+        v.targetsNow.length > 0
+          ? `NOW -> ${v.targetsNow.join(", ")}`
+          : "NOW -> (none)";
       const laterPart =
         v.queuedLater.length > 0
-          ? ` | QUEUED -> ${v.queuedLater.map((q) => `${q.platform} (wave ${q.wave}, after ${q.notBefore})`).join(', ')}`
-          : '';
-      const modePart = v.captionMode ? ` [${v.captionMode}]` : '';
-      const fbPart = v.fallbackNote ? ` — ${v.fallbackNote}` : '';
-      lines.push(`- ${v.lang.toUpperCase()} (${v.status}${modePart}): ${nowPart}${laterPart}${fbPart}`);
+          ? ` | QUEUED -> ${v.queuedLater.map((q) => `${q.platform} (wave ${q.wave}, after ${q.notBefore})`).join(", ")}`
+          : "";
+      const modePart = v.captionMode ? ` [${v.captionMode}]` : "";
+      const fbPart = v.fallbackNote ? ` — ${v.fallbackNote}` : "";
+      lines.push(
+        `- ${v.lang.toUpperCase()} (${v.status}${modePart}): ${nowPart}${laterPart}${fbPart}`,
+      );
       if (v.videoUrl) {
-        lines.push(`  ${notice.dryRun ? 'Video (placeholder, not published)' : 'Video'}: ${v.videoUrl}`);
+        lines.push(
+          `  ${notice.dryRun ? "Video (placeholder, not published)" : "Video"}: ${v.videoUrl}`,
+        );
       }
     }
   }
 
   if (notice.finalCaptions && notice.finalCaptions.length > 0) {
-    lines.push('', 'Final captions (posted after approval):');
+    lines.push("", "Final captions (posted after approval):");
     for (const c of notice.finalCaptions) {
-      const body = c.caption.length > 700 ? `${c.caption.slice(0, 697).trimEnd()}...` : c.caption;
       lines.push(
-        '',
-        `▶ ${c.platform}${c.lang ? ` (${c.lang.toUpperCase()})` : ''} — ${c.format}${c.enabled ? '' : ' [platform disabled]'}`,
+        "",
+        `▶ ${c.platform}${c.lang ? ` (${c.lang.toUpperCase()})` : ""} — ${c.format}${c.enabled ? "" : " [platform disabled]"}`,
         ...(c.mediaUrl ? [`${mediaLabel}: ${c.mediaUrl}`] : []),
-        body,
+        `Caption (${c.caption.length} chars, full text):`,
+        c.caption,
       );
     }
   } else {
-    lines.push('', 'Preview:', previewSnippet);
+    lines.push("", "Preview:", previewSnippet);
   }
 
   lines.push(
-    '',
-    `${notice.dryRun ? 'Portrait card (placeholder)' : 'Portrait card'}: ${notice.portraitUrl}`,
-    `${notice.dryRun ? 'Landscape card (placeholder)' : 'Landscape card'}: ${notice.landscapeUrl}`,
+    "",
+    `${notice.dryRun ? "Portrait card (placeholder)" : "Portrait card"}: ${notice.portraitUrl}`,
+    `${notice.dryRun ? "Landscape card (placeholder)" : "Landscape card"}: ${notice.landscapeUrl}`,
   );
 
   if (notice.runUrl) {
-    lines.push('', `Review & approve run: ${notice.runUrl}`);
+    lines.push("", `Review & approve run: ${notice.runUrl}`);
   }
 
-  return clampTelegramText(lines.join('\n'));
+  // Not clamped: sendTelegramMessage splits long previews into numbered parts.
+  return lines.join("\n").trim();
 }
 
 export function formatPublishedMessage(notice: PublishedNotice): string {
   const lines = [
-    `[social-autopilot] Published${notice.dryRun ? ' (DRY RUN)' : ''}`,
+    `[social-autopilot] Published${notice.dryRun ? " (DRY RUN)" : ""}`,
     `Repo: ${notice.repoFullName}`,
-    '',
-    'Results:',
+    "",
+    "Results:",
   ];
 
   for (const row of notice.results) {
-    const langTag = row.lang ? `[${row.lang}]` : '';
-    const linkPart = row.postUrl ? ` — ${row.postUrl}` : '';
+    const langTag = row.lang ? `[${row.lang}]` : "";
+    const linkPart = row.postUrl ? ` — ${row.postUrl}` : "";
     const queuePart = row.queuedNext
       ? ` (queued ${row.queuedNext.lang} after ${row.queuedNext.notBefore})`
-      : '';
-    lines.push(`- ${row.platform}${langTag}: ${row.action} (${row.detail})${linkPart}${queuePart}`);
+      : "";
+    lines.push(
+      `- ${row.platform}${langTag}: ${row.action} (${row.detail})${linkPart}${queuePart}`,
+    );
   }
 
   if (notice.runUrl) {
-    lines.push('', `Run: ${notice.runUrl}`);
+    lines.push("", `Run: ${notice.runUrl}`);
   }
 
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export function formatFailedMessage(
@@ -265,14 +323,14 @@ export function formatFailedMessage(
 ): string {
   const safeReason = redactText(notice.reason, env);
   const lines = [
-    '[social-autopilot] Failure alert',
+    "[social-autopilot] Failure alert",
     notice.workflow ? `Workflow: ${notice.workflow}` : null,
     notice.job ? `Job: ${notice.job}` : null,
     `Reason: ${safeReason}`,
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((line): line is string => Boolean(line));
 
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export function formatFallbackMessage(
@@ -288,7 +346,7 @@ export function formatFallbackMessage(
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((line): line is string => Boolean(line));
 
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export function formatVariantFallbackMessage(
@@ -297,9 +355,9 @@ export function formatVariantFallbackMessage(
 ): string {
   const safeReason = redactText(notice.reason, env);
   const targetDesc =
-    notice.fallbackMode === 'other-language-video' && notice.fallbackLang
+    notice.fallbackMode === "other-language-video" && notice.fallbackLang
       ? `using "${notice.fallbackLang}" video instead`
-      : 'falling back to carousel/cards instead of video';
+      : "falling back to carousel/cards instead of video";
   const lines = [
     `[social-autopilot] Language variant fallback (${notice.failedLang})`,
     `Repo: ${notice.repoFullName}`,
@@ -308,7 +366,7 @@ export function formatVariantFallbackMessage(
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((line): line is string => Boolean(line));
 
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 /**
@@ -330,40 +388,42 @@ export async function sendTelegramMessage(
   if (!botToken || !chatId) {
     return {
       sent: false,
-      reason: 'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured',
+      reason: "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured",
     };
   }
 
-  const safeText = clampTelegramText(redactText(rawText, env, [botToken]));
+  const parts = splitTelegramText(redactText(rawText, env, [botToken]));
 
   try {
-    const url = `${TELEGRAM_API_BASE}/bot${botToken}/sendMessage`;
-    const response = await fetchFn(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: safeText,
-        disable_web_page_preview: false,
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    for (const safeText of parts) {
+      const url = `${TELEGRAM_API_BASE}/bot${botToken}/sendMessage`;
+      const response = await fetchFn(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: safeText,
+          disable_web_page_preview: false,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
 
-    if (!response.ok) {
-      let description = '';
-      try {
-        const body = (await response.json()) as { description?: unknown };
-        if (typeof body.description === 'string') {
-          description = `: ${redactText(body.description, env, [botToken])}`;
+      if (!response.ok) {
+        let description = "";
+        try {
+          const body = (await response.json()) as { description?: unknown };
+          if (typeof body.description === "string") {
+            description = `: ${redactText(body.description, env, [botToken])}`;
+          }
+        } catch {
+          // Ignore non-JSON bodies
         }
-      } catch {
-        // Ignore non-JSON bodies
+        const reason = `Telegram API returned HTTP ${response.status}${description}`;
+        log(`[notify] Warning (non-blocking): ${reason}`);
+        return { sent: false, reason };
       }
-      const reason = `Telegram API returned HTTP ${response.status}${description}`;
-      log(`[notify] Warning (non-blocking): ${reason}`);
-      return { sent: false, reason };
     }
 
     return { sent: true };
@@ -409,27 +469,37 @@ export async function notifyVariantFallback(
   options: NotifyOptions = {},
 ): Promise<NotifyResult> {
   const env = options.env ?? process.env;
-  return sendTelegramMessage(formatVariantFallbackMessage(notice, env), options);
+  return sendTelegramMessage(
+    formatVariantFallbackMessage(notice, env),
+    options,
+  );
 }
 
-export function formatPlanBApprovedMessage(notice: PlanBApprovedNotice): string {
+export function formatPlanBApprovedMessage(
+  notice: PlanBApprovedNotice,
+): string {
   const tz = notice.timeZone ?? DEFAULT_POSTING_TIMEZONE;
   const lines: string[] = [
-    `[social-autopilot] Plan B approved & scheduled${notice.dryRun ? ' (DRY RUN)' : ''}`,
+    `[social-autopilot] Plan B approved & scheduled${notice.dryRun ? " (DRY RUN)" : ""}`,
     `Repo: ${notice.repoFullName}`,
-    '',
-    'Wave 1 (posted now):',
+    "",
+    "Wave 1 (posted now):",
   ];
 
   for (const row of notice.wave1Results) {
-    const langTag = row.lang ? `[${row.lang}]` : '';
-    const linkPart = row.postUrl ? ` — ${row.postUrl}` : '';
-    lines.push(`- ${row.platform}${langTag}: ${row.action} (${row.detail})${linkPart}`);
+    const langTag = row.lang ? `[${row.lang}]` : "";
+    const linkPart = row.postUrl ? ` — ${row.postUrl}` : "";
+    lines.push(
+      `- ${row.platform}${langTag}: ${row.action} (${row.detail})${linkPart}`,
+    );
   }
 
-  lines.push('', 'Wave 2 (scheduled in state/queue.json — covered by this approval):');
+  lines.push(
+    "",
+    "Wave 2 (scheduled in state/queue.json — covered by this approval):",
+  );
   if (notice.wave2Queued.length === 0) {
-    lines.push('- (none queued)');
+    lines.push("- (none queued)");
   } else {
     for (const item of notice.wave2Queued) {
       const localStr = formatLocalDateTime(item.dueAt, tz);
@@ -441,19 +511,21 @@ export function formatPlanBApprovedMessage(notice: PlanBApprovedNotice): string 
       }
     }
     lines.push(
-      '',
+      "",
       'Cancel any queued item anytime via Actions -> "cancel_queue_item" (input: id or repo).',
     );
   }
 
   if (notice.runUrl) {
-    lines.push('', `Run: ${notice.runUrl}`);
+    lines.push("", `Run: ${notice.runUrl}`);
   }
 
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
-export function formatQueuePreAlertMessage(notice: QueuePreAlertNotice): string {
+export function formatQueuePreAlertMessage(
+  notice: QueuePreAlertNotice,
+): string {
   const tz = notice.timeZone ?? DEFAULT_POSTING_TIMEZONE;
   const localStr = formatLocalDateTime(notice.dueAt, tz);
   const lines = [
@@ -471,16 +543,16 @@ export function formatQueuePreAlertMessage(notice: QueuePreAlertNotice): string 
       notice.captionSnippet.length > 220
         ? `${notice.captionSnippet.slice(0, 217).trimEnd()}...`
         : notice.captionSnippet;
-    lines.push('', 'Caption preview:', snippet);
+    lines.push("", "Caption preview:", snippet);
   }
   lines.push(
-    '',
+    "",
     `To cancel before publishing: run Actions workflow "cancel_queue_item" with id="${notice.id}" or repo="${notice.repo}".`,
   );
   if (notice.runUrl) {
     lines.push(`Run: ${notice.runUrl}`);
   }
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export function formatDuplicateCaptionBlockedMessage(
@@ -491,10 +563,10 @@ export function formatDuplicateCaptionBlockedMessage(
     `Repo: ${notice.repoFullName}`,
     `Target: ${notice.platform} (${notice.language})`,
     `Similarity: initial=${notice.initialScore}, after 1 regeneration=${notice.finalScore} (threshold=${notice.threshold})`,
-    'Action: Second-wave post was NOT sent. Update copy/brief or re-queue manually if desired.',
+    "Action: Second-wave post was NOT sent. Update copy/brief or re-queue manually if desired.",
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((l): l is string => Boolean(l));
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export function formatQueueMediaOrTokenAlertMessage(
@@ -509,17 +581,19 @@ export function formatQueueMediaOrTokenAlertMessage(
     `Detail: ${safeDetail}`,
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((l): l is string => Boolean(l));
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
-export function formatQueueCancelledMessage(notice: QueueCancelledNotice): string {
+export function formatQueueCancelledMessage(
+  notice: QueueCancelledNotice,
+): string {
   const lines = [
-    `[social-autopilot] Queue cancellation${notice.dryRun ? ' (DRY RUN)' : ''}`,
+    `[social-autopilot] Queue cancellation${notice.dryRun ? " (DRY RUN)" : ""}`,
     `Target: ${notice.target}`,
-    `Cancelled (${notice.cancelledIds.length}): ${notice.cancelledIds.length > 0 ? notice.cancelledIds.join(', ') : 'none matched'}`,
+    `Cancelled (${notice.cancelledIds.length}): ${notice.cancelledIds.length > 0 ? notice.cancelledIds.join(", ") : "none matched"}`,
     notice.runUrl ? `Run: ${notice.runUrl}` : null,
   ].filter((l): l is string => Boolean(l));
-  return clampTelegramText(lines.join('\n'));
+  return clampTelegramText(lines.join("\n"));
 }
 
 export async function notifyPlanBApproved(
@@ -540,7 +614,10 @@ export async function notifyDuplicateCaptionBlocked(
   notice: DuplicateCaptionBlockedNotice,
   options: NotifyOptions = {},
 ): Promise<NotifyResult> {
-  return sendTelegramMessage(formatDuplicateCaptionBlockedMessage(notice), options);
+  return sendTelegramMessage(
+    formatDuplicateCaptionBlockedMessage(notice),
+    options,
+  );
 }
 
 export async function notifyQueueMediaOrTokenAlert(
@@ -548,7 +625,10 @@ export async function notifyQueueMediaOrTokenAlert(
   options: NotifyOptions = {},
 ): Promise<NotifyResult> {
   const env = options.env ?? process.env;
-  return sendTelegramMessage(formatQueueMediaOrTokenAlertMessage(notice, env), options);
+  return sendTelegramMessage(
+    formatQueueMediaOrTokenAlertMessage(notice, env),
+    options,
+  );
 }
 
 export async function notifyQueueCancelled(

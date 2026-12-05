@@ -64,7 +64,9 @@ describe('permanent skip list (brand/skip-repos.json + SKIP_REPOS)', () => {
   it('committed config contains wasooli; matching is case- and owner-insensitive; SKIP_REPOS adds names', () => {
     expect(isRepoSkipped(COMMITTED, 'wasooli')).toBe(true);
     expect(isRepoSkipped(COMMITTED, 'WebDesigner786/Wasooli')).toBe(true);
-    expect(isRepoSkipped(COMMITTED, 'autopilot-live-test')).toBe(false);
+    // The Gate 1 throwaway repo is retired (2026-12-06): never announced again.
+    expect(isRepoSkipped(COMMITTED, 'autopilot-live-test')).toBe(true);
+    expect(isRepoSkipped(COMMITTED, 'signalmend')).toBe(false);
     const extra = loadSkipRepos({ env: { SKIP_REPOS: 'old-demo, Other/Thing' } });
     expect(isRepoSkipped(extra, 'wasooli')).toBe(true);
     expect(isRepoSkipped(extra, 'old-demo')).toBe(true);

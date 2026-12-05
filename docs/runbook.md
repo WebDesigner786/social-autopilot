@@ -132,7 +132,7 @@ platform itself.
 
 ## 5. Resetting a test repo
 
-Only for throwaway repos listed in `brand/test-repos.json` (for example `autopilot-live-test`).
+Only for throwaway repos listed in `brand/test-repos.json` (empty now: `autopilot-live-test` was retired to the skip list on 2026-12-06; add a new throwaway repo there before a future live test).
 Wasooli and anything in `brand/skip-repos.json` is always refused.
 
 1. Delete the test post on the platform first (if you want to post it again).
@@ -207,7 +207,7 @@ updated.
    `dueAt` in the past.
 4. **Variables:** Settings → Variables. `AUTOPILOT_ENABLED=true`; only the platforms you want have
    `ENABLE_*=true`; the `production` environment has **no** `ENABLE_*` variables.
-5. **Skip list:** `brand/skip-repos.json` still contains `wasooli`.
+5. **Skip list:** `brand/skip-repos.json` still contains `wasooli` and `autopilot-live-test`.
 6. **Gemini models:** `npm run models:check` passes. Model names change; if it fails, update the
    model variable before the next new repo.
 7. **Local sanity:** `npm run typecheck` and `npm test` both pass on `main`.

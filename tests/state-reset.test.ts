@@ -107,9 +107,9 @@ describe('resetTestRepoState (supported path to clear throwaway test-repo record
     expect(() => parseResetPlatforms('tiktok')).toThrow(/Unknown platform/);
   });
 
-  it('committed allow-list contains only the throwaway repo and never a skip-listed repo', () => {
+  it('committed allow-list never contains a skip-listed repo (empty since the throwaway repo was retired)', () => {
     const testRepos = loadTestRepos();
-    expect([...testRepos]).toEqual(['autopilot-live-test']);
+    expect([...testRepos]).toEqual([]);
     const skip = loadSkipRepos({ env: {} });
     for (const r of testRepos) expect(skip.names.has(r)).toBe(false);
   });

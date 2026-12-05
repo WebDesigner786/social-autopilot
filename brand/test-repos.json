@@ -1,4 +1,4 @@
 {
   "note": "Throwaway repos used only for live publishing tests. Only these can be reset by the reset-test-repo-state workflow (npm run state:reset-test-repo). Repos on brand/skip-repos.json are always refused, even if listed here.",
-  "repos": ["autopilot-live-test"]
+  "repos": []
 }

@@ -101,17 +101,9 @@
     },
     "formats": {
       "linkedin": {
-        "video:en": "ok"
+        "video:en": "ok",
+        "video:ur": "ok"
       }
-    },
-    "queue": [
-      {
-        "platform": "linkedin",
-        "lang": "ur",
-        "notBefore": "2026-12-05T15:06:00.000Z",
-        "queuedAt": "2026-12-05T13:53:42.720Z",
-        "wave": 2
-      }
-    ]
+    }
   }
 }

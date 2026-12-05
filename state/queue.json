@@ -117,8 +117,8 @@
       "language": "ur",
       "format": "video",
       "dueAt": "2026-12-05T15:06:00.000Z",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "createdAt": "2026-12-05T13:53:42.720Z",
       "wave": 2,
       "wave1Language": "en",
@@ -159,7 +159,9 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/ur/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/autopilot-live-test/ur/landscape.310d63fbc19b.mp4",
       "landscapeVideoDurationSec": 31.75,
-      "landscapeVideoBytes": 1000740
+      "landscapeVideoBytes": 1000740,
+      "completedAt": "2026-12-05T16:33:53.095Z",
+      "postUrl": "https://www.linkedin.com/feed/update/urn%3Ali%3AugcPost%3A7535018658310275072/"
     }
   ]
 }

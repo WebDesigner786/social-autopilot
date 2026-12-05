@@ -9,6 +9,9 @@ import {
   type ProjectBrief,
 } from '../brief.js';
 import { sanitizeRepoSlug } from '../card.js';
+import { isBacklogFramed } from '../backlog.js';
+import { loadSkipRepos } from '../skip-repos.js';
+import { loadState } from '../state.js';
 import {
   getBrandAvatarPath,
   getBriefsDir,
@@ -22,6 +25,7 @@ import {
   getGeminiTtsModel,
   getGeminiTtsVoice,
   getGitHubToken,
+  getStateFilePath,
   getGitHubUsername,
   getMaxGeminiTtsCallsPerRun,
   getMaxTtsCallsPerRun,
@@ -447,6 +451,7 @@ async function main(): Promise<void> {
         brief,
         language,
         ...(measuredSpeakingWpm !== undefined ? { speakingWpm: measuredSpeakingWpm } : {}),
+        ...((await isBacklogFramedForVideo(args.repoName)) ? { isBacklog: true } : {}),
       },
       {
         apiKey: args.noAi ? undefined : geminiApiKey,
@@ -655,3 +660,14 @@ main().catch((error: unknown) => {
   console.error(`Video render failed: ${redactErrorMessage(error)}`);
   process.exitCode = 1;
 });
+
+/** Phase E1: a repo on brand/backlog.json that was never announced is narrated as an older project. */
+async function isBacklogFramedForVideo(repoName: string): Promise<boolean> {
+  try {
+    const framed = isBacklogFramed(repoName, await loadState(getStateFilePath()), loadSkipRepos({ env: process.env }));
+    if (framed) console.error(`[backlog] "${repoName}" is on the backlog list and was never announced: narration uses "a project I built earlier" framing.`);
+    return framed;
+  } catch {
+    return false;
+  }
+}

@@ -378,6 +378,8 @@ export interface RenderLanguageVariantsInput {
   };
   xResolvedText: string;
   languages: readonly VariantLang[];
+  /** Phase E1: narrate as an older project (see isBacklogFramed). */
+  isBacklog?: boolean;
 }
 
 export interface RenderLanguageVariantsOptions {
@@ -552,6 +554,7 @@ export async function renderLanguageVariants(
             brief: input.brief,
             language: lang,
             ...(measuredSpeakingWpm !== undefined ? { speakingWpm: measuredSpeakingWpm } : {}),
+            ...(input.isBacklog ? { isBacklog: true } : {}),
           },
           {
             apiKey: options.noAi ? undefined : options.geminiApiKey,

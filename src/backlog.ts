@@ -91,6 +91,30 @@ export function newRepoAnnouncedOnLocalDay(state: PostedState, nowMs: number, ti
   });
 }
 
+/**
+ * True when a repo should be presented as an older project ("a project I built earlier"): it is on
+ * the backlog allow-list, not skip-listed and never announced. Used for copy and narration framing
+ * (also for a forced preview of a backlog repo). Never throws: a broken list means "not framed".
+ */
+export function isBacklogFramed(
+  repoName: string,
+  state: PostedState,
+  skipRepos: SkipRepoList,
+  file: string = DEFAULT_BACKLOG_FILE,
+): boolean {
+  const name = norm(repoName);
+  if (isRepoSkipped(skipRepos, name)) return false;
+  let list: string[];
+  try {
+    list = loadBacklogList(skipRepos, file);
+  } catch {
+    return false;
+  }
+  if (!list.includes(name)) return false;
+  const record = Object.values(state).find((r) => r.name.toLowerCase() === name);
+  return !hasLiveSuccess(record);
+}
+
 export type BacklogGate = { allowed: true } | { allowed: false; reason: string };
 
 /** Weekly cap + new-repo-day rule, evaluated at prepare time (and again by the queue). */

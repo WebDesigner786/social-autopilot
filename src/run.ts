@@ -3,7 +3,7 @@ import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from '
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
 import { checkStatePushLock, type StatePushLock } from './state-commit.js';
 import { withPlatformDuplicateGuard } from './platform-duplicate.js';
-import { backlogCandidates, backlogGate, isBacklogEnabled, loadBacklogList } from './backlog.js';
+import { backlogCandidates, backlogGate, isBacklogEnabled, isBacklogFramed, loadBacklogList } from './backlog.js';
 import {
   collectPayloadMediaUrls,
   formatMediaNotReadyError,
@@ -1015,6 +1015,14 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       // Non-fatal: copy generation can still proceed from raw repo metadata + README
     }
 
+    // Backlog framing ("a project I built earlier"): a selected backlog repo, or a forced preview of
+    // a repo that is on brand/backlog.json and was never announced.
+    const presentAsBacklog =
+      target.selectionReason === 'backlog' ||
+      (target.selectionReason === 'forced' && isBacklogFramed(repo.name, postedState, skipRepos, options.backlogFile));
+    if (presentAsBacklog && target.selectionReason === 'forced') {
+      log(`[backlog] "${repo.name}" is on the backlog list and was never announced: copy and narration use "a project I built earlier" framing.`);
+    }
     const copyInput: RepoCopyInput = {
       name: repo.name,
       description: repo.description,
@@ -1024,7 +1032,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       homepageUrl: liveUrl,
       repoUrl: repo.html_url,
       brief: projectBrief,
-      ...(target.selectionReason === 'backlog' ? { isBacklog: true } : {}),
+      ...(presentAsBacklog ? { isBacklog: true } : {}),
     };
 
     const copyResult = await generateCopy(copyInput, {
@@ -1194,6 +1202,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           copy: copyResult.copy,
           xResolvedText,
           languages: languagesToRender,
+          ...(presentAsBacklog ? { isBacklog: true } : {}),
         },
         {
           mediaDir: mediaRoot,

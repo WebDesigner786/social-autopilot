@@ -302,6 +302,8 @@ in between, it merges record by record (a successful post or a finished queue it
   variable `BACKLOG_ENABLED=true`. Skip-listed repos (wasooli, autopilot-live-test) are refused: Announce fails if one is listed.
 - Announce picks a backlog repo only when there is no retry, no wave 2 due and no new repo; at most 1 per 7 days; never on a day
   a new repo was announced. You get the normal Telegram drafts message marked **BACKLOG** and approve as usual.
+- Copy and narration present a backlog repo as "a project I built earlier" (also in a forced Announce preview of a repo that is
+  on the list and never announced). Pinned scripts in `brand/approved-scripts/<repo>/` are used as they are.
 - Approving does not post anything: both waves go into the queue inside 19:00-21:30 PKT. The queue re-checks the flag and moves a
   backlog post to the next day if a new repo was announced that day. Captions say "a project I built earlier".
 - To stop: set `BACKLOG_ENABLED=false` (queued backlog items then stay pending; cancel them with **cancel_queue_item** if needed).

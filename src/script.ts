@@ -301,6 +301,8 @@ export interface NarrationScriptInput {
   language?: VoiceLanguage;
   /** Optional measured speaking rate (words per minute) used to derive word-count bounds */
   speakingWpm?: number;
+  /** Phase E1 backlog: an older portfolio project, never presented as a new launch. */
+  isBacklog?: boolean;
 }
 
 export interface GenerateScriptOptions {
@@ -1200,6 +1202,12 @@ export function buildScriptUserPrompt(input: NarrationScriptInput): string {
     `Build Story: ${brief.buildStory}`,
     `Key Numbers (strictly repo-derived): ${brief.keyNumbers.length > 0 ? brief.keyNumbers.join(' | ') : 'None'}`,
     `Confidence Note: ${brief.confidenceNote}`,
+    ...(input.isBacklog
+      ? [
+          '',
+          'Framing: this is a project I built earlier (from my portfolio), not a new launch. Never say or imply "just launched", "just shipped", "new", "today" or "this week" (in any language).',
+        ]
+      : []),
   ].join('\n');
 }
 

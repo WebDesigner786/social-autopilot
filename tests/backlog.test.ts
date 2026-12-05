@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   backlogCandidates,
   backlogGate,
+  isBacklogFramed,
   classifyRecordedRepos,
   loadBacklogList,
   newRepoAnnouncedOnLocalDay,
@@ -15,6 +16,7 @@ import type { GitHubRepo } from '../src/github.js';
 import type { PlatformPublisher } from '../src/platforms/types.js';
 import { loadQueue, processQueue, saveQueue, type QueueItem } from '../src/queue.js';
 import { runPrepare, runPublish } from '../src/run.js';
+import { buildScriptUserPrompt } from '../src/script.js';
 import { getLocalDateTimeParts, parsePostingWindow } from '../src/schedule.js';
 import { loadSkipRepos, type SkipRepoList } from '../src/skip-repos.js';
 import { loadState, saveState, type PostedState } from '../src/state.js';
@@ -71,8 +73,10 @@ function githubFetch(repos: GitHubRepo[]): typeof fetch {
 const BASELINE = '2026-11-28T00:00:00.000Z';
 
 describe('backlog allow-list (brand/backlog.json)', () => {
-  it('committed file is empty and loads; nothing is backlog-posted until you add names', () => {
-    expect(loadBacklogList(COMMITTED)).toEqual([]);
+  it('committed file loads, is your approved order, and never contains a skip-listed repo', () => {
+    const list = loadBacklogList(COMMITTED);
+    expect(list).toEqual(['nust-concordia-app', 'hooklabs-ai']);
+    for (const n of list) expect(COMMITTED.names.has(n)).toBe(false);
   });
 
   it('fails closed when a skip-listed repo (wasooli, autopilot-live-test) is listed', async () => {
@@ -356,5 +360,64 @@ describe('queue guards for backlog items', () => {
     const after = r.queue.items.find((i) => i.id === w2.id)!;
     expect(after.status).toBe('pending');
     expect(after.dueAt).toBe('2026-12-11T14:00:00.000Z');
+  });
+});
+
+describe('"a project I built earlier" framing (copy + narration)', () => {
+  const state: PostedState = {
+    '1': { name: 'old-app', announcedAt: BASELINE },
+    '2': { name: 'signalmend', announcedAt: BASELINE, platforms: { linkedin: 'ok' } },
+  };
+
+  it('isBacklogFramed: listed + never announced only; skip-listed, announced, unlisted and broken lists are not framed', async () => {
+    const d = await tmp();
+    const f = path.join(d, 'b.json');
+    await writeFile(f, JSON.stringify({ repos: ['old-app', 'signalmend'] }));
+    expect(isBacklogFramed('old-app', state, COMMITTED, f)).toBe(true);
+    expect(isBacklogFramed('WebDesigner786/Old-App', state, COMMITTED, f)).toBe(true);
+    expect(isBacklogFramed('signalmend', state, COMMITTED, f)).toBe(false);
+    expect(isBacklogFramed('other', state, COMMITTED, f)).toBe(false);
+    expect(isBacklogFramed('wasooli', state, COMMITTED, f)).toBe(false);
+    await writeFile(f, JSON.stringify({ repos: ['old-app', 'wasooli'] }));
+    expect(isBacklogFramed('old-app', state, COMMITTED, f)).toBe(false);
+  });
+
+  it('the narration prompt carries the framing only for backlog repos', () => {
+    const brief = {
+      oneLiner: 'x', problem: 'p', solution: 's', features: ['f'], techStack: ['TypeScript'], targetAudience: 'a',
+      buildStory: 'b', keyNumbers: [], confidenceNote: 'c',
+    } as never;
+    expect(buildScriptUserPrompt({ repoName: 'old-app', brief, isBacklog: true })).toContain('a project I built earlier');
+    expect(buildScriptUserPrompt({ repoName: 'old-app', brief })).not.toContain('built earlier');
+  });
+
+  it('a forced preview of a backlog-listed, never-announced repo uses the framing even with the flag off', async () => {
+    const dir = await tmp();
+    const statePath = path.join(dir, 'posted.json');
+    const backlogFile = path.join(dir, 'backlog.json');
+    await saveState(statePath, { '801': { name: 'old-app', announcedAt: BASELINE } });
+    await writeFile(backlogFile, JSON.stringify({ repos: ['old-app'] }));
+    const logs: string[] = [];
+    const prep = await runPrepare({
+      username: 'WebDesigner786',
+      statePath,
+      queuePath: path.join(dir, 'queue.json'),
+      draftsPath: path.join(dir, 'drafts.json'),
+      backlogFile,
+      cardsDir: path.join(dir, 'cards'),
+      briefsDir: path.join(dir, 'briefs'),
+      cardsRepo: 'WebDesigner786/social-autopilot',
+      cardsBranch: 'main',
+      dryRun: true,
+      forcedRepo: 'old-app',
+      nowIso: '2026-12-10T05:00:00.000Z',
+      env: { ENABLE_FACEBOOK: 'true' },
+      fetchFn: githubFetch([repo('old-app', 801)]),
+      skipRepos: COMMITTED,
+      logger: (m) => logs.push(m),
+    });
+    expect(prep.drafts.items[0]!.selectionReason).toBe('forced');
+    expect(logs.join('\n')).toContain('"a project I built earlier" framing');
+    expect(prep.drafts.items[0]!.copy.facebook).toContain('A project I built earlier');
   });
 });

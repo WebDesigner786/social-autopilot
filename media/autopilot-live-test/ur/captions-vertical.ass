@@ -11,72 +11,71 @@ Style: Caption,Noto Nastaliq Urdu,108,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H9600
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.25,0:00:00.50,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کیا{\c&H00FFFFFF&} آپ کو⁩
-Dialogue: 0,0:00:00.50,0:00:00.68,Caption,,0,0,0,,{\b700}‏⁧کیا {\c&H0045E6FF&}آپ{\c&H00FFFFFF&} کو⁩
-Dialogue: 0,0:00:00.68,0:00:00.83,Caption,,0,0,0,,{\b700}‏⁧کیا آپ {\c&H0045E6FF&}کو{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:00.86,0:00:01.11,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}بھی{\c&H00FFFFFF&} آٹومیٹڈ ڈیپلائمنٹ⁩
-Dialogue: 0,0:00:01.11,0:00:01.65,Caption,,0,0,0,,{\b700}‏⁧بھی {\c&H0045E6FF&}آٹومیٹڈ{\c&H00FFFFFF&} ڈیپلائمنٹ⁩
-Dialogue: 0,0:00:01.65,0:00:02.30,Caption,,0,0,0,,{\b700}‏⁧بھی آٹومیٹڈ {\c&H0045E6FF&}ڈیپلائمنٹ{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:02.33,0:00:02.59,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}چیک{\c&H00FFFFFF&} کرنے میں⁩
-Dialogue: 0,0:00:02.59,0:00:02.91,Caption,,0,0,0,,{\b700}‏⁧چیک {\c&H0045E6FF&}کرنے{\c&H00FFFFFF&} میں⁩
-Dialogue: 0,0:00:02.91,0:00:03.12,Caption,,0,0,0,,{\b700}‏⁧چیک کرنے {\c&H0045E6FF&}میں{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:03.16,0:00:03.48,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مشکل{\c&H00FFFFFF&} ہوتی ہے؟⁩
-Dialogue: 0,0:00:03.48,0:00:03.81,Caption,,0,0,0,,{\b700}‏⁧مشکل {\c&H0045E6FF&}ہوتی{\c&H00FFFFFF&} ہے؟⁩
-Dialogue: 0,0:00:03.81,0:00:03.95,Caption,,0,0,0,,{\b700}‏⁧مشکل ہوتی {\c&H0045E6FF&}ہے؟{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:04.72,0:00:05.29,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ڈویلپرز{\c&H00FFFFFF&} کو آٹومیٹڈ⁩
-Dialogue: 0,0:00:05.29,0:00:05.49,Caption,,0,0,0,,{\b700}‏⁧ڈویلپرز {\c&H0045E6FF&}کو{\c&H00FFFFFF&} آٹومیٹڈ⁩
-Dialogue: 0,0:00:05.49,0:00:06.02,Caption,,0,0,0,,{\b700}‏⁧ڈویلپرز کو {\c&H0045E6FF&}آٹومیٹڈ{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:06.06,0:00:06.79,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ڈیپلائمنٹ{\c&H00FFFFFF&} اور لائیو⁩
-Dialogue: 0,0:00:06.79,0:00:07.06,Caption,,0,0,0,,{\b700}‏⁧ڈیپلائمنٹ {\c&H0045E6FF&}اور{\c&H00FFFFFF&} لائیو⁩
-Dialogue: 0,0:00:07.06,0:00:07.45,Caption,,0,0,0,,{\b700}‏⁧ڈیپلائمنٹ اور {\c&H0045E6FF&}لائیو{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:07.48,0:00:07.68,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}یو{\c&H00FFFFFF&} آر ایل⁩
-Dialogue: 0,0:00:07.68,0:00:07.87,Caption,,0,0,0,,{\b700}‏⁧یو {\c&H0045E6FF&}آر{\c&H00FFFFFF&} ایل⁩
-Dialogue: 0,0:00:07.87,0:00:08.10,Caption,,0,0,0,,{\b700}‏⁧یو آر {\c&H0045E6FF&}ایل{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:08.14,0:00:08.87,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}انٹیگریشن{\c&H00FFFFFF&} کے لیے⁩
-Dialogue: 0,0:00:08.87,0:00:09.06,Caption,,0,0,0,,{\b700}‏⁧انٹیگریشن {\c&H0045E6FF&}کے{\c&H00FFFFFF&} لیے⁩
-Dialogue: 0,0:00:09.06,0:00:09.29,Caption,,0,0,0,,{\b700}‏⁧انٹیگریشن کے {\c&H0045E6FF&}لیے{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:09.33,0:00:09.75,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہمیشہ{\c&H00FFFFFF&} ایک وقف⁩
-Dialogue: 0,0:00:09.75,0:00:10.02,Caption,,0,0,0,,{\b700}‏⁧ہمیشہ {\c&H0045E6FF&}ایک{\c&H00FFFFFF&} وقف⁩
-Dialogue: 0,0:00:10.02,0:00:10.25,Caption,,0,0,0,,{\b700}‏⁧ہمیشہ ایک {\c&H0045E6FF&}وقف{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:10.29,0:00:10.56,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}شدہ{\c&H00FFFFFF&} ٹیسٹنگ ماحول⁩
-Dialogue: 0,0:00:10.56,0:00:11.06,Caption,,0,0,0,,{\b700}‏⁧شدہ {\c&H0045E6FF&}ٹیسٹنگ{\c&H00FFFFFF&} ماحول⁩
-Dialogue: 0,0:00:11.06,0:00:11.44,Caption,,0,0,0,,{\b700}‏⁧شدہ ٹیسٹنگ {\c&H0045E6FF&}ماحول{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:11.48,0:00:11.67,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کی{\c&H00FFFFFF&} ضرورت ہوتی⁩
-Dialogue: 0,0:00:11.67,0:00:12.10,Caption,,0,0,0,,{\b700}‏⁧کی {\c&H0045E6FF&}ضرورت{\c&H00FFFFFF&} ہوتی⁩
-Dialogue: 0,0:00:12.10,0:00:12.40,Caption,,0,0,0,,{\b700}‏⁧کی ضرورت {\c&H0045E6FF&}ہوتی{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:12.44,0:00:12.59,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:13.16,0:00:13.88,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}{\c&H0045E6FF&}Autopilot{\c&H00FFFFFF&} Live Test⁩
-Dialogue: 0,0:00:13.88,0:00:14.23,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}Autopilot {\c&H0045E6FF&}Live{\c&H00FFFFFF&} Test⁩
-Dialogue: 0,0:00:14.23,0:00:14.53,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}Autopilot Live {\c&H0045E6FF&}Test{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:14.57,0:00:15.29,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ریپوزیٹری{\c&H00FFFFFF&} ایک کم⁩
-Dialogue: 0,0:00:15.29,0:00:15.56,Caption,,0,0,0,,{\b700}‏⁧ریپوزیٹری {\c&H0045E6FF&}ایک{\c&H00FFFFFF&} کم⁩
-Dialogue: 0,0:00:15.56,0:00:15.71,Caption,,0,0,0,,{\b700}‏⁧ریپوزیٹری ایک {\c&H0045E6FF&}کم{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:15.75,0:00:15.94,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}از{\c&H00FFFFFF&} کم اسٹیٹک⁩
-Dialogue: 0,0:00:15.94,0:00:16.13,Caption,,0,0,0,,{\b700}‏⁧از {\c&H0045E6FF&}کم{\c&H00FFFFFF&} اسٹیٹک⁩
-Dialogue: 0,0:00:16.13,0:00:16.59,Caption,,0,0,0,,{\b700}‏⁧از کم {\c&H0045E6FF&}اسٹیٹک{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:16.63,0:00:17.13,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}لینڈنگ{\c&H00FFFFFF&} پیج اور⁩
-Dialogue: 0,0:00:17.13,0:00:17.39,Caption,,0,0,0,,{\b700}‏⁧لینڈنگ {\c&H0045E6FF&}پیج{\c&H00FFFFFF&} اور⁩
-Dialogue: 0,0:00:17.39,0:00:17.62,Caption,,0,0,0,,{\b700}‏⁧لینڈنگ پیج {\c&H0045E6FF&}اور{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:17.66,0:00:18.23,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}پروجیکٹ{\c&H00FFFFFF&} ڈاکومنٹیشن⁩
-Dialogue: 0,0:00:18.23,0:00:19.00,Caption,,0,0,0,,{\b700}‏⁧پروجیکٹ {\c&H0045E6FF&}ڈاکومنٹیشن{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:19.03,0:00:19.45,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}فراہم{\c&H00FFFFFF&} کرتی ہے۔⁩
-Dialogue: 0,0:00:19.45,0:00:19.80,Caption,,0,0,0,,{\b700}‏⁧فراہم {\c&H0045E6FF&}کرتی{\c&H00FFFFFF&} ہے۔⁩
-Dialogue: 0,0:00:19.80,0:00:19.95,Caption,,0,0,0,,{\b700}‏⁧فراہم کرتی {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:20.88,0:00:21.07,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}اس{\c&H00FFFFFF&} منصوبے میں⁩
-Dialogue: 0,0:00:21.07,0:00:21.54,Caption,,0,0,0,,{\b700}‏⁧اس {\c&H0045E6FF&}منصوبے{\c&H00FFFFFF&} میں⁩
-Dialogue: 0,0:00:21.54,0:00:21.76,Caption,,0,0,0,,{\b700}‏⁧اس منصوبے {\c&H0045E6FF&}میں{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:21.79,0:00:22.05,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}صرف{\fnInter\fs68}{\c&H00FFFFFF&} HTML {\fnNoto Nastaliq Urdu\fs108}ٹیکنالوجی⁩
-Dialogue: 0,0:00:22.05,0:00:22.37,Caption,,0,0,0,,{\b700}‏⁧صرف{\fnInter\fs68} {\c&H0045E6FF&}HTML{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs108}ٹیکنالوجی⁩
-Dialogue: 0,0:00:22.37,0:00:23.03,Caption,,0,0,0,,{\b700}‏⁧صرف{\fnInter\fs68} HTML {\fnNoto Nastaliq Urdu\fs108}{\c&H0045E6FF&}ٹیکنالوجی{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:23.06,0:00:23.61,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}استعمال{\c&H00FFFFFF&} ہوئی ہے۔⁩
-Dialogue: 0,0:00:23.61,0:00:23.94,Caption,,0,0,0,,{\b700}‏⁧استعمال {\c&H0045E6FF&}ہوئی{\c&H00FFFFFF&} ہے۔⁩
-Dialogue: 0,0:00:23.94,0:00:24.08,Caption,,0,0,0,,{\b700}‏⁧استعمال ہوئی {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:24.87,0:00:25.26,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مکمل{\c&H00FFFFFF&} پورٹ فولیو⁩
-Dialogue: 0,0:00:25.26,0:00:25.65,Caption,,0,0,0,,{\b700}‏⁧مکمل {\c&H0045E6FF&}پورٹ{\c&H00FFFFFF&} فولیو⁩
-Dialogue: 0,0:00:25.65,0:00:26.09,Caption,,0,0,0,,{\b700}‏⁧مکمل پورٹ {\c&H0045E6FF&}فولیو{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:26.13,0:00:26.70,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}دیکھنے{\c&H00FFFFFF&} کے لیے⁩
-Dialogue: 0,0:00:26.70,0:00:26.91,Caption,,0,0,0,,{\b700}‏⁧دیکھنے {\c&H0045E6FF&}کے{\c&H00FFFFFF&} لیے⁩
-Dialogue: 0,0:00:26.91,0:00:27.17,Caption,,0,0,0,,{\b700}‏⁧دیکھنے کے {\c&H0045E6FF&}لیے{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:27.22,0:00:28.39,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}{\c&H0045E6FF&}m-abdullah.me{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs108}وزٹ⁩
-Dialogue: 0,0:00:28.39,0:00:28.66,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}m-abdullah.me {\fnNoto Nastaliq Urdu\fs108}{\c&H0045E6FF&}وزٹ{\c&H00FFFFFF&}⁩
-Dialogue: 0,0:00:28.70,0:00:28.85,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کریں۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:00.25,0:00:00.52,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کیا{\c&H00FFFFFF&} آپ کو⁩
+Dialogue: 0,0:00:00.52,0:00:00.71,Caption,,0,0,0,,{\b700}‏⁧کیا {\c&H0045E6FF&}آپ{\c&H00FFFFFF&} کو⁩
+Dialogue: 0,0:00:00.71,0:00:00.87,Caption,,0,0,0,,{\b700}‏⁧کیا آپ {\c&H0045E6FF&}کو{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:00.90,0:00:01.17,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}بھی{\c&H00FFFFFF&} آٹومیٹڈ ڈیپلائمنٹ⁩
+Dialogue: 0,0:00:01.17,0:00:01.75,Caption,,0,0,0,,{\b700}‏⁧بھی {\c&H0045E6FF&}آٹومیٹڈ{\c&H00FFFFFF&} ڈیپلائمنٹ⁩
+Dialogue: 0,0:00:01.75,0:00:02.44,Caption,,0,0,0,,{\b700}‏⁧بھی آٹومیٹڈ {\c&H0045E6FF&}ڈیپلائمنٹ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:02.48,0:00:02.75,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}چیک{\c&H00FFFFFF&} کرنے میں⁩
+Dialogue: 0,0:00:02.75,0:00:03.09,Caption,,0,0,0,,{\b700}‏⁧چیک {\c&H0045E6FF&}کرنے{\c&H00FFFFFF&} میں⁩
+Dialogue: 0,0:00:03.09,0:00:03.33,Caption,,0,0,0,,{\b700}‏⁧چیک کرنے {\c&H0045E6FF&}میں{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:03.36,0:00:03.71,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مشکل{\c&H00FFFFFF&} ہوتی ہے؟⁩
+Dialogue: 0,0:00:03.71,0:00:04.06,Caption,,0,0,0,,{\b700}‏⁧مشکل {\c&H0045E6FF&}ہوتی{\c&H00FFFFFF&} ہے؟⁩
+Dialogue: 0,0:00:04.06,0:00:04.21,Caption,,0,0,0,,{\b700}‏⁧مشکل ہوتی {\c&H0045E6FF&}ہے؟{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:04.85,0:00:05.46,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ڈویلپرز{\c&H00FFFFFF&} کو آٹومیٹڈ⁩
+Dialogue: 0,0:00:05.46,0:00:05.66,Caption,,0,0,0,,{\b700}‏⁧ڈویلپرز {\c&H0045E6FF&}کو{\c&H00FFFFFF&} آٹومیٹڈ⁩
+Dialogue: 0,0:00:05.66,0:00:06.23,Caption,,0,0,0,,{\b700}‏⁧ڈویلپرز کو {\c&H0045E6FF&}آٹومیٹڈ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:06.27,0:00:07.04,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ڈیپلائمنٹ{\c&H00FFFFFF&} اور لائیو⁩
+Dialogue: 0,0:00:07.04,0:00:07.32,Caption,,0,0,0,,{\b700}‏⁧ڈیپلائمنٹ {\c&H0045E6FF&}اور{\c&H00FFFFFF&} لائیو⁩
+Dialogue: 0,0:00:07.32,0:00:07.72,Caption,,0,0,0,,{\b700}‏⁧ڈیپلائمنٹ اور {\c&H0045E6FF&}لائیو{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:07.76,0:00:07.97,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}یو{\c&H00FFFFFF&} آر ایل⁩
+Dialogue: 0,0:00:07.97,0:00:08.17,Caption,,0,0,0,,{\b700}‏⁧یو {\c&H0045E6FF&}آر{\c&H00FFFFFF&} ایل⁩
+Dialogue: 0,0:00:08.17,0:00:08.41,Caption,,0,0,0,,{\b700}‏⁧یو آر {\c&H0045E6FF&}ایل{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:08.45,0:00:09.22,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}انٹیگریشن{\c&H00FFFFFF&} کے لیے⁩
+Dialogue: 0,0:00:09.22,0:00:09.42,Caption,,0,0,0,,{\b700}‏⁧انٹیگریشن {\c&H0045E6FF&}کے{\c&H00FFFFFF&} لیے⁩
+Dialogue: 0,0:00:09.42,0:00:09.67,Caption,,0,0,0,,{\b700}‏⁧انٹیگریشن کے {\c&H0045E6FF&}لیے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:09.71,0:00:10.15,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہمیشہ{\c&H00FFFFFF&} ایک وقف⁩
+Dialogue: 0,0:00:10.15,0:00:10.43,Caption,,0,0,0,,{\b700}‏⁧ہمیشہ {\c&H0045E6FF&}ایک{\c&H00FFFFFF&} وقف⁩
+Dialogue: 0,0:00:10.43,0:00:10.68,Caption,,0,0,0,,{\b700}‏⁧ہمیشہ ایک {\c&H0045E6FF&}وقف{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:10.72,0:00:11.00,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}شدہ{\c&H00FFFFFF&} ٹیسٹنگ ماحول⁩
+Dialogue: 0,0:00:11.00,0:00:11.53,Caption,,0,0,0,,{\b700}‏⁧شدہ {\c&H0045E6FF&}ٹیسٹنگ{\c&H00FFFFFF&} ماحول⁩
+Dialogue: 0,0:00:11.53,0:00:11.93,Caption,,0,0,0,,{\b700}‏⁧شدہ ٹیسٹنگ {\c&H0045E6FF&}ماحول{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:11.97,0:00:12.17,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کی{\c&H00FFFFFF&} ضرورت ہوتی⁩
+Dialogue: 0,0:00:12.17,0:00:12.62,Caption,,0,0,0,,{\b700}‏⁧کی {\c&H0045E6FF&}ضرورت{\c&H00FFFFFF&} ہوتی⁩
+Dialogue: 0,0:00:12.62,0:00:12.94,Caption,,0,0,0,,{\b700}‏⁧کی ضرورت {\c&H0045E6FF&}ہوتی{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:12.98,0:00:13.15,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:13.81,0:00:14.53,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}{\c&H0045E6FF&}Autopilot{\c&H00FFFFFF&} Live Test⁩
+Dialogue: 0,0:00:14.53,0:00:14.87,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}Autopilot {\c&H0045E6FF&}Live{\c&H00FFFFFF&} Test⁩
+Dialogue: 0,0:00:14.87,0:00:15.18,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}Autopilot Live {\c&H0045E6FF&}Test{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:15.22,0:00:15.94,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ریپوزیٹری{\c&H00FFFFFF&} ایک کم⁩
+Dialogue: 0,0:00:15.94,0:00:16.20,Caption,,0,0,0,,{\b700}‏⁧ریپوزیٹری {\c&H0045E6FF&}ایک{\c&H00FFFFFF&} کم⁩
+Dialogue: 0,0:00:16.20,0:00:16.36,Caption,,0,0,0,,{\b700}‏⁧ریپوزیٹری ایک {\c&H0045E6FF&}کم{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:16.39,0:00:16.58,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}از{\c&H00FFFFFF&} کم اسٹیٹک⁩
+Dialogue: 0,0:00:16.58,0:00:16.77,Caption,,0,0,0,,{\b700}‏⁧از {\c&H0045E6FF&}کم{\c&H00FFFFFF&} اسٹیٹک⁩
+Dialogue: 0,0:00:16.77,0:00:17.23,Caption,,0,0,0,,{\b700}‏⁧از کم {\c&H0045E6FF&}اسٹیٹک{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:17.27,0:00:17.76,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}لینڈنگ{\c&H00FFFFFF&} پیج اور⁩
+Dialogue: 0,0:00:17.76,0:00:18.03,Caption,,0,0,0,,{\b700}‏⁧لینڈنگ {\c&H0045E6FF&}پیج{\c&H00FFFFFF&} اور⁩
+Dialogue: 0,0:00:18.03,0:00:18.26,Caption,,0,0,0,,{\b700}‏⁧لینڈنگ پیج {\c&H0045E6FF&}اور{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:18.29,0:00:18.86,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}پروجیکٹ{\c&H00FFFFFF&} ڈاکومنٹیشن⁩
+Dialogue: 0,0:00:18.86,0:00:19.62,Caption,,0,0,0,,{\b700}‏⁧پروجیکٹ {\c&H0045E6FF&}ڈاکومنٹیشن{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:19.66,0:00:20.08,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}فراہم{\c&H00FFFFFF&} کرتی ہے۔⁩
+Dialogue: 0,0:00:20.08,0:00:20.42,Caption,,0,0,0,,{\b700}‏⁧فراہم {\c&H0045E6FF&}کرتی{\c&H00FFFFFF&} ہے۔⁩
+Dialogue: 0,0:00:20.42,0:00:20.58,Caption,,0,0,0,,{\b700}‏⁧فراہم کرتی {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:20.99,0:00:21.20,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}اس{\c&H00FFFFFF&} منصوبے میں⁩
+Dialogue: 0,0:00:21.20,0:00:21.74,Caption,,0,0,0,,{\b700}‏⁧اس {\c&H0045E6FF&}منصوبے{\c&H00FFFFFF&} میں⁩
+Dialogue: 0,0:00:21.74,0:00:22.00,Caption,,0,0,0,,{\b700}‏⁧اس منصوبے {\c&H0045E6FF&}میں{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:22.04,0:00:22.33,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}صرف{\fnInter\fs68}{\c&H00FFFFFF&} HTML {\fnNoto Nastaliq Urdu\fs108}ٹیکنالوجی⁩
+Dialogue: 0,0:00:22.33,0:00:22.71,Caption,,0,0,0,,{\b700}‏⁧صرف{\fnInter\fs68} {\c&H0045E6FF&}HTML{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs108}ٹیکنالوجی⁩
+Dialogue: 0,0:00:22.71,0:00:23.46,Caption,,0,0,0,,{\b700}‏⁧صرف{\fnInter\fs68} HTML {\fnNoto Nastaliq Urdu\fs108}{\c&H0045E6FF&}ٹیکنالوجی{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:23.51,0:00:24.14,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}استعمال{\c&H00FFFFFF&} ہوئی ہے۔⁩
+Dialogue: 0,0:00:24.14,0:00:24.51,Caption,,0,0,0,,{\b700}‏⁧استعمال {\c&H0045E6FF&}ہوئی{\c&H00FFFFFF&} ہے۔⁩
+Dialogue: 0,0:00:24.51,0:00:24.68,Caption,,0,0,0,,{\b700}‏⁧استعمال ہوئی {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:25.31,0:00:25.71,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مکمل{\c&H00FFFFFF&} پورٹ فولیو⁩
+Dialogue: 0,0:00:25.71,0:00:26.11,Caption,,0,0,0,,{\b700}‏⁧مکمل {\c&H0045E6FF&}پورٹ{\c&H00FFFFFF&} فولیو⁩
+Dialogue: 0,0:00:26.11,0:00:26.55,Caption,,0,0,0,,{\b700}‏⁧مکمل پورٹ {\c&H0045E6FF&}فولیو{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:26.60,0:00:27.17,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}دیکھنے{\c&H00FFFFFF&} کے لیے⁩
+Dialogue: 0,0:00:27.17,0:00:27.39,Caption,,0,0,0,,{\b700}‏⁧دیکھنے {\c&H0045E6FF&}کے{\c&H00FFFFFF&} لیے⁩
+Dialogue: 0,0:00:27.39,0:00:27.66,Caption,,0,0,0,,{\b700}‏⁧دیکھنے کے {\c&H0045E6FF&}لیے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:27.71,0:00:28.90,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}{\c&H0045E6FF&}m-abdullah.me{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs108}وزٹ⁩
+Dialogue: 0,0:00:28.90,0:00:29.07,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs68}m-abdullah.me {\fnNoto Nastaliq Urdu\fs108}{\c&H0045E6FF&}وزٹ{\c&H00FFFFFF&}⁩

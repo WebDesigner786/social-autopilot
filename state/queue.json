@@ -10,7 +10,7 @@
       "language": "en",
       "format": "video",
       "dueAt": "2026-12-04T22:43:00.000Z",
-      "status": "pending",
+      "status": "skipped",
       "attempts": 0,
       "createdAt": "2026-12-04T21:33:44.901Z",
       "wave": 2,
@@ -51,7 +51,8 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/autopilot-live-test/en/landscape.650aa33337d1.mp4",
       "landscapeVideoDurationSec": 34.19,
-      "landscapeVideoBytes": 1272485
+      "landscapeVideoBytes": 1272485,
+      "skipReason": "Wave-1 post 1787569092307682 no longer exists on facebook."
     }
   ]
 }

@@ -11,70 +11,68 @@ Style: Caption,DejaVu Sans,56,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H96000000&,-1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.25,0:00:00.38,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}I{\r} built a dedicated environment to
-Dialogue: 0,0:00:00.38,0:00:00.68,Caption,,0,0,0,,I {\c&H0045E6FF&\fscx108\fscy108}built{\r} a dedicated environment to
-Dialogue: 0,0:00:00.68,0:00:00.81,Caption,,0,0,0,,I built {\c&H0045E6FF&\fscx108\fscy108}a{\r} dedicated environment to
-Dialogue: 0,0:00:00.81,0:00:01.33,Caption,,0,0,0,,I built a {\c&H0045E6FF&\fscx108\fscy108}dedicated{\r} environment to
-Dialogue: 0,0:00:01.33,0:00:01.95,Caption,,0,0,0,,I built a dedicated {\c&H0045E6FF&\fscx108\fscy108}environment{\r} to
-Dialogue: 0,0:00:01.95,0:00:02.06,Caption,,0,0,0,,I built a dedicated environment {\c&H0045E6FF&\fscx108\fscy108}to{\r}
-Dialogue: 0,0:00:02.09,0:00:02.33,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}test{\r} automated deployment workflows.
-Dialogue: 0,0:00:02.33,0:00:02.84,Caption,,0,0,0,,test {\c&H0045E6FF&\fscx108\fscy108}automated{\r} deployment workflows.
-Dialogue: 0,0:00:02.84,0:00:03.41,Caption,,0,0,0,,test automated {\c&H0045E6FF&\fscx108\fscy108}deployment{\r} workflows.
-Dialogue: 0,0:00:03.41,0:00:03.91,Caption,,0,0,0,,test automated deployment {\c&H0045E6FF&\fscx108\fscy108}workflows.{\r}
-Dialogue: 0,0:00:04.98,0:00:05.41,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Manual{\r} verification of automated
-Dialogue: 0,0:00:05.41,0:00:06.22,Caption,,0,0,0,,Manual {\c&H0045E6FF&\fscx108\fscy108}verification{\r} of automated
-Dialogue: 0,0:00:06.22,0:00:06.38,Caption,,0,0,0,,Manual verification {\c&H0045E6FF&\fscx108\fscy108}of{\r} automated
-Dialogue: 0,0:00:06.38,0:00:06.97,Caption,,0,0,0,,Manual verification of {\c&H0045E6FF&\fscx108\fscy108}automated{\r}
-Dialogue: 0,0:00:07.00,0:00:07.68,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}deployment{\r} pipelines and live URL
-Dialogue: 0,0:00:07.68,0:00:08.30,Caption,,0,0,0,,deployment {\c&H0045E6FF&\fscx108\fscy108}pipelines{\r} and live URL
-Dialogue: 0,0:00:08.30,0:00:08.52,Caption,,0,0,0,,deployment pipelines {\c&H0045E6FF&\fscx108\fscy108}and{\r} live URL
-Dialogue: 0,0:00:08.52,0:00:08.81,Caption,,0,0,0,,deployment pipelines and {\c&H0045E6FF&\fscx108\fscy108}live{\r} URL
-Dialogue: 0,0:00:08.81,0:00:09.01,Caption,,0,0,0,,deployment pipelines and live {\c&H0045E6FF&\fscx108\fscy108}URL{\r}
-Dialogue: 0,0:00:09.03,0:00:09.78,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}integration{\r} usually lacks a dedicated
-Dialogue: 0,0:00:09.78,0:00:10.27,Caption,,0,0,0,,integration {\c&H0045E6FF&\fscx108\fscy108}usually{\r} lacks a dedicated
-Dialogue: 0,0:00:10.27,0:00:10.63,Caption,,0,0,0,,integration usually {\c&H0045E6FF&\fscx108\fscy108}lacks{\r} a dedicated
-Dialogue: 0,0:00:10.63,0:00:10.78,Caption,,0,0,0,,integration usually lacks {\c&H0045E6FF&\fscx108\fscy108}a{\r} dedicated
-Dialogue: 0,0:00:10.78,0:00:11.38,Caption,,0,0,0,,integration usually lacks a {\c&H0045E6FF&\fscx108\fscy108}dedicated{\r}
-Dialogue: 0,0:00:11.40,0:00:11.89,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}testing{\r} environment.
-Dialogue: 0,0:00:11.89,0:00:12.62,Caption,,0,0,0,,testing {\c&H0045E6FF&\fscx108\fscy108}environment.{\r}
-Dialogue: 0,0:00:13.08,0:00:13.35,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}This{\r} project provides a minimal static
-Dialogue: 0,0:00:13.35,0:00:13.80,Caption,,0,0,0,,This {\c&H0045E6FF&\fscx108\fscy108}project{\r} provides a minimal static
-Dialogue: 0,0:00:13.80,0:00:14.31,Caption,,0,0,0,,This project {\c&H0045E6FF&\fscx108\fscy108}provides{\r} a minimal static
-Dialogue: 0,0:00:14.31,0:00:14.46,Caption,,0,0,0,,This project provides {\c&H0045E6FF&\fscx108\fscy108}a{\r} minimal static
-Dialogue: 0,0:00:14.46,0:00:14.91,Caption,,0,0,0,,This project provides a {\c&H0045E6FF&\fscx108\fscy108}minimal{\r} static
-Dialogue: 0,0:00:14.91,0:00:15.28,Caption,,0,0,0,,This project provides a minimal {\c&H0045E6FF&\fscx108\fscy108}static{\r}
-Dialogue: 0,0:00:15.30,0:00:15.75,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}landing{\r} page and project documentation
-Dialogue: 0,0:00:15.75,0:00:16.02,Caption,,0,0,0,,landing {\c&H0045E6FF&\fscx108\fscy108}page{\r} and project documentation
-Dialogue: 0,0:00:16.02,0:00:16.23,Caption,,0,0,0,,landing page {\c&H0045E6FF&\fscx108\fscy108}and{\r} project documentation
-Dialogue: 0,0:00:16.23,0:00:16.68,Caption,,0,0,0,,landing page and {\c&H0045E6FF&\fscx108\fscy108}project{\r} documentation
-Dialogue: 0,0:00:16.68,0:00:17.48,Caption,,0,0,0,,landing page and project {\c&H0045E6FF&\fscx108\fscy108}documentation{\r}
-Dialogue: 0,0:00:17.50,0:00:17.65,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}to{\r} verify automated deployment pipelines
-Dialogue: 0,0:00:17.65,0:00:18.04,Caption,,0,0,0,,to {\c&H0045E6FF&\fscx108\fscy108}verify{\r} automated deployment pipelines
-Dialogue: 0,0:00:18.04,0:00:18.61,Caption,,0,0,0,,to verify {\c&H0045E6FF&\fscx108\fscy108}automated{\r} deployment pipelines
-Dialogue: 0,0:00:18.61,0:00:19.25,Caption,,0,0,0,,to verify automated {\c&H0045E6FF&\fscx108\fscy108}deployment{\r} pipelines
-Dialogue: 0,0:00:19.25,0:00:19.80,Caption,,0,0,0,,to verify automated deployment {\c&H0045E6FF&\fscx108\fscy108}pipelines{\r}
-Dialogue: 0,0:00:19.82,0:00:20.03,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}and{\r} repository checks.
-Dialogue: 0,0:00:20.03,0:00:20.67,Caption,,0,0,0,,and {\c&H0045E6FF&\fscx108\fscy108}repository{\r} checks.
-Dialogue: 0,0:00:20.67,0:00:21.04,Caption,,0,0,0,,and repository {\c&H0045E6FF&\fscx108\fscy108}checks.{\r}
-Dialogue: 0,0:00:21.73,0:00:22.11,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Built{\r} using HTML and deployed on
-Dialogue: 0,0:00:22.11,0:00:22.49,Caption,,0,0,0,,Built {\c&H0045E6FF&\fscx108\fscy108}using{\r} HTML and deployed on
-Dialogue: 0,0:00:22.49,0:00:22.80,Caption,,0,0,0,,Built using {\c&H0045E6FF&\fscx108\fscy108}HTML{\r} and deployed on
-Dialogue: 0,0:00:22.80,0:00:23.04,Caption,,0,0,0,,Built using HTML {\c&H0045E6FF&\fscx108\fscy108}and{\r} deployed on
-Dialogue: 0,0:00:23.04,0:00:23.63,Caption,,0,0,0,,Built using HTML and {\c&H0045E6FF&\fscx108\fscy108}deployed{\r} on
-Dialogue: 0,0:00:23.63,0:00:23.77,Caption,,0,0,0,,Built using HTML and deployed {\c&H0045E6FF&\fscx108\fscy108}on{\r}
-Dialogue: 0,0:00:23.80,0:00:24.25,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Vercel{\r} to satisfy repository validation
-Dialogue: 0,0:00:24.25,0:00:24.42,Caption,,0,0,0,,Vercel {\c&H0045E6FF&\fscx108\fscy108}to{\r} satisfy repository validation
-Dialogue: 0,0:00:24.42,0:00:24.94,Caption,,0,0,0,,Vercel to {\c&H0045E6FF&\fscx108\fscy108}satisfy{\r} repository validation
-Dialogue: 0,0:00:24.94,0:00:25.68,Caption,,0,0,0,,Vercel to satisfy {\c&H0045E6FF&\fscx108\fscy108}repository{\r} validation
-Dialogue: 0,0:00:25.68,0:00:26.38,Caption,,0,0,0,,Vercel to satisfy repository {\c&H0045E6FF&\fscx108\fscy108}validation{\r}
-Dialogue: 0,0:00:26.41,0:00:27.26,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}requirements.{\r}
-Dialogue: 0,0:00:27.91,0:00:28.30,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Check{\r} out the live project on
-Dialogue: 0,0:00:28.30,0:00:28.55,Caption,,0,0,0,,Check {\c&H0045E6FF&\fscx108\fscy108}out{\r} the live project on
-Dialogue: 0,0:00:28.55,0:00:28.79,Caption,,0,0,0,,Check out {\c&H0045E6FF&\fscx108\fscy108}the{\r} live project on
-Dialogue: 0,0:00:28.79,0:00:29.11,Caption,,0,0,0,,Check out the {\c&H0045E6FF&\fscx108\fscy108}live{\r} project on
-Dialogue: 0,0:00:29.11,0:00:29.65,Caption,,0,0,0,,Check out the live {\c&H0045E6FF&\fscx108\fscy108}project{\r} on
-Dialogue: 0,0:00:29.65,0:00:29.79,Caption,,0,0,0,,Check out the live project {\c&H0045E6FF&\fscx108\fscy108}on{\r}
-Dialogue: 0,0:00:29.82,0:00:30.00,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}my{\r} portfolio at m-abdullah.me.
-Dialogue: 0,0:00:30.00,0:00:30.68,Caption,,0,0,0,,my {\c&H0045E6FF&\fscx108\fscy108}portfolio{\r} at m-abdullah.me.
-Dialogue: 0,0:00:30.68,0:00:30.85,Caption,,0,0,0,,my portfolio {\c&H0045E6FF&\fscx108\fscy108}at{\r} m-abdullah.me.
-Dialogue: 0,0:00:30.85,0:00:31.29,Caption,,0,0,0,,my portfolio at {\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me.{\r}
+Dialogue: 0,0:00:00.25,0:00:00.64,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Testing{\r} deployment workflows just got
+Dialogue: 0,0:00:00.64,0:00:01.18,Caption,,0,0,0,,Testing {\c&H0045E6FF&\fscx108\fscy108}deployment{\r} workflows just got
+Dialogue: 0,0:00:01.18,0:00:01.67,Caption,,0,0,0,,Testing deployment {\c&H0045E6FF&\fscx108\fscy108}workflows{\r} just got
+Dialogue: 0,0:00:01.67,0:00:01.90,Caption,,0,0,0,,Testing deployment workflows {\c&H0045E6FF&\fscx108\fscy108}just{\r} got
+Dialogue: 0,0:00:01.90,0:00:02.06,Caption,,0,0,0,,Testing deployment workflows just {\c&H0045E6FF&\fscx108\fscy108}got{\r}
+Dialogue: 0,0:00:02.08,0:00:02.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}simpler.{\r}
+Dialogue: 0,0:00:03.01,0:00:03.48,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Manually{\r} verifying automated deployment
+Dialogue: 0,0:00:03.48,0:00:04.00,Caption,,0,0,0,,Manually {\c&H0045E6FF&\fscx108\fscy108}verifying{\r} automated deployment
+Dialogue: 0,0:00:04.00,0:00:04.53,Caption,,0,0,0,,Manually verifying {\c&H0045E6FF&\fscx108\fscy108}automated{\r} deployment
+Dialogue: 0,0:00:04.53,0:00:05.09,Caption,,0,0,0,,Manually verifying automated {\c&H0045E6FF&\fscx108\fscy108}deployment{\r}
+Dialogue: 0,0:00:05.11,0:00:05.63,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}pipelines{\r} and live URL integration
+Dialogue: 0,0:00:05.63,0:00:05.82,Caption,,0,0,0,,pipelines {\c&H0045E6FF&\fscx108\fscy108}and{\r} live URL integration
+Dialogue: 0,0:00:05.82,0:00:06.07,Caption,,0,0,0,,pipelines and {\c&H0045E6FF&\fscx108\fscy108}live{\r} URL integration
+Dialogue: 0,0:00:06.07,0:00:06.26,Caption,,0,0,0,,pipelines and live {\c&H0045E6FF&\fscx108\fscy108}URL{\r} integration
+Dialogue: 0,0:00:06.26,0:00:06.87,Caption,,0,0,0,,pipelines and live URL {\c&H0045E6FF&\fscx108\fscy108}integration{\r}
+Dialogue: 0,0:00:06.90,0:00:07.31,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}usually{\r} requires a dedicated testing
+Dialogue: 0,0:00:07.31,0:00:07.78,Caption,,0,0,0,,usually {\c&H0045E6FF&\fscx108\fscy108}requires{\r} a dedicated testing
+Dialogue: 0,0:00:07.78,0:00:07.91,Caption,,0,0,0,,usually requires {\c&H0045E6FF&\fscx108\fscy108}a{\r} dedicated testing
+Dialogue: 0,0:00:07.91,0:00:08.44,Caption,,0,0,0,,usually requires a {\c&H0045E6FF&\fscx108\fscy108}dedicated{\r} testing
+Dialogue: 0,0:00:08.44,0:00:08.83,Caption,,0,0,0,,usually requires a dedicated {\c&H0045E6FF&\fscx108\fscy108}testing{\r}
+Dialogue: 0,0:00:08.85,0:00:09.47,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}environment.{\r}
+Dialogue: 0,0:00:09.76,0:00:09.90,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}I{\r} built a temporary test repository
+Dialogue: 0,0:00:09.90,0:00:10.23,Caption,,0,0,0,,I {\c&H0045E6FF&\fscx108\fscy108}built{\r} a temporary test repository
+Dialogue: 0,0:00:10.23,0:00:10.37,Caption,,0,0,0,,I built {\c&H0045E6FF&\fscx108\fscy108}a{\r} temporary test repository
+Dialogue: 0,0:00:10.37,0:00:10.94,Caption,,0,0,0,,I built a {\c&H0045E6FF&\fscx108\fscy108}temporary{\r} test repository
+Dialogue: 0,0:00:10.94,0:00:11.20,Caption,,0,0,0,,I built a temporary {\c&H0045E6FF&\fscx108\fscy108}test{\r} repository
+Dialogue: 0,0:00:11.20,0:00:11.81,Caption,,0,0,0,,I built a temporary test {\c&H0045E6FF&\fscx108\fscy108}repository{\r}
+Dialogue: 0,0:00:11.83,0:00:12.40,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}providing{\r} a minimal static landing page
+Dialogue: 0,0:00:12.40,0:00:12.54,Caption,,0,0,0,,providing {\c&H0045E6FF&\fscx108\fscy108}a{\r} minimal static landing page
+Dialogue: 0,0:00:12.54,0:00:12.99,Caption,,0,0,0,,providing a {\c&H0045E6FF&\fscx108\fscy108}minimal{\r} static landing page
+Dialogue: 0,0:00:12.99,0:00:13.37,Caption,,0,0,0,,providing a minimal {\c&H0045E6FF&\fscx108\fscy108}static{\r} landing page
+Dialogue: 0,0:00:13.37,0:00:13.82,Caption,,0,0,0,,providing a minimal static {\c&H0045E6FF&\fscx108\fscy108}landing{\r} page
+Dialogue: 0,0:00:13.82,0:00:14.06,Caption,,0,0,0,,providing a minimal static landing {\c&H0045E6FF&\fscx108\fscy108}page{\r}
+Dialogue: 0,0:00:14.09,0:00:14.23,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}to{\r} verify automated deployment workflows
+Dialogue: 0,0:00:14.23,0:00:14.62,Caption,,0,0,0,,to {\c&H0045E6FF&\fscx108\fscy108}verify{\r} automated deployment workflows
+Dialogue: 0,0:00:14.62,0:00:15.18,Caption,,0,0,0,,to verify {\c&H0045E6FF&\fscx108\fscy108}automated{\r} deployment workflows
+Dialogue: 0,0:00:15.18,0:00:15.81,Caption,,0,0,0,,to verify automated {\c&H0045E6FF&\fscx108\fscy108}deployment{\r} workflows
+Dialogue: 0,0:00:15.81,0:00:16.35,Caption,,0,0,0,,to verify automated deployment {\c&H0045E6FF&\fscx108\fscy108}workflows{\r}
+Dialogue: 0,0:00:16.38,0:00:16.58,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}and{\r} repository checks.
+Dialogue: 0,0:00:16.58,0:00:17.21,Caption,,0,0,0,,and {\c&H0045E6FF&\fscx108\fscy108}repository{\r} checks.
+Dialogue: 0,0:00:17.21,0:00:17.57,Caption,,0,0,0,,and repository {\c&H0045E6FF&\fscx108\fscy108}checks.{\r}
+Dialogue: 0,0:00:18.11,0:00:18.34,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}The{\r} project uses plain HTML and
+Dialogue: 0,0:00:18.34,0:00:18.84,Caption,,0,0,0,,The {\c&H0045E6FF&\fscx108\fscy108}project{\r} uses plain HTML and
+Dialogue: 0,0:00:18.84,0:00:19.15,Caption,,0,0,0,,The project {\c&H0045E6FF&\fscx108\fscy108}uses{\r} plain HTML and
+Dialogue: 0,0:00:19.15,0:00:19.51,Caption,,0,0,0,,The project uses {\c&H0045E6FF&\fscx108\fscy108}plain{\r} HTML and
+Dialogue: 0,0:00:19.51,0:00:19.82,Caption,,0,0,0,,The project uses plain {\c&H0045E6FF&\fscx108\fscy108}HTML{\r} and
+Dialogue: 0,0:00:19.82,0:00:20.02,Caption,,0,0,0,,The project uses plain HTML {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:20.05,0:00:20.55,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}deploys{\r} directly via Vercel for fast
+Dialogue: 0,0:00:20.55,0:00:21.13,Caption,,0,0,0,,deploys {\c&H0045E6FF&\fscx108\fscy108}directly{\r} via Vercel for fast
+Dialogue: 0,0:00:21.13,0:00:21.36,Caption,,0,0,0,,deploys directly {\c&H0045E6FF&\fscx108\fscy108}via{\r} Vercel for fast
+Dialogue: 0,0:00:21.36,0:00:21.80,Caption,,0,0,0,,deploys directly via {\c&H0045E6FF&\fscx108\fscy108}Vercel{\r} for fast
+Dialogue: 0,0:00:21.80,0:00:22.03,Caption,,0,0,0,,deploys directly via Vercel {\c&H0045E6FF&\fscx108\fscy108}for{\r} fast
+Dialogue: 0,0:00:22.03,0:00:22.30,Caption,,0,0,0,,deploys directly via Vercel for {\c&H0045E6FF&\fscx108\fscy108}fast{\r}
+Dialogue: 0,0:00:22.33,0:00:22.90,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}pipeline{\r} testing.
+Dialogue: 0,0:00:22.90,0:00:23.39,Caption,,0,0,0,,pipeline {\c&H0045E6FF&\fscx108\fscy108}testing.{\r}
+Dialogue: 0,0:00:23.85,0:00:24.22,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Check{\r} out the full project and
+Dialogue: 0,0:00:24.22,0:00:24.45,Caption,,0,0,0,,Check {\c&H0045E6FF&\fscx108\fscy108}out{\r} the full project and
+Dialogue: 0,0:00:24.45,0:00:24.68,Caption,,0,0,0,,Check out {\c&H0045E6FF&\fscx108\fscy108}the{\r} full project and
+Dialogue: 0,0:00:24.68,0:00:24.98,Caption,,0,0,0,,Check out the {\c&H0045E6FF&\fscx108\fscy108}full{\r} project and
+Dialogue: 0,0:00:24.98,0:00:25.48,Caption,,0,0,0,,Check out the full {\c&H0045E6FF&\fscx108\fscy108}project{\r} and
+Dialogue: 0,0:00:25.48,0:00:25.68,Caption,,0,0,0,,Check out the full project {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:25.71,0:00:25.87,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}my{\r} portfolio at m-abdullah.me.
+Dialogue: 0,0:00:25.87,0:00:26.50,Caption,,0,0,0,,my {\c&H0045E6FF&\fscx108\fscy108}portfolio{\r} at m-abdullah.me.
+Dialogue: 0,0:00:26.50,0:00:26.67,Caption,,0,0,0,,my portfolio {\c&H0045E6FF&\fscx108\fscy108}at{\r} m-abdullah.me.
+Dialogue: 0,0:00:26.67,0:00:27.44,Caption,,0,0,0,,my portfolio at {\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me.{\r}

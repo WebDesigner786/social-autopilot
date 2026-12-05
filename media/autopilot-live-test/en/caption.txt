@@ -3,36 +3,34 @@ Language: en
 Burned-in Caption Script Mode: english
 
 === Video Spoken Script ===
-I built a dedicated environment to test automated deployment workflows. Manual verification of automated deployment pipelines and live URL integration usually lacks a dedicated testing environment. This project provides a minimal static landing page and project documentation to verify automated deployment pipelines and repository checks. Built using HTML and deployed on Vercel to satisfy repository validation requirements. Check out the live project on my portfolio at m-abdullah.me.
+Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at m-abdullah.me.
 
 === Video Caption Script ===
-I built a dedicated environment to test automated deployment workflows. Manual verification of automated deployment pipelines and live URL integration usually lacks a dedicated testing environment. This project provides a minimal static landing page and project documentation to verify automated deployment pipelines and repository checks. Built using HTML and deployed on Vercel to satisfy repository validation requirements. Check out the live project on my portfolio at m-abdullah.me.
+Testing deployment workflows just got simpler. Manually verifying automated deployment pipelines and live URL integration usually requires a dedicated testing environment. I built a temporary test repository providing a minimal static landing page to verify automated deployment workflows and repository checks. The project uses plain HTML and deploys directly via Vercel for fast pipeline testing. Check out the full project and my portfolio at m-abdullah.me.
 
 === LINKEDIN Post Caption ===
-I built a temporary throwaway test repository to verify automated deployment workflows, repository metadata checks, and live URL integration.
+I built and deployed a temporary test repository to verify automated deployment workflows, repository metadata checks, and live URL integration.
 
-As a BSCS student at NUST SEECS building full-stack projects, manual verification of CI/CD pipelines requires dedicated testing environments. This project provides a minimal static landing page and documentation to test automated deployment workflows.
+As a BSCS student at NUST SEECS and full-stack developer, I occasionally need dedicated testing environments to ensure CI/CD pipelines, static hosting, and repository validation checks run smoothly before pushing larger applications.
 
-The tech stack consists of HTML and the deployment is handled via Vercel. Everything is set up specifically for testing automated deployment pipelines and repository checks.
+The project features a minimal static HTML landing page deployed via Vercel and clean documentation that satisfies repository validation requirements. It serves as a straightforward sandbox for testing automated deployment pipelines.
 
 https://autopilot-live-test.vercel.app
 
 === FACEBOOK Post Caption ===
-I built a temporary throwaway test repository called autopilot-live-test to verify automated deployment workflows, repository metadata checks, and live URL integration. As a BSCS student at NUST SEECS, I needed a dedicated testing environment. It provides a minimal static HTML landing page deployed via Vercel to test CI/CD pipelines.
+I built a temporary test repository to verify automated deployment workflows, repository metadata checks, and live URL integration. As a developer, I use this environment to test CI/CD pipelines and static hosting.
 
-https://autopilot-live-test.vercel.app
+It features a minimal static HTML landing page deployed via Vercel and project documentation satisfying validation requirements. Check it out here: https://autopilot-live-test.vercel.app
 
 === INSTAGRAM Post Caption ===
-I built a temporary throwaway test repository to verify automated deployment workflows and repository metadata checks. Featuring a minimal static HTML landing page deployed via Vercel for testing CI/CD pipelines.
+I built a temporary test repository to verify automated deployment workflows, repository metadata checks, and live URL integration. It features a minimal static HTML landing page deployed via Vercel and proper documentation for validation requirements. Check out the link in bio for more details.
 
-Check out the link in bio for more details.
-
-#HTML #Vercel #WebDevelopment #Developer #OpenSource #Testing
+#HTML #WebDevelopment #Developer #Vercel #Automation #Coding #OpenSource
 
 === X Post Caption ===
-I built a temporary test repository to verify automated deployment workflows and repository metadata checks using HTML and Vercel. https://autopilot-live-test.vercel.app
+I built a temporary test repository with a minimal HTML landing page on Vercel to verify automated deployment workflows and repository metadata checks. https://autopilot-live-test.vercel.app
 
 === YOUTUBE Post Caption ===
-I built a temporary throwaway test repository called autopilot-live-test to verify automated deployment workflows, repository metadata checks, and live URL integration. As a BSCS student at NUST SEECS, I needed a dedicated testing environment. It provides a minimal static HTML landing page deployed via Vercel to test CI/CD pipelines.
+I built a temporary test repository to verify automated deployment workflows, repository metadata checks, and live URL integration. As a developer, I use this environment to test CI/CD pipelines and static hosting.
 
-https://autopilot-live-test.vercel.app
+It features a minimal static HTML landing page deployed via Vercel and project documentation satisfying validation requirements. Check it out here: https://autopilot-live-test.vercel.app

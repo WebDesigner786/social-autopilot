@@ -1,67 +1,63 @@
 1
-00:00:00,000 --> 00:00:01,681
-I built a dedicated environment
+00:00:00,000 --> 00:00:01,632
+Testing deployment workflows just
 
 2
-00:00:01,703 --> 00:00:03,142
-to test automated deployment
+00:00:01,653 --> 00:00:02,198
+got simpler.
 
 3
-00:00:03,164 --> 00:00:03,659
-workflows.
+00:00:02,758 --> 00:00:04,255
+Manually verifying automated
 
 4
-00:00:04,734 --> 00:00:06,721
-Manual verification of automated
-
-5
-00:00:06,747 --> 00:00:08,758
+00:00:04,277 --> 00:00:05,987
 deployment pipelines and live URL
 
-6
-00:00:08,784 --> 00:00:10,508
-integration usually lacks a
+5
+00:00:06,009 --> 00:00:07,640
+integration usually requires a
 
-7
-00:00:10,534 --> 00:00:12,370
+6
+00:00:07,662 --> 00:00:09,223
 dedicated testing environment.
 
+7
+00:00:09,508 --> 00:00:10,930
+I built a temporary test
+
 8
-00:00:12,826 --> 00:00:14,635
-This project provides a minimal
+00:00:10,954 --> 00:00:12,714
+repository providing a minimal
 
 9
-00:00:14,659 --> 00:00:16,407
-static landing page and project
+00:00:12,738 --> 00:00:14,342
+static landing page to verify
 
 10
-00:00:16,431 --> 00:00:18,338
-documentation to verify automated
+00:00:14,366 --> 00:00:16,306
+automated deployment workflows and
 
 11
-00:00:18,362 --> 00:00:19,757
-deployment pipelines and
-
-12
-00:00:19,781 --> 00:00:20,793
+00:00:16,330 --> 00:00:17,320
 repository checks.
 
+12
+00:00:17,856 --> 00:00:19,538
+The project uses plain HTML
+
 13
-00:00:21,475 --> 00:00:23,353
-Built using HTML and deployed
+00:00:19,565 --> 00:00:21,519
+and deploys directly via Vercel
 
 14
-00:00:23,381 --> 00:00:25,399
-on Vercel to satisfy repository
+00:00:21,546 --> 00:00:23,135
+for fast pipeline testing.
 
 15
-00:00:25,427 --> 00:00:27,013
-validation requirements.
+00:00:23,603 --> 00:00:25,198
+Check out the full project
 
 16
-00:00:27,661 --> 00:00:29,369
-Check out the live project
-
-17
-00:00:29,398 --> 00:00:31,540
-on my portfolio at m-abdullah.me.
+00:00:25,225 --> 00:00:27,295
+and my portfolio at m-abdullah.me.

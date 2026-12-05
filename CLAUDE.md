@@ -54,15 +54,27 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 13. Caption fonts: Noto Nastaliq Urdu Bold (Urdu, 95/108) + Inter Bold (English 62/70, Latin words in Urdu lines 60/68), OFL, set only in `src/fonts.ts`. Jameel Noori Nastaleeq is not committable (license). Workflow fail-fast: `npm run fonts:check -- --probe-ffmpeg`.
 14. Queue timing does not rely on GitHub cron: `queue-waiter.yml` (GITHUB_TOKEN, no new secrets) sleeps until items are due and
     dispatches `queue.yml`; the cron is backup only; one Telegram alert per item >45 min overdue. External scheduler = documented fallback only.
+15. State writes go through `npm run state:commit` (`src/state-commit.ts`): 5 attempts, per-record 3-way merge of posted.json/queue.json
+    ("ok" and "done" are never lost). If all fail: rescue branch + Issue labelled `state-push-failed` + Telegram; while that Issue is
+    open, Announce publish and the queue refuse to post. Live Facebook/Instagram posts first check the account for the same caption
+    (`src/platform-duplicate.ts`); LinkedIn cannot read own posts and relies on the lock.
+16. Phase E1 backlog (`src/backlog.ts`) is off unless `BACKLOG_ENABLED=true`: only repos in `brand/backlog.json` (ordered; a
+    skip-listed name fails closed), never-announced only, max 1 per 7 days, never on a day a new repo is announced, approval gate,
+    then both waves are queued into the posting window (never posted at approval time). Preview: `npm run backlog:plan`.
 
 Everything else (model IDs, variables and secret names, approved scripts, measured facts, open questions, the full
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.
 
 ## Current state / next step
-As of 2026-12-04: cloud video render verified (pinned approved scripts in `brand/approved-scripts/`, no mixed-script Urdu),
-`RENDER_VIDEOS=true` set. Phase B GitHub dry-runs passed (queue, cancel, failure Issue, keepalive, token checks) except the
-announce dry-run, which waits at the `production` approval gate (only the user approves). Phase C done: media-URL readiness
-guard (`src/media-ready.ts`), AI voiceover disclosure (`AI_VOICEOVER_DISCLOSURE`), final captions + video links in approval
-previews. Permanent skip list `brand/skip-repos.json` (wasooli) added. **Next: GATE 1** - user creates a throwaway repo, then live tests one platform at a time
-(Facebook -> LinkedIn -> Instagram) with temporary `POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`,
-`MAX_POSTS_PER_PLATFORM_PER_DAY=3`. See docs/handoff.md section 9.
+As of 2026-12-06: **Gate 1 is complete.** Live tests passed on Facebook, LinkedIn and Instagram in English and Urdu (Instagram EN
+Reel https://www.instagram.com/reel/DglETBZCXL7/ verified with the AI label); the user deleted all test posts. Fonts are final
+(decision 13); Gemini script retries name the exact rejected tokens (decision 2); Gemini-only TTS (decision 1). Since then:
+queue waiter + one-time overdue alert (decision 14, verified end to end in a dry-run rehearsal), readiness gaps G1-G5 (Announce
+defers to queue items, kill switch re-checked after approval, capture errors fall back to cards, COPY FALLBACK flag, rejected gate
+= Telegram note), Node 24 + current Actions, safe state commits and duplicate guards (decision 15, verified on a throwaway branch),
+Phase E1 backlog behind `BACKLOG_ENABLED=false` (decision 16).
+**Production reset done:** test overrides deleted (window 19:00-21:30, wave 2 after 60 h, 1 post/platform/day), every `ENABLE_*`
+false, the `production` environment has no variables or secrets (approval reviewer: the user), gh-pages holds only CNAME,
+.nojekyll and index.html. `autopilot-live-test` is retired: skip-listed, private, removed from `brand/test-repos.json`.
+**Next: GATE 2 (user only)** - set `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true` at repo level, keep approval mode. See docs/handoff.md
+section 9 and docs/runbook.md.

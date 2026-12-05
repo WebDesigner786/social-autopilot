@@ -24,6 +24,10 @@ Facts this plan builds on:
 
 ## (a) Backlog queue for existing eligible repos
 
+**Implemented 2026-12-06 (behind `BACKLOG_ENABLED=false`).** `src/backlog.ts`, `npm run backlog:plan`, `brand/backlog.json`
+(empty). Differences from the sketch below: the read-only scan is the `backlog:plan` command (no workflow, no Telegram); after
+approval both waves are queued into the posting window instead of wave 1 posting at approval time. Runbook section 12.
+
 Goal: slowly announce older repos that are good enough, without flooding followers.
 
 **Selection**

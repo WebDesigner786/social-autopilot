@@ -1,6 +1,6 @@
-# HANDOFF — social-autopilot: video/voice quality complete, cloud render + go-live next
+# HANDOFF — social-autopilot: Gate 1 live tests passed, production reset done, Gate 2 next
 
-Date of handoff: Friday, 2026-12-04
+Date of handoff: Friday, 2026-12-04 (section 6 top block, sections 8 and 9 updated Sunday, 2026-12-06)
 Owner: Muhammad Abdullah (Islamabad, Asia/Karachi UTC+5; Windows 11 + Git Bash; GitHub `WebDesigner786`; portfolio https://m-abdullah.me)
 Repo: `WebDesigner786/social-autopilot` — local `D:\social-autopilot\social-autopilot`
 Coding agent: Antigravity ("Gemini 4 Neon"). Claude plans, writes the prompts the user pastes into Antigravity, and reads the screenshots/outputs the user brings back.
@@ -39,7 +39,7 @@ Important: never ask me to paste tokens, secrets or .env contents. You cannot he
 - Cloud workflow `video.yml` hardened (not yet committed/pushed at the time of the handoff request — see 6).
 - User verdict: "Voices are good enough", "I'm finally ok with voice and video as well in both languages."
 
-**Core objective now:** prove the hardened `video.yml` renders correctly on a GitHub runner (first cloud render), then continue the go-live checklist (dry-runs → throwaway-repo live tests → go-live).
+**Core objective now (2026-12-06):** Gate 1 live tests, the production reset and the hardening are done (section 6 top block). Next is Gate 2: the user enables the three platforms for real (section 9). Earlier objective, kept for history: prove the hardened `video.yml` on a GitHub runner (done 2026-12-04).
 
 ---
 
@@ -124,6 +124,39 @@ npm run typecheck && npm test
 ---
 
 ## 6. CURRENT PROGRESS & STATE
+
+**Updated 2026-12-06 (Claude Code session).** Everything below this block (2026-12-04) is history.
+
+**Gate 1 / Phase D - live tests: DONE.** Throwaway repo `autopilot-live-test`, one platform at a time, temporary overrides
+(window 00:00-23:59, wave 2 after 1 h, 3 posts/day). Facebook, LinkedIn and Instagram all passed in English and Urdu; the user
+verified each post (Instagram UR and EN Reels with the AI content label, full caption, hashtags, disclosure; EN Reel
+https://www.instagram.com/reel/DglETBZCXL7/ via run 47561661123) and then deleted all test posts.
+
+**Settled since 2026-12-04** (CLAUDE.md decisions):
+- Fonts final: Noto Nastaliq Urdu Bold + Inter Bold, set only in `src/fonts.ts`; workflows fail fast via `fonts:check -- --probe-ffmpeg` (decision 13).
+- Gemini script retries send feedback naming the exact rejected tokens, code points and Unicode ranges (decision 2).
+- Published videos use Gemini TTS only; on failure: skip video, post cards, Telegram alert, never spend money (decision 1, commit 345894b).
+- Queue waiter (`queue-waiter.yml`, GITHUB_TOKEN only) publishes wave-2 items on time; cron is backup; one Telegram alert per item
+  >45 min overdue (decision 14, commits 08c119f; dry-run rehearsal on a throwaway branch: kick -> waiter slept to the due time ->
+  dispatched the queue -> next waiter exited; no alert misfire).
+- G1-G5 (commit 8a55ade): Announce leaves wave-2 entries that have a queue item to the queue; the publish step re-checks
+  `AUTOPILOT_ENABLED` after approval; blank-frame/coverage capture errors fall back to cards; COPY FALLBACK flag in the drafts
+  message; a rejected approval gate sends a Telegram note instead of a failure Issue.
+- Node 24 and checkout/setup-node/upload-artifact v7, download-artifact v8 in every workflow (commit 999764e).
+- Safe state commits (decision 15): `npm run state:commit` replaces `git pull --rebase && git push` in announce, queue, cancel and
+  reset workflows (5 attempts, per-record merge; on failure rescue branch + `state-push-failed` Issue that pauses publishing).
+  Live Facebook/Instagram posts check the account for the same caption first. Verified on a throwaway branch under checkout@v7
+  (plain push, and a push that lost a race: attempt 2 merged by record).
+- Phase E1 backlog (decision 16) implemented behind `BACKLOG_ENABLED=false`; `brand/backlog.json` is empty.
+
+**Production reset (2026-12-06): DONE.** Deleted `POSTING_WINDOW_LOCAL`, `SECOND_WAVE_DELAY_HOURS`,
+`MAX_POSTS_PER_PLATFORM_PER_DAY` (code defaults 19:00-21:30, 60 h, 1/day); every `ENABLE_*` false; `production` environment has no
+variables and no secrets (its `AUTOPILOT_ENABLED` shadow and `GEMINI_API_KEY` copy deleted; reviewer: the user); stray repo secrets
+`AUTOPILOT_ENABLED` and `META_GRAPH_VERSION` deleted. gh-pages pruned (wasooli, signalmend, autopilot-live-test cards/media) and the
+stale project copy removed; it now holds only CNAME, .nojekyll and index.html (Pages build OK, old URLs 404).
+`autopilot-live-test`: on `brand/skip-repos.json`, repo made private (Vercel site still up; the portfolio already hides it),
+`brand/test-repos.json` emptied. Gate 2 read-only simulation: 0 new repos, 0 retries, no second wave due; Meta token 84 days,
+LinkedIn 54 days.
 
 **Updated 2026-12-04 (Claude Code session).** Commits on `main` (all pushed): `c459bbc` docs (CLAUDE.md + this handoff), `023ee25` pinned approved scripts + mixed-script Urdu validator, `bdea6a5` media-URL readiness guard, `1300ce1` AI voiceover disclosure, `21660b6` final captions + video links in approval previews. 281/281 tests, typecheck 0.
 
@@ -221,27 +254,29 @@ Write after seeing the cloud log; likely candidates: Urdu captions not rendering
 
 ## 8. OPEN QUESTIONS, BLOCKERS & LOOSE ENDS
 
-1. Cloud render result unknown (commit not confirmed pushed). Key checks: models:check = 200 + generateContent=yes for primary/fallback/TTS (`gemini-3.6-flash` unverified); `Script Source: gemini`, `Fallback: no`; stage timings < 30 min; avatar source `github-avatar`; Overall diagnostics PASS; Urdu captions render on Linux; contact sheets show no gray phone padding.
-2. Unconfirmed whether the "wait for media URL 200 before calling Meta/LinkedIn" guard exists.
-3. AI-voice disclosure rules on Meta/LinkedIn unverified; consider an "AI voiceover" note in captions.
-4. Approval message should show/link the video before approval.
-5. `brand/voice.md` should be edited by the user to reflect his real voice.
-6. Urdu text nits (section 4) — cosmetic; fix only if cloud regenerates them worse.
-7. Slight softness from 1.4× phone upscale — accepted.
-8. Optional cleanup: stray secrets `AUTOPILOT_ENABLED`, `META_GRAPH_VERSION`; gh-pages clutter / public `compare/` clips; Actions Node 24 bump.
-9. Caption drift up to ~0.5–0.9 s on some Urdu cues; Whisper alignment optional.
-10. Cloud-generated script may differ from approved local scripts (no cache on runner) — decide whether to pin approved scripts or accept regeneration.
+Resolved since 2026-12-04: cloud render, media-URL guard, AI-voice disclosure, approval previews with video links, stray secrets,
+gh-pages clutter, Node 24 bump, pinned approved scripts, scheduled-run unreliability (waiter), state-push races (decision 15).
+
+1. GitHub delivers scheduled runs late or not at all on this repo (~10% of queue crons). The waiter covers the queue; Announce and
+   detect still rely on their crons (acceptable: new repos are not time-critical).
+2. `checkout@v7` state pushes were verified on a throwaway branch; the first production state push happens with the first real post.
+3. LinkedIn cannot be checked for an existing post (no r_member_social); a lost LinkedIn record is covered only by the state-push lock.
+4. `brand/voice.md` should be edited by the user to reflect his real voice.
+5. Phase E1: open question from the plan, whether backlog posts use video or cards only (currently: same as a new repo).
+6. Caption drift up to ~0.5-0.9 s on some Urdu cues; Whisper alignment optional.
 
 ---
 
 ## 9. NEXT STEPS & LEFTOVER TASKS (in order; one checkpoint at a time)
 
-1. **User approves the announce dry-run** (run 47418061196, `production` gate) and checks that the run summary shows "Final Captions To Be Posted Now" with video links. Confirm Telegram received the "Drafts ready (DRY RUN)" and the two "Autopilot failed" test messages.
-2. **GATE 1 (user go needed):** user creates a throwaway public repo (description, README > 300 chars, Website URL on a deployment host, e.g. a tiny Vercel/GitHub Pages site). Temporarily set `POSTING_WINDOW_LOCAL=00:00-23:59`, `SECOND_WAVE_DELAY_HOURS=1`, `MAX_POSTS_PER_PLATFORM_PER_DAY=3`.
-3. **Phase D live tests, one platform at a time** (only that `ENABLE_*` true): Facebook -> LinkedIn -> Instagram. announce.yml `dry_run=false repo=<throwaway>`, user approves, user checks the post (and the Wave-2 post ~1-2 h later via queue.yml), then user deletes test posts. Never Wasooli. Afterwards restore `19:00-21:30`, `60`, `1` (or delete the overrides).
-4. **GATE 2 (user go needed):** set `ENABLE_LINKEDIN/FACEBOOK/INSTAGRAM=true` for real; keep approval mode.
-5. **Phase E extras** (each behind a default-false flag, tests, dry-run verified, nothing posted): backfill plan (counts first, never Wasooli), weekly digest, release posts, auto-publish validator, Phase 14 modules (Bluesky/Mastodon/Threads/Dev.to drafts, engagement-reply drafts to Telegram, analytics), Phase 15 X (paid - skip unless asked).
-6. Polish: Whisper alignment (optional), Jummah-aware scheduling, Actions Node 24 bump, cleanup of stray secrets/gh-pages clutter.
+1. **GATE 2 (user only):** set `ENABLE_LINKEDIN`, `ENABLE_FACEBOOK`, `ENABLE_INSTAGRAM` to `true` at repo level (never in the
+   `production` environment). Keep approval mode and `AUTOPILOT_ENABLED=true`. Nothing is announced until a new eligible repo appears.
+2. **First real announcement:** approve only after reading the Telegram drafts (COPY FALLBACK flag, captions, video links). Watch that
+   the publish job's state push succeeds and a Queue Waiter run starts for wave 2.
+3. **Phase E1 backlog (optional):** review `npm run backlog:plan`, put the repos you approve into `brand/backlog.json` in order, then set
+   `BACKLOG_ENABLED=true`. Max 1 per week.
+4. **Phase E next** (plan order): release posts, weekly digest, veto mode (docs/phase-e-plan.md).
+5. Polish: Whisper alignment (optional), Jummah-aware scheduling, `brand/voice.md`.
 
 ---
 

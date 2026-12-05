@@ -79,6 +79,9 @@ Every message starts with `[social-autopilot]`.
 | **Failure alert** | A workflow failed. A GitHub Issue "Autopilot failed" is also opened or updated. | Go to section 7. |
 | **Queue item overdue** | A queued post is more than 45 min past its time (sent once per item). Scheduled runs are late, the waiter stopped, or the item is blocked (e.g. its platform is off). | Actions → **Publish Scheduled Queue** → Run workflow (dry_run off), once. If it is still pending afterwards, read that run's summary. See section 10. |
 | **Approval rejected** | You rejected the `production` gate. Nothing was posted; no Issue is opened. | Nothing. |
+| **STATE PUSH FAILED: publishing is paused** | A run posted or changed queue items but could not save `state/` to GitHub after 5 tries. An Issue labelled `state-push-failed` is open, and Announce and the queue refuse to post until it is closed. | Section 11. |
+| **Publish stopped: state push lock** | You approved a post while a `state-push-failed` Issue was open. Nothing was posted. | Section 11, then run Announce again. |
+| **Duplicate prevented** | Facebook or Instagram already had a post with this caption (a lost record), so it was not posted again; it is now recorded as posted. | Nothing. Check why the record was lost (a `state-push-failed` Issue?). |
 | **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
 | **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; cards were posted instead. | Section 9. |
 | **⚠️ COPY FALLBACK** (inside Drafts ready) | Gemini could not write the captions; template captions are used. | Read them carefully before approving, or Reject and retry later. |
@@ -276,3 +279,29 @@ Not used. If GitHub ever stops running dispatched workflows reliably as well, a 
 cron (Cloudflare Workers cron or cron-job.org) could call the GitHub API every 15 minutes to start
 **Publish Scheduled Queue**. That needs a new fine-grained token limited to this one repo with
 Actions read/write, stored only in that scheduler. Do this only after deciding it explicitly.
+
+## 11. "STATE PUSH FAILED": restoring state
+
+Every workflow saves `state/posted.json` and `state/queue.json` with `npm run state:commit`: up to 5 tries; if someone else pushed
+in between, it merges record by record (a successful post or a finished queue item is never lost). Only if all 5 fail:
+
+1. The run pushes what it recorded to a branch `state-rescue/<run id>`, keeps it as the run artifact `state-rescue`, opens an
+   Issue labelled `state-push-failed` (it lists exactly which posts and queue items are missing) and sends Telegram.
+2. While that Issue is open, **Announce publish and the queue post nothing** (so a post whose record was lost cannot go out twice).
+   Facebook and Instagram additionally check the account for the same caption before every post; LinkedIn cannot.
+3. To restore: open a pull request from `state-rescue/<run id>` into `main` and merge it (it only touches `state/`). If the rescue
+   branch is missing, ask Claude Code to restore the files from the run artifact through the same `state:commit` path; never
+   hand-edit `state/posted.json`.
+4. Close the Issue. Publishing resumes on the next queue or Announce run. Delete the rescue branch.
+
+## 12. Backlog posts for older repos (Phase E1, off by default)
+
+- `npm run backlog:plan` (read-only) lists which recorded repos were announced, which never were, which of those are eligible
+  (ranked: live URL, screenshots, recently pushed, stars), and the earliest dates at 1 per week.
+- To use it: put the repos you approve into `brand/backlog.json` (`"repos": [...]`, in posting order) and set the repository
+  variable `BACKLOG_ENABLED=true`. Skip-listed repos (wasooli, autopilot-live-test) are refused: Announce fails if one is listed.
+- Announce picks a backlog repo only when there is no retry, no wave 2 due and no new repo; at most 1 per 7 days; never on a day
+  a new repo was announced. You get the normal Telegram drafts message marked **BACKLOG** and approve as usual.
+- Approving does not post anything: both waves go into the queue inside 19:00-21:30 PKT. The queue re-checks the flag and moves a
+  backlog post to the next day if a new repo was announced that day. Captions say "a project I built earlier".
+- To stop: set `BACKLOG_ENABLED=false` (queued backlog items then stay pending; cancel them with **cancel_queue_item** if needed).

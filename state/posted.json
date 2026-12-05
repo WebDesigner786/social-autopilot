@@ -101,17 +101,9 @@
     },
     "formats": {
       "instagram": {
-        "video:ur": "ok"
+        "video:ur": "ok",
+        "video:en": "ok"
       }
-    },
-    "queue": [
-      {
-        "platform": "instagram",
-        "lang": "en",
-        "notBefore": "2026-12-05T18:39:00.000Z",
-        "queuedAt": "2026-12-05T17:28:12.555Z",
-        "wave": 2
-      }
-    ]
+    }
   }
 }

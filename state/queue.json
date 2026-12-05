@@ -172,8 +172,8 @@
       "language": "en",
       "format": "video",
       "dueAt": "2026-12-05T18:39:00.000Z",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "createdAt": "2026-12-05T17:28:12.555Z",
       "wave": 2,
       "wave1Language": "ur",
@@ -214,7 +214,9 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/autopilot-live-test/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/autopilot-live-test/en/landscape.9735bb93eb16.mp4",
       "landscapeVideoDurationSec": 30,
-      "landscapeVideoBytes": 1142642
+      "landscapeVideoBytes": 1142642,
+      "completedAt": "2026-12-05T19:48:38.082Z",
+      "postUrl": "https://www.instagram.com/reel/DglETBZCXL7/"
     }
   ]
 }

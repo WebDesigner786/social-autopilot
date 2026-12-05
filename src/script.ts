@@ -8,6 +8,15 @@ import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
 import { callGeminiWithRetry, type GeminiRetryOptions } from './gemini.js';
 import type { FetchLike } from './github.js';
 import { redactErrorMessage } from './redact.js';
+import {
+  findDisallowedRomanUrduChars,
+  findDisallowedUrduScriptChars,
+  findHindiVocabularyInRomanUrdu,
+  findHindiVocabularyInUrduScript,
+  findStrayUrduDiacritics,
+  formatCharIssues,
+  formatHindiHits,
+} from './urdu-text-guard.js';
 import { FALLBACK_VOICE_GUIDE, loadVoiceGuide } from './voice.js';
 
 export const SCRIPT_SOURCES = ['gemini', 'gemini-fallback-model', 'template'] as const;
@@ -692,6 +701,71 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
           }
         }
 
+        // Character-set + vocabulary guards (run 47428625837: Bengali letters spliced into
+        // Urdu loanwords rendered as Indic glyphs in the burned-in captions).
+        const urduScriptSources: Array<{ path: (string | number)[]; label: string; text: string }> = [
+          ...mixedSources,
+          ...(['hook', 'problem', 'whatItDoes', 'proofDetail', 'callToAction'] as const).map((key) => ({
+            path: [key],
+            label: key,
+            text: data[key],
+          })),
+        ];
+        for (const source of urduScriptSources) {
+          const badChars = findDisallowedUrduScriptChars(source.text);
+          if (badChars.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} contains characters outside Urdu (Arabic) script: ${formatCharIssues(badChars)}. Write every word only in Urdu script letters (no Devanagari, Bengali or other Indic letters, no emoji); e.g. "ڈیپلائمنٹ", "آٹومیٹڈ".`,
+            });
+          }
+          const strayMarks = findStrayUrduDiacritics(source.text);
+          if (strayMarks.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} has stray vowel marks (${strayMarks.map((t) => `"${t}"`).join(', ')}); write plain Urdu without harakat on ے.`,
+            });
+          }
+          const hindiHits = findHindiVocabularyInUrduScript(source.text);
+          if (hindiHits.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} uses Hindi (Sanskrit-derived) words instead of standard Urdu: ${formatHindiHits(hindiHits)}. Use the standard Urdu (Persian/Arabic-derived) word.`,
+            });
+          }
+        }
+
+        const romanSources: Array<{ path: (string | number)[]; label: string; text: string }> = [
+          { path: ['captionScript'], label: 'captionScript', text: data.captionScript },
+          { path: ['fullScript'], label: 'fullScript', text: data.fullScript },
+          ...data.shots.map((shot, i) => ({
+            path: ['shots', i, 'text'],
+            label: `shot ${i + 1} text`,
+            text: shot.text,
+          })),
+        ];
+        for (const source of romanSources) {
+          const badChars = findDisallowedRomanUrduChars(source.text);
+          if (badChars.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} must be pure Roman Urdu (Latin letters only) but contains: ${formatCharIssues(badChars)}. Transliterate those words into Roman Urdu.`,
+            });
+          }
+          const hindiHits = findHindiVocabularyInRomanUrdu(source.text);
+          if (hindiHits.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: source.path,
+              message: `${source.label} uses Hindi (Sanskrit-derived) words instead of standard Urdu: ${formatHindiHits(hindiHits)}.`,
+            });
+          }
+        }
+
         const captionLower = data.captionScript.toLowerCase();
         const hasProductName =
           captionLower.includes(productDisplayName.toLowerCase()) ||
@@ -936,6 +1010,9 @@ export function buildScriptSystemPrompt(
         'SEPARATE SPOKEN TEXT FROM CAPTION TEXT (NATURAL URDU RULES):',
         '- Every shot.spokenText MUST be written in natural, conversational Pakistani Urdu in Urdu script (اردو / Nastaliq) — the way a CS developer at NUST actually speaks to peers (NOT formal textbook/news-anchor Urdu).',
         '- Vocabulary rule: ALWAYS use "یاد دلانا" or "یاد دہانی" for "remind" / "reminder" — NEVER use "یاد کروانا".',
+        '- Standard Urdu vocabulary ONLY: use Persian/Arabic-derived Urdu words, never Sanskrit-derived Hindi words. E.g. استعمال (not پریوگ/اپیوگ), مسئلہ (not سمسیا), حل (not سمادھان), سہولت (not سویدھا), دستیاب (not اپلبدھ), ضروری (not آوشیک), مقصد (not ادیشیہ), حفاظت (not سرکشا), خاص (not وشیش), وقت (not سمے), کے ذریعے (not دوارا). The same applies to the Roman Urdu captions (istemal, masla, hal, sahulat, not prayog, samasya, samadhan, suvidha).',
+        '- Script purity: spokenText must contain ONLY Urdu (Arabic-script) letters, Urdu punctuation (۔ ، ؟), digits and the allowed standalone Latin tokens. NEVER emit Devanagari, Bengali or any other Indic letters, not even inside a transliterated English word (write "ڈیپلائمنٹ", "آٹومیٹڈ" entirely in Urdu letters). Never put vowel marks on ے.',
+        '- Roman Urdu captions (shot.text, captionScript, fullScript) must contain ONLY Latin letters: never put Urdu-script words in them.',
         '- Required 5-part narration structure (in order):',
         '  1) Hook question about the user pain point.',
         '  2) Who the product is for + the concrete problem they face (from the brief).',

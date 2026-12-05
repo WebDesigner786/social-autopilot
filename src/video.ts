@@ -29,6 +29,11 @@ import {
 import type { FetchLike } from './github.js';
 import type { NarrationScript, ScriptSource, VoiceLanguage } from './script.js';
 import {
+  assertRenderableUrduCaptionText,
+  findDisallowedRomanUrduChars,
+  formatCharIssues,
+} from './urdu-text-guard.js';
+import {
   assertNoEllipsis,
   assertSlideBoundsClearOfCaptions,
   formatSlideUrlNoEllipsis,
@@ -128,6 +133,29 @@ const UNICODE_RLI = '\u2067';
 const UNICODE_PDI = '\u2069';
 
 export type CaptionScriptMode = 'english' | 'urdu-script' | 'roman-ur' | 'roman-ur-fallback';
+
+/**
+ * Throws when the words about to be burned in contain characters outside the caption's script:
+ * Urdu-script captions allow only Arabic script + ASCII + typographic punctuation; Roman Urdu
+ * captions allow only ASCII + typographic punctuation. English captions are not checked here.
+ */
+export function assertBurnableCaptionWords(
+  words: readonly Pick<WordTimestamp, 'word'>[],
+  mode: CaptionScriptMode,
+): void {
+  if (mode === 'english') return;
+  const text = words.map((w) => w.word).join(' ');
+  if (mode === 'urdu-script') {
+    assertRenderableUrduCaptionText(text, 'Burned-in Urdu caption');
+    return;
+  }
+  const issues = findDisallowedRomanUrduChars(text);
+  if (issues.length > 0) {
+    throw new Error(
+      `Burned-in Roman Urdu caption contains non-Latin characters: ${formatCharIssues(issues)}. Regenerate the script instead of reusing it.`,
+    );
+  }
+}
 
 export interface UrduAssSupportCheck {
   supported: boolean;
@@ -3322,6 +3350,10 @@ export async function renderRepoVideos(
       }
     }
   }
+
+  // Never burn text outside the expected script into the video: reused/cached scripts bypass
+  // validateNarrationScript, so check the exact caption words that go into the ASS file.
+  assertBurnableCaptionWords(activeCaptionWords, captionScriptMode);
 
   const verticalAssText = generateAssCaptions(activeCaptionWords, {
     orientation: 'vertical',

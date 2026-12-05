@@ -15,6 +15,11 @@ import {
 } from './pronunciation.js';
 import { redactErrorMessage, redactText } from './redact.js';
 import {
+  findDisallowedRomanUrduChars,
+  findDisallowedUrduScriptChars,
+  formatCharIssues,
+} from './urdu-text-guard.js';
+import {
   countSpokenWords,
   isUrduScriptText,
   isUrduVoiceLanguage,
@@ -2727,6 +2732,23 @@ export interface ApprovedScriptLoadResult {
  * `npm run voice -- --reuse-script` can re-synthesize audio and re-anchor captions
  * without calling Gemini to generate a new script.
  */
+/**
+ * Returns a short description of disallowed characters in a cached Urdu script (Urdu-script
+ * spoken fields and Roman caption fields), or undefined when it is clean. Used so reuse paths,
+ * which skip validateNarrationScript, never reuse a script like run 47428625837's.
+ */
+export function describeUrduScriptCorruption(script: Partial<NarrationScript>): string | undefined {
+  const shots = Array.isArray(script.shots) ? script.shots : [];
+  const urduText = [script.spokenScript, ...shots.map((s) => s?.spokenText)]
+    .filter((t): t is string => typeof t === 'string')
+    .join(' ');
+  const romanText = [script.captionScript, ...shots.map((s) => s?.text)]
+    .filter((t): t is string => typeof t === 'string')
+    .join(' ');
+  const issues = [...findDisallowedUrduScriptChars(urduText), ...findDisallowedRomanUrduChars(romanText)];
+  return issues.length > 0 ? formatCharIssues(issues.slice(0, 6)) : undefined;
+}
+
 export async function loadApprovedScriptFromVoiceJson(options: {
   mediaDir?: string;
   repoName: string;
@@ -2787,6 +2809,15 @@ export async function loadApprovedScriptFromVoiceJson(options: {
     throw new Error(
       `Cannot reuse approved script: "${metadataPath}" does not contain a valid NarrationScript.`,
     );
+  }
+
+  if (expectsUrdu) {
+    const corruption = describeUrduScriptCorruption(script);
+    if (corruption) {
+      throw new Error(
+        `Cannot reuse approved script: "${metadataPath}" fails the Urdu script-purity check (${corruption}). Regenerate it with --force-voice.`,
+      );
+    }
   }
 
   return {
@@ -2881,6 +2912,13 @@ export async function tryReuseApprovedVoiceover(
 
   if (!hasValidScript || !hasValidTimings || !hasProviderMeta) {
     return { reuse: false, reason: 'existing voice.json is incomplete or missing script/timings' };
+  }
+
+  if (expectsUrdu && parsed.script) {
+    const corruption = describeUrduScriptCorruption(parsed.script);
+    if (corruption) {
+      return { reuse: false, reason: `cached Urdu script fails the script-purity check (${corruption})` };
+    }
   }
 
   // Detect brief changes via briefHash (preferred) or brief generatedAt timestamp (legacy voice.json)

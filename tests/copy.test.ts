@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildFallbackCopy,
+  buildSystemPrompt,
   countEmojis,
   createCopySchema,
   GEMINI_COPY_RESPONSE_SCHEMA,
@@ -292,5 +293,31 @@ describe('generateCopy', () => {
     expect(httpErrResult.fallbackReason).not.toContain('secret-key');
     expect(httpErrResult.copy.facebookRomanUrdu).not.toContain(input.description!);
     expect(httpErrResult.copy.instagramRomanUrdu).not.toContain(input.description!);
+  });
+});
+
+describe('Roman Urdu post captions: script purity and standard Urdu vocabulary', () => {
+  it('rejects non-Latin letters or Hindi-only words in facebookRomanUrdu / instagramRomanUrdu, allows emoji', () => {
+    const input = makeInput();
+    const schema = createCopySchema(input);
+    const valid = makeValidCopy(input);
+
+    expect(schema.safeParse(valid).success).toBe(true);
+    expect(
+      schema.safeParse({ ...valid, facebookRomanUrdu: `${valid.facebookRomanUrdu} 👍🏽` }).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({ ...valid, facebookRomanUrdu: `${valid.facebookRomanUrdu} مخصوص` }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({
+        ...valid,
+        instagramRomanUrdu: valid.instagramRomanUrdu.replace('link in bio', 'link in bio, prayog karein'),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('copy prompt demands standard Urdu vocabulary for Roman Urdu fields', () => {
+    expect(buildSystemPrompt()).toMatch(/standard Urdu \(Persian\/Arabic-derived\) vocabulary/);
   });
 });

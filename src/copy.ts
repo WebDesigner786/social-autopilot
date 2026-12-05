@@ -9,6 +9,7 @@ import {
 import type { FetchLike } from './github.js';
 import { redactErrorMessage } from './redact.js';
 import { FALLBACK_VOICE_GUIDE, loadVoiceGuide } from './voice.js';
+import { findHindiVocabularyInRomanUrdu, findNonLatinLetters } from './urdu-text-guard.js';
 
 export { GEMINI_API_BASE };
 export const MAX_README_CHARS = 5000;
@@ -203,6 +204,14 @@ export function createCopySchema(input: Pick<RepoCopyInput, 'homepageUrl' | 'rep
       .refine(
         (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
         `facebookRomanUrdu must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
+      )
+      .refine(
+        (val) => findNonLatinLetters(val).length === 0,
+        'facebookRomanUrdu must be Roman Urdu in Latin letters only (no Urdu, Devanagari or other non-Latin script)',
+      )
+      .refine(
+        (val) => findHindiVocabularyInRomanUrdu(val).length === 0,
+        'facebookRomanUrdu must use standard Urdu words, not Sanskrit-derived Hindi (e.g. istemal not prayog, masla not samasya)',
       ),
     instagram: z
       .string()
@@ -236,6 +245,14 @@ export function createCopySchema(input: Pick<RepoCopyInput, 'homepageUrl' | 'rep
       .refine(
         (val) => countEmojis(val) <= MAX_EMOJIS_PER_POST,
         `instagramRomanUrdu must contain at most ${MAX_EMOJIS_PER_POST} emojis`,
+      )
+      .refine(
+        (val) => findNonLatinLetters(val).length === 0,
+        'instagramRomanUrdu must be Roman Urdu in Latin letters only (no Urdu, Devanagari or other non-Latin script)',
+      )
+      .refine(
+        (val) => findHindiVocabularyInRomanUrdu(val).length === 0,
+        'instagramRomanUrdu must use standard Urdu words, not Sanskrit-derived Hindi (e.g. istemal not prayog, masla not samasya)',
       ),
     x: z
       .string()
@@ -318,6 +335,7 @@ export function buildSystemPrompt(voiceGuide: string = FALLBACK_VOICE_GUIDE): st
     `- facebookRomanUrdu: ${FACEBOOK_MIN_CHARS}-${FACEBOOK_MAX_CHARS} characters in natural everyday Roman-Urdu (keeping technical terms in English), clear and grounded, may include the primary link.`,
     `- instagram: English caption with NO clickable URLs (no http://, https://, or www.), explicitly tell readers "link in bio", and include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags.`,
     `- instagramRomanUrdu: Natural Roman-Urdu caption (keeping technical terms in English) with NO clickable URLs (no http://, https://, or www.), explicitly include "link in bio", and include ${MIN_HASHTAGS}-${MAX_HASHTAGS} hashtags.`,
+    '- Roman-Urdu fields (facebookRomanUrdu, instagramRomanUrdu) must use Latin letters only and standard Urdu (Persian/Arabic-derived) vocabulary, never Sanskrit-derived Hindi words (write istemal, masla, hal, sahulat, zaroori, maqsad, waqt; never prayog, upyog, samasya, samadhan, suvidha, aavashyak, uddeshya, samay).',
     `- x: maximum ${X_MAX_CHARS} characters TOTAL including the literal link placeholder ${X_LINK_PLACEHOLDER}. Always include ${X_LINK_PLACEHOLDER} instead of a raw URL.`,
     `- hashtags: array of ${MIN_HASHTAGS}-${MAX_HASHTAGS} relevant hashtags formatted with a leading # (e.g. "#TypeScript").`,
     '- cardTitle: concise display title for the project.',

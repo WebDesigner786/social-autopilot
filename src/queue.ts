@@ -1,5 +1,6 @@
 import { probeMediaUrl } from './media-ready.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
+import { formatInstructionHits, withInstructionCaptionGuard } from './caption-guard.js';
 import { checkStatePushLock, type StatePushLock } from './state-commit.js';
 import { isBacklogEnabled, newRepoAnnouncedOnLocalDay } from './backlog.js';
 import { withPlatformDuplicateGuard } from './platform-duplicate.js';
@@ -753,7 +754,19 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
   const queue = await loadQueue(options.queuePath);
   let postedState: PostedState = await loadState(options.statePath);
   const platformByName = new Map<PlatformName, PlatformPublisher>(
-    platforms.map((p) => [
+    platforms
+      .map((unguarded) =>
+        // Never publish a caption that contains a writer note (blocked = recorded as a failure).
+        withInstructionCaptionGuard(unguarded, {
+          onBlocked: async (hits) => {
+            await sendTelegramMessage(
+              `[social-autopilot] Caption blocked (${unguarded.name}, queue): instruction-style phrasing, nothing was posted. ${formatInstructionHits(hits)}`,
+              { env, fetchFn: options.notifyFetchFn, logger: log },
+            ).catch(() => undefined);
+          },
+        }),
+      )
+      .map((p) => [
       p.name,
       options.platformDuplicateGuard
         ? withPlatformDuplicateGuard(p, {

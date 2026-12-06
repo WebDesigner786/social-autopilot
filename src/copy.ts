@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ProjectBrief } from './brief.js';
+import { findInstructionPhrasing, formatInstructionHits } from './caption-guard.js';
 import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
 import {
   callGeminiWithRetry,
@@ -730,6 +731,17 @@ function validateCopyPayload(
   const normalized = normalizeRawCopyPayload(parsed);
   const result = schema.safeParse(normalized);
   if (result.success) {
+    // Captions must never contain notes written for the writer (brief angles, prompt rules).
+    const noteErrors: string[] = [];
+    for (const field of ['linkedin', 'facebook', 'facebookRomanUrdu', 'instagram', 'instagramRomanUrdu', 'x', 'cardTagline'] as const) {
+      const value = (result.data as Record<string, unknown>)[field];
+      if (typeof value !== 'string') continue;
+      const hits = findInstructionPhrasing(value);
+      if (hits.length > 0) {
+        noteErrors.push(`${field}: contains instruction-style phrasing, which is a note for the writer and must never be published (${formatInstructionHits(hits)}). Rewrite it as first-person post text.`);
+      }
+    }
+    if (noteErrors.length > 0) return { success: false, errors: noteErrors };
     return { success: true, data: result.data };
   }
 

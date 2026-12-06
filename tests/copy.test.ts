@@ -321,3 +321,30 @@ describe('Roman Urdu post captions: script purity and standard Urdu vocabulary',
     expect(buildSystemPrompt()).toMatch(/standard Urdu \(Persian\/Arabic-derived\) vocabulary/);
   });
 });
+
+describe('writer notes are never accepted as copy', () => {
+  it('rejects Gemini copy with instruction-style phrasing and retries with the exact feedback', async () => {
+    const input = makeInput();
+    const bad = {
+      ...makeValidCopy(input),
+      linkedin: makeValidCopy(input).linkedin.replace(
+        'Everything in the repository is open for inspection, from the GitHub API utilities to the responsive dashboard views.',
+        'Discuss the backend setup without mentioning config files.',
+      ),
+    };
+    const prompts: string[] = [];
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () => geminiJsonResponse(bad))
+      .mockImplementationOnce(async (_u, init) => {
+        prompts.push(String(init?.body ?? ''));
+        return geminiJsonResponse(makeValidCopy(input));
+      });
+    const result = await generateCopy(input, { apiKey: 'k', fetchFn, fallbackModel: '', voiceGuide: 'v' });
+    expect(result.source).toBe('gemini');
+    expect(result.attempts).toBe(2);
+    expect(result.copy.linkedin).not.toContain('Discuss');
+    expect(prompts[0]).toContain('instruction-style phrasing');
+    expect(prompts[0]).toContain('without mentioning');
+  });
+});

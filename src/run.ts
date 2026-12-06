@@ -122,6 +122,7 @@ import {
   type QueueItem,
 } from './queue.js';
 import { redactErrorMessage, redactText } from './redact.js';
+import { formatInstructionHits, withInstructionCaptionGuard } from './caption-guard.js';
 import {
   alertsPathFor,
   claimDailyAlert,
@@ -2042,7 +2043,16 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
       };
     };
 
-    for (const rawPublisher of platforms) {
+    for (const unguardedPublisher of platforms) {
+      // Never publish a caption that contains a writer note (blocked = recorded as a failure).
+      const rawPublisher = withInstructionCaptionGuard(unguardedPublisher, {
+        onBlocked: async (hits) => {
+          await sendTelegramMessage(
+            `[social-autopilot] Caption blocked (${unguardedPublisher.name}, ${item.repo.fullName}): instruction-style phrasing, nothing was posted. ${formatInstructionHits(hits)}`,
+            { env, fetchFn: options.notifyFetchFn, logger: log },
+          ).catch(() => undefined);
+        },
+      });
       const publisher = options.platformDuplicateGuard
         ? withPlatformDuplicateGuard(rawPublisher, {
             fetchFn: options.platformDuplicateFetchFn,

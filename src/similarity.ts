@@ -1,4 +1,5 @@
 import type { ProjectBrief } from './brief.js';
+import { findInstructionPhrasing } from './caption-guard.js';
 import type { VariantLang } from './lang-plan.js';
 import type { PlatformName } from './platforms/types.js';
 
@@ -120,8 +121,6 @@ export function buildDistinctSecondWaveCaption(
     const bodyParts: string[] = [hook];
     if (featureLine) {
       bodyParts.push(`Is video mein core highlight dekhein: ${featureLine}`);
-    } else if (pickedAngle) {
-      bodyParts.push(`${pickedAngle.angle}`);
     } else {
       bodyParts.push(`${ctx.cardTagline}`);
     }
@@ -140,13 +139,13 @@ export function buildDistinctSecondWaveCaption(
   // English second-wave alternate angle
   const hook =
     attempt <= 1
-      ? pickedAngle?.hook || `Inside the build of ${ctx.cardTitle}: architecture & live walkthrough`
+      ? (pickedAngle?.hook && findInstructionPhrasing(pickedAngle.hook).length === 0 ? pickedAngle.hook : null) ||
+        `Inside the build of ${ctx.cardTitle}: architecture & live walkthrough`
       : `Engineering notes from shipping ${ctx.cardTitle} (${stackList || 'full-stack build'})`;
 
   const bodyParts: string[] = [hook];
-  if (pickedAngle?.angle && attempt <= 1) {
-    bodyParts.push(pickedAngle.angle);
-  }
+  // Never copy pickedAngle.angle: it is an editorial note FOR the writer ("Discuss ...", "Explore
+  // ... without mentioning ..."), not post text.
   if (featureLine) {
     bodyParts.push(`Key detail worth inspecting in the repo: ${featureLine}`);
   } else {
@@ -163,7 +162,7 @@ export function buildDistinctSecondWaveCaption(
   }
 
   if (ctx.platform === 'instagram') {
-    bodyParts.push(`Explore the full build and source code via link in bio.`);
+    bodyParts.push(`See the full build and source code via the link in bio.`);
     if (tags) bodyParts.push(tags);
   } else if (ctx.platform === 'x') {
     const short = `${hook} — ${ctx.primaryLink}`;

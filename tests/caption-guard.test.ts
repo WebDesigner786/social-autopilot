@@ -62,14 +62,71 @@ describe('wave-2 captions never contain brief angles', () => {
     }
   });
 
-  it('an instruction-style angle hook is replaced by the neutral hook', () => {
+  it('never uses brief angle hooks (they promise explanations the post does not give)', () => {
     const brief = { ...briefOf('wasooli') };
-    brief.contentAngles = brief.contentAngles.map((a) => ({ ...a, hook: 'Discuss the design choices behind it.' }));
-    const { hook } = buildDistinctSecondWaveCaption(
-      { repoName: 'w', cardTitle: 'Wasooli', cardTagline: 't', primaryLink: 'https://x.app', platform: 'facebook', language: 'en', hashtags: [], brief },
-      1,
-    );
-    expect(hook).toBe('Inside the build of Wasooli: architecture & live walkthrough');
+    brief.contentAngles = brief.contentAngles.map((a) => ({ ...a, hook: 'Here is how the reminder queue works under the hood.' }));
+    for (const attempt of [1, 2]) {
+      const { hook, caption } = buildDistinctSecondWaveCaption(
+        { repoName: 'w', cardTitle: 'Wasooli', cardTagline: 't', primaryLink: 'https://x.app', platform: 'facebook', language: 'en', hashtags: [], brief },
+        attempt,
+      );
+      expect(hook).not.toMatch(/under the hood/);
+      expect(caption).not.toMatch(/under the hood/);
+    }
+  });
+});
+
+describe('wave-2 wording matches the links', () => {
+  const brief = briefOf('wasooli');
+  const LIVE = 'https://wasooli.app';
+  const REPO = 'https://github.com/WebDesigner786/wasooli';
+  const build = (platform: 'linkedin' | 'facebook' | 'instagram' | 'x', language: 'en' | 'ur', primaryLink: string, repoUrl: string | undefined, attempt = 1) =>
+    buildDistinctSecondWaveCaption(
+      { repoName: 'wasooli', cardTitle: 'Wasooli', cardTagline: brief.oneLiner, primaryLink, repoUrl, platform, language, hashtags: ['#A'], brief },
+      attempt,
+    ).caption;
+  // Phrases that claim the link is a repo, or that a video explains something.
+  const MISLEADING = /repositor|inspect|source code|under the hood|walkthrough|is video mein|in this video|full demo|architecture/i;
+
+  it('LinkedIn and Facebook carry both the live link and the repo link, each labelled for what it is', () => {
+    for (const platform of ['linkedin', 'facebook'] as const) {
+      for (const language of ['en', 'ur'] as const) {
+        for (const attempt of [1, 2]) {
+          const c = build(platform, language, LIVE, REPO, attempt);
+          expect(c, `${platform} ${language} ${attempt}`).toContain(LIVE);
+          expect(c).toContain(REPO);
+          expect(c).not.toMatch(MISLEADING);
+          const liveLine = c.split('\n').find((l) => l.includes(LIVE))!;
+          const repoLine = c.split('\n').find((l) => l.includes(REPO))!;
+          expect(liveLine).toMatch(/live/i);
+          expect(liveLine).not.toMatch(/github|code/i);
+          expect(repoLine).toMatch(/GitHub/);
+        }
+      }
+    }
+  });
+
+  it('without a live site, only the repo link is used and nothing says "live"', () => {
+    for (const language of ['en', 'ur'] as const) {
+      const c = build('linkedin', language, REPO, REPO);
+      expect(c).toContain(REPO);
+      expect(c).not.toMatch(/\blive\b/i);
+      expect(c.split(REPO).length - 1).toBe(1);
+    }
+  });
+
+  it('Instagram uses "link in bio" wording only (no URL, no repo or source-code claim)', () => {
+    for (const language of ['en', 'ur'] as const) {
+      const c = build('instagram', language, LIVE, REPO);
+      expect(c).toMatch(/link in bio/i);
+      expect(c).not.toMatch(/https?:\/\//);
+      expect(c).not.toMatch(MISLEADING);
+    }
+  });
+
+  it('the queue and Announce pass the repo URL to the builder', () => {
+    expect(readFileSync('src/run.ts', 'utf8').match(/repoUrl: repo\.html_url,\n\s+platform: q\.platform/g)?.length).toBe(2);
+    expect(readFileSync('src/queue.ts', 'utf8')).toContain('repoUrl: item.repoUrl ?? `https://github.com/${item.fullName}`,');
   });
 });
 

@@ -1108,6 +1108,7 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
             cardTagline: item.cardTagline ?? item.repo,
             primaryLink:
               item.primaryLink ?? item.liveUrl ?? item.repoUrl ?? `https://github.com/${item.fullName}`,
+            repoUrl: item.repoUrl ?? `https://github.com/${item.fullName}`,
             platform: item.platform,
             language: item.language,
             hashtags: item.hashtags ?? [],

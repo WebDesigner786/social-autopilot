@@ -1,0 +1,58 @@
+{
+  "repo": "ab-hogi-parhai",
+  "language": "ur",
+  "approvedAt": "2026-12-06T10:15:39.668Z",
+  "scriptSource": "gemini-fallback-model",
+  "briefHash": "5030e80f5016610f81b3ffa7",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47634598678 (gemini-3.6-flash) with the owner edit of 2026-12-06: React spelled \"ری ایکٹ\". Roman Urdu caption matches the Urdu sentence for sentence.",
+  "script": {
+    "language": "ur",
+    "hook": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",
+    "problem": "طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔",
+    "whatItDoes": "اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد سے صفحہ کے حوالوں کے ساتھ جوابات حاصل کر سکتے ہیں۔",
+    "proofDetail": "یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔",
+    "callToAction": "مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "fullScript": "kya notes ki tasdeeq mushkil lagti hai? talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin. isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain. yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai. yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai. mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+    "spokenScript": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟ طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔ اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔ یہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔ یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔ مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "captionScript": "kya notes ki tasdeeq mushkil lagti hai? talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin. isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain. yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai. yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai. mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+    "estimatedDurationSec": 31.9,
+    "shots": [
+      {
+        "text": "kya notes ki tasdeeq mushkil lagti hai?",
+        "spokenText": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",
+        "startHint": 0,
+        "screenAction": "Show student looking at cluttered study materials and notes on screen"
+      },
+      {
+        "text": "talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin.",
+        "spokenText": "طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔",
+        "startHint": 5,
+        "screenAction": "Highlight problem statement showing AI hallucination doubt"
+      },
+      {
+        "text": "isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain.",
+        "spokenText": "اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔",
+        "startHint": 12,
+        "screenAction": "Show document upload interface accepting PDF slides and lecture material"
+      },
+      {
+        "text": "yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai.",
+        "spokenText": "یہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔",
+        "startHint": 19,
+        "screenAction": "Demonstrate grounded Q and A with clickable page citation highlights"
+      },
+      {
+        "text": "yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai.",
+        "spokenText": "یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔",
+        "startHint": 27,
+        "screenAction": "Display clean developer code structure and technology stack badges"
+      },
+      {
+        "text": "mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+        "spokenText": "مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+        "startHint": 34,
+        "screenAction": "Show portfolio website preview with URL m-abdullah.me clearly visible"
+      }
+    ]
+  }
+}

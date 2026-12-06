@@ -1,0 +1,52 @@
+{
+  "repo": "ab-hogi-parhai",
+  "language": "en",
+  "approvedAt": "2026-12-06T10:15:39.668Z",
+  "scriptSource": "gemini",
+  "briefHash": "5030e80f5016610f81b3ffa7",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (new project, \"I built\").",
+  "script": {
+    "language": "en",
+    "hook": "Is your AI study helper making things up?",
+    "problem": "Many AI tools answer from the whole internet, not from your own course.",
+    "whatItDoes": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+    "proofDetail": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+    "callToAction": "Try it live, and see more of my projects at m-abdullah.me.",
+    "fullScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "spokenScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "captionScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "estimatedDurationSec": 35.6,
+    "shots": [
+      {
+        "text": "Is your AI study helper making things up?",
+        "spokenText": "Is your AI study helper making things up?",
+        "startHint": 0,
+        "screenAction": "Show clean landing page of Ab Hogi Parhai workspace."
+      },
+      {
+        "text": "Many AI tools answer from the whole internet, not from your own course.",
+        "spokenText": "Many AI tools answer from the whole internet, not from your own course.",
+        "startHint": 4,
+        "screenAction": "Display text highlighting the problem of unverified AI study answers."
+      },
+      {
+        "text": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+        "spokenText": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+        "startHint": 9,
+        "screenAction": "Demonstrate uploading course notes and asking a grounded question."
+      },
+      {
+        "text": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+        "spokenText": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+        "startHint": 24,
+        "screenAction": "Scroll through the code editor and tech stack configuration."
+      },
+      {
+        "text": "Try it live, and see more of my projects at m-abdullah.me.",
+        "spokenText": "Try it live, and see more of my projects at m-abdullah.me.",
+        "startHint": 31,
+        "screenAction": "Display portfolio domain m-abdullah.me on screen."
+      }
+    ]
+  }
+}

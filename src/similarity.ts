@@ -1,5 +1,4 @@
 import type { ProjectBrief } from './brief.js';
-import { findInstructionPhrasing } from './caption-guard.js';
 import type { VariantLang } from './lang-plan.js';
 import type { PlatformName } from './platforms/types.js';
 
@@ -83,95 +82,101 @@ export interface SecondWaveCaptionContext {
   repoName: string;
   cardTitle: string;
   cardTagline: string;
+  /** The post's main link: the live site when there is one, otherwise the GitHub repo. */
   primaryLink: string;
+  /** The public GitHub repository URL. LinkedIn/Facebook wave-2 posts link it next to the live site. */
+  repoUrl?: string;
   platform: PlatformName;
   language: VariantLang;
   hashtags: readonly string[];
   brief?: ProjectBrief;
 }
 
+const isGitHubUrl = (url: string | undefined): boolean => /^https?:\/\/(?:www\.)?github\.com\//i.test(url?.trim() ?? '');
+
+/** Live link and repo link of a wave-2 post, each only when it exists. */
+export function resolveSecondWaveLinks(ctx: Pick<SecondWaveCaptionContext, 'primaryLink' | 'repoUrl'>): {
+  liveLink?: string;
+  repoLink?: string;
+} {
+  const primary = ctx.primaryLink?.trim() || undefined;
+  const repo = ctx.repoUrl?.trim() || undefined;
+  const liveLink = primary && !isGitHubUrl(primary) ? primary : undefined;
+  const repoLink = repo && isGitHubUrl(repo) ? repo : primary && isGitHubUrl(primary) ? primary : undefined;
+  return { ...(liveLink ? { liveLink } : {}), ...(repoLink ? { repoLink } : {}) };
+}
+
 /**
- * Generates a fresh second-wave caption using an alternate grounded angle (behind-the-scenes,
- * demo, or tech-deep-dive) and a distinct opening hook so Wave 2 never repeats Wave 1 text.
+ * Generates a fresh second-wave caption (a different feature and opening than Wave 1) so Wave 2
+ * never repeats Wave 1 text.
+ *
+ * Wording rules (2026-12-06):
+ * - Never copy brief content angles or their hooks: angles are notes for the writer, and hooks
+ *   like "Here is how X works under the hood" promise an explanation the post or video does not give.
+ * - Every link is labelled for what it is: "live" only for the live site, "code/GitHub" only for
+ *   the repository. LinkedIn/Facebook carry both links when the repo has a live site; Instagram
+ *   only says "link in bio".
+ * - No claim about what a video shows: wave 2 may be a card or a video.
  */
 export function buildDistinctSecondWaveCaption(
   ctx: SecondWaveCaptionContext,
   attempt: number = 1,
 ): { hook: string; caption: string } {
-  const angles = ctx.brief?.contentAngles ?? [];
-  const preferredTypes =
-    attempt <= 1
-      ? ['behind-the-scenes', 'demo', 'tech-deep-dive', 'lesson-learned']
-      : ['tech-deep-dive', 'lesson-learned', 'demo', 'behind-the-scenes'];
-  const pickedAngle =
-    preferredTypes
-      .map((t) => angles.find((a) => a.type === t))
-      .find((a): a is NonNullable<typeof a> => Boolean(a)) ?? angles[1];
-
   const stackList = (ctx.brief?.techStack ?? []).slice(0, 4).join(', ');
   const featureLine = ctx.brief?.features?.[Math.min(attempt, Math.max(0, (ctx.brief?.features.length ?? 1) - 1))];
   const keyNumber = ctx.brief?.keyNumbers?.[0];
   const tags = ctx.hashtags.slice(0, 7).join(' ');
+  const { liveLink, repoLink } = resolveSecondWaveLinks(ctx);
 
   if (ctx.language === 'ur') {
     const hook =
       attempt <= 1
-        ? `${ctx.cardTitle} ke peeche architecture aur real workflow walkthrough:`
-        : `${ctx.cardTitle} banate waqt key engineering lesson aur live breakdown:`;
+        ? `${ctx.cardTitle} par ek nazar: yeh kya karta hai aur kaise bana hai.`
+        : `${ctx.cardTitle}: aik khaas feature aur iska tech stack.`;
     const bodyParts: string[] = [hook];
-    if (featureLine) {
-      bodyParts.push(`Is video mein core highlight dekhein: ${featureLine}`);
-    } else {
-      bodyParts.push(`${ctx.cardTagline}`);
-    }
+    bodyParts.push(featureLine ? `Khaas feature: ${featureLine}` : ctx.cardTagline);
     if (stackList) {
-      bodyParts.push(`Technical setup: ${stackList}${keyNumber ? ` (${keyNumber})` : ''}.`);
+      bodyParts.push(`Tech stack: ${stackList}${keyNumber ? ` (${keyNumber})` : ''}.`);
     }
     if (ctx.platform === 'instagram') {
-      bodyParts.push(`Full demo aur source code dekhne ke liye link in bio check karein.`);
+      bodyParts.push(`Link in bio se dekhein.`);
       if (tags) bodyParts.push(tags);
+    } else if (ctx.platform === 'x') {
+      const short = `${hook} ${liveLink ?? repoLink ?? ctx.primaryLink}`;
+      return { hook, caption: short.slice(0, 275) };
     } else {
-      bodyParts.push(`Complete repository aur live walkthrough yahan dekhein: ${ctx.primaryLink}`);
+      if (liveLink) bodyParts.push(`Live app: ${liveLink}`);
+      if (repoLink) bodyParts.push(`GitHub par code: ${repoLink}`);
+      if (!liveLink && !repoLink) bodyParts.push(ctx.primaryLink);
     }
     return { hook, caption: bodyParts.join('\n\n') };
   }
 
-  // English second-wave alternate angle
   const hook =
     attempt <= 1
-      ? (pickedAngle?.hook && findInstructionPhrasing(pickedAngle.hook).length === 0 ? pickedAngle.hook : null) ||
-        `Inside the build of ${ctx.cardTitle}: architecture & live walkthrough`
-      : `Engineering notes from shipping ${ctx.cardTitle} (${stackList || 'full-stack build'})`;
+      ? `A closer look at ${ctx.cardTitle}: what it does and how it is built.`
+      : `${ctx.cardTitle}: one key feature and the stack behind it.`;
 
   const bodyParts: string[] = [hook];
-  // Never copy pickedAngle.angle: it is an editorial note FOR the writer ("Discuss ...", "Explore
-  // ... without mentioning ..."), not post text.
-  if (featureLine) {
-    bodyParts.push(`Key detail worth inspecting in the repo: ${featureLine}`);
-  } else {
-    bodyParts.push(`What this focuses on: ${ctx.cardTagline}`);
-  }
+  bodyParts.push(featureLine ? `Key feature: ${featureLine}` : ctx.cardTagline);
   if (stackList || keyNumber) {
-    const detail = [
-      stackList ? `Built with ${stackList}` : null,
-      keyNumber ? `repo snapshot: ${keyNumber}` : null,
-    ]
+    const detail = [stackList ? `Built with ${stackList}` : null, keyNumber ? `Key number: ${keyNumber}` : null]
       .filter(Boolean)
-      .join(' — ');
+      .join(' | ');
     bodyParts.push(`${detail}.`);
   }
 
   if (ctx.platform === 'instagram') {
-    bodyParts.push(`See the full build and source code via the link in bio.`);
+    bodyParts.push(`Find it via the link in bio.`);
     if (tags) bodyParts.push(tags);
   } else if (ctx.platform === 'x') {
-    const short = `${hook} — ${ctx.primaryLink}`;
+    const short = `${hook} ${liveLink ?? repoLink ?? ctx.primaryLink}`;
     return { hook, caption: short.slice(0, 275) };
   } else {
-    bodyParts.push(
-      `If you want to inspect the architecture or share feedback on the implementation, check it out below.`,
-    );
-    bodyParts.push(ctx.primaryLink);
+    if (liveLink) bodyParts.push(`Try it live: ${liveLink}`);
+    if (repoLink) bodyParts.push(`Code on GitHub: ${repoLink}`);
+    if (!liveLink && !repoLink) bodyParts.push(ctx.primaryLink);
+    bodyParts.push(`Feedback is welcome.`);
   }
 
   return { hook, caption: bodyParts.join('\n\n') };

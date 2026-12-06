@@ -1,4 +1,4 @@
-# Phase E plan (planning only, no code yet)
+# Phase E plan
 
 Status: decisions recorded 2026-12-05 (see "Decisions" at the end). Nothing here is implemented. Every feature below must keep
 the existing guarantees: approval gate or explicit veto window, `brand/skip-repos.json` (Wasooli
@@ -19,6 +19,38 @@ Facts this plan builds on:
 - At baseline (2026-11-28) 21 existing repos were recorded in `state/posted.json` without
   posts, so the pipeline treats them as "already seen". Only `signalmend` and `wasooli` were
   actually posted.
+
+---
+
+## Fix before BACKLOG_ENABLED and before ab-hogi-parhai wave 2 (open, recorded 2026-12-06)
+
+**Gap: the "max 1 post per platform per day" rule has two separate counters that do not see each other.**
+
+- Wave 1 of an Announce (new or forced repo) is posted directly when the gate is approved
+  (`runPublish` in `src/run.ts`). Before posting, it does not check `state/queue.json` for items
+  due on the same local day (Asia/Karachi) on that platform.
+- The queue (`processQueue` in `src/queue.ts`) counts only queue items that are `done` today.
+  It does not count direct wave-1 posts recorded in `state/posted.json`.
+- Result: when another repo's queued post is due on the same local day as an approved Announce,
+  that platform gets two posts that day. This is reproduced in `tests/forced-baseline.test.ts`
+  ("daily cap gap"); the test documents current behaviour and must be flipped by the fix.
+- Scheduling new wave-2 items already avoids days that hold a queued or wave-1 post
+  (`buildScheduledQueueItems` with `extraOccupiedSlots`), so only these two run-time checks are missing.
+
+**Required fix (not implemented yet):**
+
+1. Wave-1 direct posts count queue items for that platform that are due, or already done, on the
+   same local day. If the cap is reached: do not post that platform now. Queue its wave 1 into the
+   next free window slot instead (never drop it) and report it in the run summary.
+2. The queue counts direct wave-1 posts. Use the per-platform post time from `state/posted.json`
+   (this needs a per-platform `postedAt` timestamp; `announcedAt` alone is not enough). A due item
+   whose platform already had a direct post today slides to the next free day, the same way
+   capped items slide today.
+3. Tests: both directions (Announce after a queue post today; queue run after an Announce today),
+   plus the `tests/forced-baseline.test.ts` gap test flipped to expect a slide instead of a post.
+
+Must be done before `BACKLOG_ENABLED=true` is set (backlog waves share the same queue), and
+before ab-hogi-parhai's wave 2 can be queued, which only happens after its wave 1 is approved.
 
 ---
 

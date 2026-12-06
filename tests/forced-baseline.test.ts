@@ -13,7 +13,7 @@ import { loadQueue, processQueue, saveQueue, type QueueItem } from '../src/queue
 import { runPrepare, runPublish } from '../src/run.js';
 import { getLocalDateTimeParts } from '../src/schedule.js';
 import { loadSkipRepos } from '../src/skip-repos.js';
-import { loadState, saveState } from '../src/state.js';
+import { loadState, mergePublishResultsIntoState, saveState } from '../src/state.js';
 
 const tempDirs: string[] = [];
 afterEach(async () => {
@@ -155,8 +155,12 @@ describe('forced Announce of a repo with a baseline record (no successful post)'
 
     const st = await loadState(r.statePath);
     expect(st['801']!.platforms).toEqual({ facebook: 'ok', linkedin: 'ok', instagram: 'ok' });
-    // The baseline date is kept as announcedAt (it is not moved to the real announcement time).
-    expect(st['801']!.announcedAt).toBe(BASELINE);
+    // announcedAt becomes the real announcement time; the baseline date is kept in baselineAt.
+    expect(st['801']!.announcedAt).toBe(r.publishedAt);
+    expect(st['801']!.baselineAt).toBe(BASELINE);
+    // The other repo's record is untouched.
+    expect(st['901']!.announcedAt).toBe('2026-12-09T14:00:00.000Z');
+    expect(st['901']!.baselineAt).toBeUndefined();
 
     const q = await loadQueue(r.queuePath);
     const wave2 = q.items.filter((i) => i.repo === 'study-app');
@@ -205,5 +209,35 @@ describe('forced Announce of a repo with a baseline record (no successful post)'
     // Documents current behaviour: the second Facebook post of the local day goes out.
     expect(res.executions.find((e: { itemId?: string; id?: string }) => (e.itemId ?? e.id) === 'other-app-fb')).toMatchObject({ action: 'posted' });
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('mergePublishResultsIntoState: announcedAt on the first successful post', () => {
+  const T = '2026-12-10T02:00:00.000Z';
+  it('baseline-only record: announcedAt moves to the publish time, baselineAt keeps the old date; reload keeps both', async () => {
+    const st = mergePublishResultsIntoState({ '1': { name: 'a', announcedAt: BASELINE } }, 1, 'a', { linkedin: 'ok' }, T, {});
+    expect(st['1']).toMatchObject({ announcedAt: T, baselineAt: BASELINE, platforms: { linkedin: 'ok' } });
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sa-forced-'));
+    tempDirs.push(dir);
+    await saveState(path.join(dir, 's.json'), st);
+    expect((await loadState(path.join(dir, 's.json')))['1']).toMatchObject({ announcedAt: T, baselineAt: BASELINE });
+  });
+
+  it('only failures: nothing moves', () => {
+    const st = mergePublishResultsIntoState({ '1': { name: 'a', announcedAt: BASELINE } }, 1, 'a', { linkedin: 'failed: x' }, T, {});
+    expect(st['1']!.announcedAt).toBe(BASELINE);
+    expect(st['1']!.baselineAt).toBeUndefined();
+  });
+
+  it('already announced (an ok exists): later posts never move announcedAt again', () => {
+    const before = { '1': { name: 'a', announcedAt: '2026-12-01T00:00:00.000Z', baselineAt: BASELINE, platforms: { linkedin: 'ok' as const } } };
+    const st = mergePublishResultsIntoState(before, 1, 'a', { facebook: 'ok' }, T, {});
+    expect(st['1']).toMatchObject({ announcedAt: '2026-12-01T00:00:00.000Z', baselineAt: BASELINE });
+  });
+
+  it('a brand-new repo (no record) gets announcedAt = publish time and no baselineAt', () => {
+    const st = mergePublishResultsIntoState({}, 2, 'b', { linkedin: 'ok' }, T, {});
+    expect(st['2']!.announcedAt).toBe(T);
+    expect(st['2']!.baselineAt).toBeUndefined();
   });
 });

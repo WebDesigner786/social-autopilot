@@ -26,6 +26,12 @@ export interface PostedRepoRecord {
   queue?: QueuedVariantPost[];
   /** Phase E1: when this older repo was approved and queued as a backlog announcement (ISO UTC). */
   backlogQueuedAt?: string;
+  /**
+   * The original baseline date, kept when a repo that only had a baseline record ({name, announcedAt},
+   * no successful post) is published for the first time: announcedAt then moves to that real
+   * announcement time.
+   */
+  baselineAt?: string;
 }
 
 export type PostedState = Record<string, PostedRepoRecord>;
@@ -109,6 +115,13 @@ export function validatePostedState(data: unknown, sourceLabel: string): PostedS
         throw new Error(`Invalid "backlogQueuedAt" field for repo ID "${repoId}" in "${sourceLabel}".`);
       }
       entry.backlogQueuedAt = record.backlogQueuedAt;
+    }
+
+    if (record.baselineAt !== undefined) {
+      if (typeof record.baselineAt !== 'string' || !Number.isFinite(Date.parse(record.baselineAt))) {
+        throw new Error(`Invalid "baselineAt" field for repo ID "${repoId}" in "${sourceLabel}".`);
+      }
+      entry.baselineAt = record.baselineAt;
     }
 
     if (record.originalLang !== undefined) {
@@ -576,11 +589,17 @@ export function mergePublishResultsIntoState(
     }
   }
 
+  // First successful post of a repo that only had a baseline record: announcedAt becomes the real
+  // announcement time and the baseline date is kept in baselineAt.
+  const hadLiveSuccess = Object.values(existing?.platforms ?? {}).some((s) => s === 'ok');
+  const firstLiveSuccess = Boolean(existing) && !hadLiveSuccess && Object.values(attemptedResults).some((s) => s === 'ok');
+  const baselineAt = existing?.baselineAt ?? (firstLiveSuccess ? existing?.announcedAt : undefined);
   const provisionalRecord: PostedRepoRecord = {
     name: repoName,
-    announcedAt: existing?.announcedAt ?? timestamp,
+    announcedAt: firstLiveSuccess ? timestamp : (existing?.announcedAt ?? timestamp),
     ...(existing?.originalLang ? { originalLang: existing.originalLang } : {}),
     ...(existing?.backlogQueuedAt ? { backlogQueuedAt: existing.backlogQueuedAt } : {}),
+    ...(baselineAt ? { baselineAt } : {}),
     platforms: mergedPlatforms,
     ...(mergedFormats ? { formats: mergedFormats } : {}),
   };

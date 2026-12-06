@@ -344,7 +344,7 @@ export function normalizeBadges(
   }
 
   if (badges.length === 0) {
-    badges.push('Open Source');
+    badges.push('On GitHub');
   }
 
   return badges;
@@ -508,7 +508,7 @@ function buildRenderContext(
 
   const fallbackTagline = input.language
     ? `Built with ${input.language} and published on GitHub.`
-    : 'Open-source software project published on GitHub.';
+    : 'Software project published on GitHub.';
 
   const displayTitle = clampText(
     input.cardTitle.trim() || input.repoName,

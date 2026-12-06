@@ -3,8 +3,8 @@
   "language": "en",
   "approvedAt": "2026-12-06T09:35:06.661Z",
   "scriptSource": "gemini",
-  "briefHash": "2e749db36520b0501e8634f4",
-  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (\"a project I built earlier\" framing).",
+  "briefHash": "3ab3471b6612c055afa46d39",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (\"a project I built earlier\" framing). Brief hash refreshed on 2026-12-06 after a plain-language brief edit (script text unchanged).",
   "script": {
     "language": "en",
     "hook": "Ordering food across NUST Concordia cafeterias should be smooth and reliable.",

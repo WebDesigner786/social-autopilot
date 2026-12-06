@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "repoName": "hooklabs-ai",
+  "fullName": "WebDesigner786/hooklabs-ai",
+  "homepageUrl": "https://hooklabs-ai.vercel.app",
+  "generatedAt": "2026-12-06T11:43:36.483Z",
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "brief": {
+    "oneLiner": "HookLabs AI scores the opening hook of a short-video script from 0 to 10 and suggests five rewrites.",
+    "problem": "Viewers often swipe away in the first few seconds of a short video when the opening line is weak.",
+    "solution": "Paste the opening of a TikTok, Reels or Shorts script and get a retention score, a short critique of where viewers may drop off, and five rewrites.",
+    "features": [
+      "Sign in with Google to start.",
+      "Paste the opening lines of your video script.",
+      "Get a 0-10 retention score for the first few seconds.",
+      "Read a short critique of where viewers might drop off.",
+      "Get five rewritten hooks you can copy in one click."
+    ],
+    "techStack": [
+      "Next.js",
+      "TypeScript",
+      "Tailwind CSS",
+      "Firebase",
+      "Google Gemini API"
+    ],
+    "targetAudience": "Short-form video creators producing content for TikTok, Instagram Reels, and YouTube Shorts.",
+    "buildStory": "I built HookLabs AI to help creators check the first one to three seconds of a script before they record. It uses Google Gemini to score the hook and suggest rewrites.",
+    "keyNumbers": [
+      "10 free credits",
+      "5 rewrites",
+      "1-3 seconds"
+    ],
+    "contentAngles": [
+      {
+        "type": "launch",
+        "hook": "Ever wonder why people swipe away in the first three seconds of your video?",
+        "angle": "Introduce HookLabs AI and how it helps creators rewrite weak hooks for TikTok, Reels, and Shorts."
+      },
+      {
+        "type": "behind-the-scenes",
+        "hook": "How I set up Google sign-in and credit tracking in HookLabs AI.",
+        "angle": "Discuss the backend workflow connecting Firebase authentication with secure server-side credit verification."
+      },
+      {
+        "type": "tech-deep-dive",
+        "hook": "How HookLabs AI gets consistent scores and critiques from Google Gemini.",
+        "angle": "Explore the integration with Google Gemini and how structured data powers retention scores and critiques."
+      },
+      {
+        "type": "lesson-learned",
+        "hook": "Why server-side validation is non-negotiable when handling user credits.",
+        "angle": "Share lessons on securing database writes and preventing unauthorized credit tampering."
+      },
+      {
+        "type": "demo",
+        "hook": "Watch a weak opening hook get a score, a critique and five rewrites.",
+        "angle": "Walk through a live submission and review the resulting score, critique, and rewrites."
+      }
+    ],
+    "confidenceNote": "High confidence. Live homepage headings, meta description, and the comprehensive README provided explicit details on the product features, tech stack, and workflow."
+  },
+  "note": "Cached brief, reviewed 2026-12-06: plain language; removed unverifiable claims (\"viral\", \"scroll-stopping\", \"surgical\", \"advanced AI engine\", \"in seconds\", a specific model version, \"latest\")."
+}

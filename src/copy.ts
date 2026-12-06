@@ -2,6 +2,7 @@ import { getProductName } from './product-names.js';
 import { z } from 'zod';
 import type { ProjectBrief } from './brief.js';
 import { findInstructionPhrasing, formatInstructionHits } from './caption-guard.js';
+import { factsFromBrief, filterSupportedHashtags, findUnsupportedClaims, formatClaimHits, stripUnsupportedInlineHashtags } from './claim-guard.js';
 import { DEFAULT_GEMINI_MODEL, getGeminiFallbackModel } from './env.js';
 import {
   callGeminiWithRetry,
@@ -41,6 +42,8 @@ export interface RepoCopyInput {
   brief?: ProjectBrief;
   /** Phase E1 backlog: an older project, never presented as newly launched. */
   isBacklog?: boolean;
+  /** True only when GitHub detected a licence; otherwise "open source" claims are rejected. */
+  hasLicense?: boolean;
 }
 
 export interface GeneratedCopy {
@@ -366,6 +369,8 @@ export function buildUserPrompt(input: RepoCopyInput): string {
     `Primary Language: ${input.language ?? 'Not specified'}`,
     `Topics: ${input.topics.length > 0 ? input.topics.join(', ') : 'None'}`,
     `Description: ${input.description?.trim() || 'None provided'}`,
+    `Licence: ${input.hasLicense ? 'detected' : 'NONE detected (never call it open source / open-sourced, never use #OpenSource, #OSS or #FOSS)'}`,
+    'Never call the project "official" and never claim adoption ("used by", user/student counts) unless it is in Key Numbers.',
   ];
   if (input.isBacklog) {
     lines.push(
@@ -530,7 +535,6 @@ function deriveFallbackHashtags(input: RepoCopyInput, techStack: string[]): stri
   const defaults = [
     'SoftwareEngineering',
     'FullStackDevelopment',
-    'OpenSource',
     'GitHub',
     'WebDevelopment',
     'BuildInPublic',
@@ -619,7 +623,7 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
 
   const linkedinOpening = hasLiveSite
     ? `I recently published ${cardTitle}, a project I worked on and shared along with its live site. ${truncateAtWordBoundary(factualSummary, 240)}`
-    : `I recently published ${cardTitle} as an open-source repository on GitHub. ${truncateAtWordBoundary(factualSummary, 240)}`;
+    : `I recently published ${cardTitle} as a public repository on GitHub. ${truncateAtWordBoundary(factualSummary, 240)}`;
 
   const linkedinContext =
     `As a BSCS student at NUST SEECS and full-stack developer, I focus on building clean, practical software and documenting each project clearly. ${stackSentence}`;
@@ -663,7 +667,7 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
 
   const facebookRomanUrduIntro = hasLiveSite
     ? `Maine abhi ${cardTitle} share kiya hai aur iska live version bhi available hai. Yeh tool rozmarra ke workflow ko simple aur fast banane ke liye design kiya gaya hai.`
-    : `Maine abhi ${cardTitle} GitHub par open-source publish kiya hai. Yeh tool rozmarra ke workflow ko simple aur fast banane ke liye design kiya gaya hai.`;
+    : `Maine abhi ${cardTitle} GitHub par public repository ke taur par publish kiya hai. Yeh tool rozmarra ke workflow ko simple aur fast banane ke liye design kiya gaya hai.`;
 
   const facebookRomanUrduBody = `NUST SEECS mein BSCS aur full-stack development ke sath yeh project build kiya hai. Stack: ${techStack.join(', ')}. Yahan dekh sakte hain: ${primaryLink}`;
 
@@ -723,6 +727,7 @@ export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
 function validateCopyPayload(
   rawText: string,
   schema: ReturnType<typeof createCopySchema>,
+  input?: RepoCopyInput,
 ): { success: true; data: GeneratedCopy } | { success: false; errors: string[] } {
   let parsed: unknown;
   try {
@@ -746,7 +751,24 @@ function validateCopyPayload(
       }
     }
     if (noteErrors.length > 0) return { success: false, errors: noteErrors };
-    return { success: true, data: result.data };
+    // Claims the repo facts do not support: unsupported hashtags are dropped, unsupported text is
+    // rejected (retried with feedback, then the template).
+    const facts = factsFromBrief(input?.brief, input?.hasLicense);
+    const data = { ...result.data } as GeneratedCopy;
+    data.hashtags = filterSupportedHashtags(data.hashtags, facts);
+    data.instagram = stripUnsupportedInlineHashtags(data.instagram, facts);
+    data.instagramRomanUrdu = stripUnsupportedInlineHashtags(data.instagramRomanUrdu, facts);
+    const claimErrors: string[] = [];
+    for (const field of ['linkedin', 'facebook', 'facebookRomanUrdu', 'instagram', 'instagramRomanUrdu', 'x', 'cardTitle', 'cardTagline'] as const) {
+      const value = (data as unknown as Record<string, unknown>)[field];
+      if (typeof value !== 'string') continue;
+      const hits = findUnsupportedClaims(value, facts);
+      if (hits.length > 0) {
+        claimErrors.push(`${field}: makes a claim the repository facts do not support (${formatClaimHits(hits)}). Remove it.`);
+      }
+    }
+    if (claimErrors.length > 0) return { success: false, errors: claimErrors };
+    return { success: true, data };
   }
 
   const errors = result.error.issues.map((issue) => {
@@ -811,7 +833,7 @@ export async function generateCopy(
   }
 
   const firstRawText = firstCall.text;
-  const firstValidation = validateCopyPayload(firstRawText, schema);
+  const firstValidation = validateCopyPayload(firstRawText, schema, input);
   if (firstValidation.success) {
     return {
       copy: firstValidation.data,
@@ -851,7 +873,7 @@ export async function generateCopy(
     };
   }
 
-  const retryValidation = validateCopyPayload(retryCall.text, schema);
+  const retryValidation = validateCopyPayload(retryCall.text, schema, input);
   if (retryValidation.success) {
     return {
       copy: retryValidation.data,

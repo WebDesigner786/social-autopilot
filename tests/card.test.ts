@@ -272,7 +272,7 @@ describe('card pure helpers and long titles', () => {
       'TypeScript',
       'React',
     ]);
-    expect(normalizeBadges([], null)).toEqual(['Open Source']);
+    expect(normalizeBadges([], null)).toEqual(['On GitHub']);
 
     const longTitle = 'Enterprise Distributed Observability Telemetry Control Plane Dashboard';
     expect(computeTitleFontSize('Short App', 'portrait')).toBeGreaterThan(

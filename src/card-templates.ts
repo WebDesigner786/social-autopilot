@@ -219,7 +219,7 @@ function buildLanguagePill(
   palette: CardPalette,
   compact: boolean,
 ): SatoriElement {
-  const label = language?.trim() || (homepageUrl ? 'Live Web App' : 'Open Source');
+  const label = language?.trim() || (homepageUrl ? 'Live Web App' : 'Public Repo');
   const dotColor = getLanguageDotColor(language, palette.accent);
 
   return h(
@@ -682,7 +682,7 @@ function buildBrowserFallbackCanvas(
             fontWeight: 700,
           },
         },
-        'OPEN SOURCE',
+        'ON GITHUB',
       ),
     ),
     h(
@@ -967,7 +967,7 @@ function buildFactualStatTiles(ctx: TemplateRenderContext): StatTileData[] {
 
   tiles.push({
     label: 'PRIMARY LANGUAGE',
-    value: clampText(ctx.language?.trim() || ctx.badges[0] || 'Open Source', 16),
+    value: clampText(ctx.language?.trim() || ctx.badges[0] || 'On GitHub', 16),
     sublabel: ctx.badges.length > 1 ? clampText(ctx.badges.slice(0, 3).join(' · '), 42) : 'Core repository language',
   });
 
@@ -1225,7 +1225,7 @@ function buildHeroScreenshotLayout(ctx: TemplateRenderContext): SatoriElement {
           ),
         ),
         buildBrandStrip(ctx.brand, palette, {
-          rightBadge: ctx.homepageUrl ? 'LINK IN BIO' : 'OPEN SOURCE',
+          rightBadge: ctx.homepageUrl ? 'LINK IN BIO' : 'ON GITHUB',
         }),
       ],
     );
@@ -2212,7 +2212,7 @@ function buildMinimalTypographyLayout(ctx: TemplateRenderContext): SatoriElement
                   color: palette.accentText,
                 },
               },
-              `PROJECT // ${(ctx.language?.trim() || 'OPEN SOURCE').toUpperCase()}`,
+              `PROJECT // ${(ctx.language?.trim() || 'GITHUB').toUpperCase()}`,
             ),
             h(
               'div',
@@ -2644,7 +2644,7 @@ export function buildCarouselSlideElement(ctx: CarouselRenderContext): SatoriEle
             `Built with ${ctx.badges.slice(0, 4).join(', ')}.`,
             ctx.homepageUrl
               ? `Deployed live at ${formatDisplayUrl(ctx.homepageUrl, ctx.repoName)}.`
-              : `Open-source repository published at github.com/WebDesigner786/${ctx.repoName}.`,
+              : `Public repository at github.com/WebDesigner786/${ctx.repoName}.`,
           ];
 
     bodyNode = h(
@@ -2771,7 +2771,7 @@ export function buildCarouselSlideElement(ctx: CarouselRenderContext): SatoriEle
             marginBottom: 30,
           },
         },
-        `Primary language: ${ctx.language?.trim() || stackItems[0] || 'Open Source'}`,
+        `Primary language: ${ctx.language?.trim() || stackItems[0] || 'see GitHub'}`,
       ),
       ...rows.map(([left, right], rowIdx) =>
         h(
@@ -2985,7 +2985,7 @@ export function buildCarouselSlideElement(ctx: CarouselRenderContext): SatoriEle
               marginBottom: 6,
             },
           },
-          ctx.homepageUrl ? 'TRY IT LIVE · LINK IN BIO' : 'OPEN SOURCE · LINK IN BIO',
+          ctx.homepageUrl ? 'TRY IT LIVE · LINK IN BIO' : 'ON GITHUB · LINK IN BIO',
         ),
         h(
           'div',

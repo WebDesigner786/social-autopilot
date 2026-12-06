@@ -3,8 +3,8 @@
   "language": "en",
   "approvedAt": "2026-12-06T10:15:39.668Z",
   "scriptSource": "gemini",
-  "briefHash": "5030e80f5016610f81b3ffa7",
-  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (new project, \"I built\").",
+  "briefHash": "f8c9e3d93d0b1994a6924753",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (new project, \"I built\"). Brief hash refreshed on 2026-12-06 after a plain-language brief edit (script text unchanged).",
   "script": {
     "language": "en",
     "hook": "Is your AI study helper making things up?",

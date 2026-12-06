@@ -1,4 +1,5 @@
 import type { ProjectBrief } from './brief.js';
+import { factsFromBrief, filterSupportedHashtags, findUnsupportedClaims } from './claim-guard.js';
 import type { VariantLang } from './lang-plan.js';
 import type { PlatformName } from './platforms/types.js';
 
@@ -86,6 +87,8 @@ export interface SecondWaveCaptionContext {
   primaryLink: string;
   /** The public GitHub repository URL. LinkedIn/Facebook wave-2 posts link it next to the live site. */
   repoUrl?: string;
+  /** GitHub detected a licence. Unknown counts as no licence (no "open source" claims). */
+  hasLicense?: boolean;
   platform: PlatformName;
   language: VariantLang;
   hashtags: readonly string[];
@@ -122,10 +125,13 @@ export function buildDistinctSecondWaveCaption(
   ctx: SecondWaveCaptionContext,
   attempt: number = 1,
 ): { hook: string; caption: string } {
+  const facts = factsFromBrief(ctx.brief, ctx.hasLicense);
   const stackList = (ctx.brief?.techStack ?? []).slice(0, 4).join(', ');
-  const featureLine = ctx.brief?.features?.[Math.min(attempt, Math.max(0, (ctx.brief?.features.length ?? 1) - 1))];
+  const rawFeature = ctx.brief?.features?.[Math.min(attempt, Math.max(0, (ctx.brief?.features.length ?? 1) - 1))];
+  // A brief feature that makes an unsupported claim is never posted; the tagline is used instead.
+  const featureLine = rawFeature && findUnsupportedClaims(rawFeature, facts).length === 0 ? rawFeature : undefined;
   const keyNumber = ctx.brief?.keyNumbers?.[0];
-  const tags = ctx.hashtags.slice(0, 7).join(' ');
+  const tags = filterSupportedHashtags(ctx.hashtags, facts).slice(0, 7).join(' ');
   const { liveLink, repoLink } = resolveSecondWaveLinks(ctx);
 
   if (ctx.language === 'ur') {

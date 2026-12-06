@@ -71,6 +71,8 @@ export interface GitHubRepo {
   forks_count?: number;
   created_at: string;
   pushed_at: string | null;
+  /** GitHub's detected licence ({ key, spdx_id }); null/absent when none was detected. */
+  license?: { key?: string | null; spdx_id?: string | null } | null;
 }
 
 export type EligibilityReason = 'standard' | 'announce-topic';

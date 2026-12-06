@@ -3,8 +3,8 @@
   "language": "ur",
   "approvedAt": "2026-12-06T10:15:39.668Z",
   "scriptSource": "gemini-fallback-model",
-  "briefHash": "5030e80f5016610f81b3ffa7",
-  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47634598678 (gemini-3.6-flash) with the owner edit of 2026-12-06: React spelled \"ری ایکٹ\". Roman Urdu caption matches the Urdu sentence for sentence.",
+  "briefHash": "f8c9e3d93d0b1994a6924753",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47634598678 (gemini-3.6-flash) with the owner edit of 2026-12-06: React spelled \"ری ایکٹ\". Roman Urdu caption matches the Urdu sentence for sentence. Brief hash refreshed on 2026-12-06 after a plain-language brief edit (script text unchanged).",
   "script": {
     "language": "ur",
     "hook": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",

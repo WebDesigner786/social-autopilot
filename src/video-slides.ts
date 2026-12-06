@@ -1490,7 +1490,7 @@ function buildDedicatedSlideContent(
   }
 
   if (slideKey === 'stack') {
-    const stackItems = (badges.length > 0 ? badges : ['Open Source']).slice(0, 6);
+    const stackItems = (badges.length > 0 ? badges : ['On GitHub']).slice(0, 6);
     const keyNums = brief.keyNumbers
       .slice(0, 2)
       .map((n) => shortenCopyNoEllipsis(n, isVertical ? 64 : 72))
@@ -1659,7 +1659,7 @@ function buildDedicatedSlideContent(
   const ctaHeadline = shortenCopyNoEllipsis(`Explore ${displayTitle}`, isVertical ? 34 : 44);
   const tagline = shortenCopyNoEllipsis(brief.oneLiner, isVertical ? 110 : 125);
   const urlDisplay = formatSlideUrlNoEllipsis(input.homepageUrl, input.repoName);
-  const ctaSublabel = input.homepageUrl ? 'TRY IT LIVE' : 'OPEN SOURCE REPOSITORY';
+  const ctaSublabel = input.homepageUrl ? 'TRY IT LIVE' : 'PUBLIC REPOSITORY';
   const portfolioLine = `More projects at ${input.brand.portfolioDomain}`;
   texts.push(ctaHeadline, tagline, urlDisplay, ctaSublabel, portfolioLine);
 

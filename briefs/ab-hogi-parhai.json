@@ -7,14 +7,14 @@
   "source": "gemini",
   "model": "gemini-3.5-flash-lite",
   "brief": {
-    "oneLiner": "Ab Hogi Parhai is a citation-backed study workspace where students upload course PDFs to get grounded answers and quizzes directly from their own material.",
+    "oneLiner": "Ab Hogi Parhai is a study workspace where students upload their course PDFs and get answers and quizzes only from their own material, with exact page citations.",
     "problem": "Students often struggle to verify whether their study answers and quiz questions actually come from their course slides, notes, or past papers.",
     "solution": "Upload course PDFs, extract text with browser tools and OCR, and run grounded Q&A and quizzes backed by page-level citations using vector search.",
     "features": [
-      "Upload course PDFs, notes, or past papers with browser text extraction and OCR for scanned pages",
-      "Ask grounded questions matched against course chunks to receive answers with verifiable page citations",
-      "Generate quizzes with up to ten questions carrying document and page references",
-      "Secure student accounts and data isolation powered by Supabase Row-Level Security"
+      "Upload your slides, notes and past papers as PDFs, including scanned pages.",
+      "Ask questions and get answers with exact page citations, only from your own PDFs.",
+      "Take quizzes of up to 10 questions, each linked to the page it came from.",
+      "Sign in with Google; each student only sees their own courses and files."
     ],
     "techStack": [
       "React",
@@ -36,17 +36,17 @@
       },
       {
         "type": "behind-the-scenes",
-        "hook": "Here is how document chunking and vector embeddings power grounded AI study answers.",
+        "hook": "How Ab Hogi Parhai finds the right page in your own notes before it answers.",
         "angle": "Explain the architectural flow from uploading PDFs to running vector matching in Supabase."
       },
       {
         "type": "tech-deep-dive",
-        "hook": "Combining browser-side PDF text extraction with Gemini OCR for reliable document processing.",
+        "hook": "It reads both normal and scanned PDFs, so old scanned notes work too.",
         "angle": "Discuss the technical challenges of handling text-based versus scanned PDF pages."
       },
       {
         "type": "lesson-learned",
-        "hook": "Preventing hallucinations by ensuring the model answers exclusively from retrieved excerpts.",
+        "hook": "If your notes do not cover a question, it says so instead of guessing.",
         "angle": "Share insights on designing prompt-injection guards and low-confidence fallback handling."
       },
       {
@@ -57,5 +57,5 @@
     ],
     "confidenceNote": "Extracted product data directly from the live homepage title, meta description, and README details. Tech stack and feature details are fully supported by repository documentation."
   },
-  "note": "Cached brief, reviewed 2026-12-06: removed two unverified claims (open source; speed)."
+  "note": "Cached brief, reviewed 2026-12-06: removed two unverified claims (open source; speed); one-liner, features and hooks rewritten in plain language."
 }

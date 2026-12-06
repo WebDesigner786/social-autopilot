@@ -11,9 +11,9 @@
     "problem": "Cafeteria ordering and transaction verification at NUST Concordia 1, 2, and 3 required a dedicated platform to handle smart ordering and prevent payment scams.",
     "solution": "It provides a centralized portal for students to place smart cafeteria orders and verify transactions securely across NUST Concordia 1, 2, and 3.",
     "features": [
-      "Smart ordering for NUST Concordia cafeterias",
-      "Anti-scam transaction verification portal",
-      "Support for Concordia 1, 2, and 3 locations"
+      "Browse the menu and order food from the NUST Concordia cafeterias.",
+      "Checks each payment's 11-digit transaction ID to help stop fake payments.",
+      "Order from Concordia 1, 2 or 3 in one place."
     ],
     "techStack": [
       "React",
@@ -35,7 +35,7 @@
       },
       {
         "type": "behind-the-scenes",
-        "hook": "Designing a reliable ordering system for a busy campus cafeteria required careful architectural choices.",
+        "hook": "Ordering at a busy campus cafeteria should be quick and reliable, so I built a portal for it.",
         "angle": "Discuss the process of putting together the campus ordering and verification portal."
       },
       {
@@ -56,5 +56,5 @@
     ],
     "confidenceNote": "Product details derived entirely from live site title and meta description. README contained generic boilerplate template content, so the build story and problem statements are grounded in the live site metadata."
   },
-  "note": "Edited by hand on 2026-12-06 at the owner's request: removed the unverified \"official\" claim (it came from the live site meta tag). Product name: NUST Concordia Central."
+  "note": "Edited by hand on 2026-12-06 at the owner's request: removed the unverified \"official\" claim (it came from the live site meta tag). Product name: NUST Concordia Central. Features rewritten in plain language on 2026-12-06."
 }

@@ -1,3 +1,4 @@
+import { factsFromBrief, filterSupportedHashtags, findUnsupportedClaims, formatClaimHits, hasDetectedLicense, stripUnsupportedInlineHashtags } from './claim-guard.js';
 import { getProductName } from './product-names.js';
 import { NOT_RENDERED_MARKER, versionHostedMediaUrls } from './media-version.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
@@ -1107,6 +1108,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       repoUrl: repo.html_url,
       brief: projectBrief,
       ...(presentAsBacklog ? { isBacklog: true } : {}),
+      hasLicense: hasDetectedLicense(repo.license),
     };
 
     const copyResult = await generateCopy(copyInput, {
@@ -1118,6 +1120,16 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
     // brand/product-names.json: the exact product name always wins for card and video titles.
     const productName = getProductName(repo.name);
     if (productName) copyResult.copy.cardTitle = productName;
+    // Claim guard (also covers the template copy): drop unsupported hashtags such as #OpenSource
+    // without a licence, and warn at the gate about any unsupported claim left in the text.
+    const repoFacts = factsFromBrief(projectBrief, copyInput.hasLicense);
+    copyResult.copy.hashtags = filterSupportedHashtags(copyResult.copy.hashtags, repoFacts);
+    copyResult.copy.instagram = stripUnsupportedInlineHashtags(copyResult.copy.instagram, repoFacts);
+    copyResult.copy.instagramRomanUrdu = stripUnsupportedInlineHashtags(copyResult.copy.instagramRomanUrdu, repoFacts);
+    for (const field of ['linkedin', 'facebook', 'facebookRomanUrdu', 'instagram', 'instagramRomanUrdu', 'x', 'cardTagline'] as const) {
+      const hits = findUnsupportedClaims(copyResult.copy[field], repoFacts);
+      if (hits.length > 0) log(`[claims] WARNING ${field}: ${formatClaimHits(hits)}`);
+    }
 
     const cardsResult = await generateProjectCards(
       {
@@ -1516,6 +1528,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           cardTagline: copyResult.copy.cardTagline,
           primaryLink,
           repoUrl: repo.html_url,
+          hasLicense: copyInput.hasLicense,
           platform: q.platform,
           language: q.lang,
           hashtags: copyResult.copy.hashtags,
@@ -1536,6 +1549,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
               cardTagline: copyResult.copy.cardTagline,
               primaryLink,
               repoUrl: repo.html_url,
+              hasLicense: copyInput.hasLicense,
               platform: q.platform,
               language: q.lang,
               hashtags: copyResult.copy.hashtags,

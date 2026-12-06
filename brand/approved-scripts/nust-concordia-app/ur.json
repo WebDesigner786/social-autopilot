@@ -3,8 +3,8 @@
   "language": "ur",
   "approvedAt": "2026-12-06T09:35:06.674Z",
   "scriptSource": "gemini",
-  "briefHash": "2e749db36520b0501e8634f4",
-  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47629397574 with the owner edits of 2026-12-06: product name \"NUST Concordia Central\"; Roman Urdu \"Kia\" -> \"Kya\", \"sakht\" -> \"saakht\".",
+  "briefHash": "3ab3471b6612c055afa46d39",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47629397574 with the owner edits of 2026-12-06: product name \"NUST Concordia Central\"; Roman Urdu \"Kia\" -> \"Kya\", \"sakht\" -> \"saakht\". Brief hash refreshed on 2026-12-06 after a plain-language brief edit (script text unchanged).",
   "script": {
     "language": "ur",
     "hook": "کیا کنکورڈیا سے کھانا آرڈر کرنا اور پیمنٹ تصدیق کرنا مشکل ہے؟",

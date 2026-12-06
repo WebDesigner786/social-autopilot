@@ -348,3 +348,53 @@ describe('writer notes are never accepted as copy', () => {
     expect(prompts[0]).toContain('without mentioning');
   });
 });
+
+describe('claims the repo facts do not support', () => {
+  it('without a licence: #OpenSource is dropped from hashtags and Instagram text; "open-source" in text is rejected and retried', async () => {
+    const input = makeInput();
+    const good = makeValidCopy(input);
+    const bad = {
+      ...good,
+      hashtags: [...good.hashtags.slice(0, 5), '#OpenSource'],
+      instagram: `${good.instagram} #OpenSource`,
+      facebook: `${good.facebook} It is an open-source tool.`,
+    };
+    const prompts: string[] = [];
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async (_u, init) => {
+        prompts.push(String(init?.body ?? ''));
+        return geminiJsonResponse(bad);
+      })
+      .mockImplementationOnce(async (_u, init) => {
+        prompts.push(String(init?.body ?? ''));
+        return geminiJsonResponse({ ...good, hashtags: [...good.hashtags.slice(0, 5), '#OpenSource'], instagram: `${good.instagram} #OpenSource` });
+      });
+    const result = await generateCopy(input, { apiKey: 'k', fetchFn, fallbackModel: '', voiceGuide: 'v' });
+    expect(result.source).toBe('gemini');
+    expect(result.attempts).toBe(2);
+    expect(prompts[0]).toContain('Licence: NONE detected');
+    expect(prompts[1]).toMatch(/licence claim .{1,3}open-source/);
+    expect(result.copy.hashtags).not.toContain('#OpenSource');
+    expect(result.copy.instagram).not.toContain('#OpenSource');
+    expect(result.copy.facebook).not.toMatch(/open-source/i);
+  });
+
+  it('with a detected licence the same hashtag and wording are allowed', async () => {
+    const input = makeInput({ hasLicense: true });
+    const good = makeValidCopy(input);
+    const ok = { ...good, hashtags: [...good.hashtags.slice(0, 5), '#OpenSource'], facebook: `${good.facebook} It is open source.` };
+    const fetchFn = vi.fn<typeof fetch>().mockImplementationOnce(async () => geminiJsonResponse(ok));
+    const result = await generateCopy(input, { apiKey: 'k', fetchFn, fallbackModel: '', voiceGuide: 'v' });
+    expect(result.attempts).toBe(1);
+    expect(result.copy.hashtags).toContain('#OpenSource');
+  });
+
+  it('the template copy never claims open source and never uses #OpenSource', () => {
+    for (const homepageUrl of [null, 'https://x.app']) {
+      const copy = buildFallbackCopy(makeInput({ homepageUrl }));
+      const all = [copy.linkedin, copy.facebook, copy.facebookRomanUrdu, copy.instagram, copy.instagramRomanUrdu, copy.x, copy.cardTagline, copy.hashtags.join(' ')].join('\n');
+      expect(all).not.toMatch(/open[- ]?source/i);
+    }
+  });
+});

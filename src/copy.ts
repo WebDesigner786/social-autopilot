@@ -1,3 +1,4 @@
+import { getProductName } from './product-names.js';
 import { z } from 'zod';
 import type { ProjectBrief } from './brief.js';
 import { findInstructionPhrasing, formatInstructionHits } from './caption-guard.js';
@@ -356,6 +357,9 @@ export function buildUserPrompt(input: RepoCopyInput): string {
     'Generate structured social media copy for this GitHub repository using ONLY the facts below.',
     '',
     `Repository Name: ${input.name}`,
+    ...(getProductName(input.name)
+      ? [`Product Name (use exactly this spelling and capitalisation, never the repository slug): ${getProductName(input.name)}`]
+      : []),
     `Repository URL: ${input.repoUrl}`,
     `Live Homepage URL: ${hasLiveSite ? input.homepageUrl : 'None (do NOT claim the project is live or deployed)'}`,
     `Primary Link (must appear at the very end of linkedin): ${primaryLink}`,
@@ -595,7 +599,7 @@ function fitTextWithSuffix(
 }
 
 export function buildFallbackCopy(input: RepoCopyInput): GeneratedCopy {
-  const cardTitle = formatRepoDisplayTitle(input.name);
+  const cardTitle = getProductName(input.name) ?? formatRepoDisplayTitle(input.name);
   const techStack = deriveFallbackTechStack(input);
   const hashtags = deriveFallbackHashtags(input, techStack);
   const primaryLink = getPrimaryLink(input);

@@ -1,3 +1,4 @@
+import { getProductName } from './product-names.js';
 import { execFile as execFileCallback } from 'node:child_process';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -3427,6 +3428,7 @@ export async function renderRepoVideos(
   const slug = sanitizeRepoSlug(input.repoName);
   const title =
     input.title?.trim() ||
+    getProductName(input.repoName) ||
     slug
       .replace(/[-_]+/g, ' ')
       .split(/\s+/)

@@ -1,0 +1,6 @@
+{
+  "note": "Exact product names, keyed by repo name. Used verbatim in narration (EN/UR/Roman Urdu), captions, card and video titles, and allowed as Latin tokens in Urdu narration. Repos not listed use their repo name.",
+  "names": {
+    "nust-concordia-app": "NUST Concordia Central"
+  }
+}

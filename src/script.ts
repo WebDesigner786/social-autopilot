@@ -1,3 +1,4 @@
+import { getProductName } from './product-names.js';
 import { z } from 'zod';
 import {
   filterDevToolsFromTechStack,
@@ -803,7 +804,7 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         }
 
         const productDisplayName = formatRepoDisplayName(input.repoName);
-        const productTokens = [input.repoName, productDisplayName];
+        const productTokens = [input.repoName, productDisplayName, getProductName(input.repoName) ?? ''];
         const mixedSources: Array<{ path: (string | number)[]; label: string; text: string }> = [
           { path: ['spokenScript'], label: 'spokenScript', text: data.spokenScript },
           ...data.shots.map((shot, i) => ({
@@ -896,14 +897,16 @@ export function createNarrationScriptSchema(input: NarrationScriptInput) {
         }
 
         const captionLower = data.captionScript.toLowerCase();
+        const registeredName = getProductName(input.repoName);
         const hasProductName =
+          (registeredName ? captionLower.includes(registeredName.toLowerCase()) : false) ||
           captionLower.includes(productDisplayName.toLowerCase()) ||
           captionLower.includes(input.repoName.toLowerCase());
         if (!hasProductName) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['captionScript'],
-            message: `Urdu script must mention the product name "${productDisplayName}"`,
+            message: `Urdu script must mention the product name "${registeredName ?? productDisplayName}"`,
           });
         }
 
@@ -1192,6 +1195,9 @@ export function buildScriptUserPrompt(input: NarrationScriptInput): string {
     `Generate a 30-45 second video narration script (language="${lang}") and shot list using ONLY the grounded brief below.`,
     '',
     `Repository: ${input.fullName ?? input.repoName}`,
+    ...(getProductName(input.repoName)
+      ? [`Product Name (say it exactly like this in every language, never the repository slug): ${getProductName(input.repoName)}`]
+      : []),
     `Live Site: ${input.homepageUrl?.trim() ? input.homepageUrl : 'None (do NOT claim a live deployment)'}`,
     `One-Liner: ${brief.oneLiner}`,
     `Problem: ${brief.problem}`,

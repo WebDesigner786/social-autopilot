@@ -1,0 +1,52 @@
+{
+  "repo": "nust-concordia-app",
+  "language": "en",
+  "approvedAt": "2026-12-06T09:35:06.661Z",
+  "scriptSource": "gemini",
+  "briefHash": "2e749db36520b0501e8634f4",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). EN text written by the owner on 2026-12-06 (\"a project I built earlier\" framing).",
+  "script": {
+    "language": "en",
+    "hook": "Ordering food across NUST Concordia cafeterias should be smooth and reliable.",
+    "problem": "But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal.",
+    "whatItDoes": "A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3.",
+    "proofDetail": "It's built with TypeScript, React, Vite and Tailwind CSS.",
+    "callToAction": "Try the live app, and see more of my projects at m-abdullah.me.",
+    "fullScript": "Ordering food across NUST Concordia cafeterias should be smooth and reliable. But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal. A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3. It's built with TypeScript, React, Vite and Tailwind CSS. Try the live app, and see more of my projects at m-abdullah.me.",
+    "spokenScript": "Ordering food across NUST Concordia cafeterias should be smooth and reliable. But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal. A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3. It's built with TypeScript, React, Vite and Tailwind CSS. Try the live app, and see more of my projects at m-abdullah.me.",
+    "captionScript": "Ordering food across NUST Concordia cafeterias should be smooth and reliable. But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal. A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3. It's built with TypeScript, React, Vite and Tailwind CSS. Try the live app, and see more of my projects at m-abdullah.me.",
+    "estimatedDurationSec": 33.8,
+    "shots": [
+      {
+        "text": "Ordering food across NUST Concordia cafeterias should be smooth and reliable.",
+        "spokenText": "Ordering food across NUST Concordia cafeterias should be smooth and reliable.",
+        "startHint": 0,
+        "screenAction": "Show campus food ordering interface mockup."
+      },
+      {
+        "text": "But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal.",
+        "spokenText": "But managing daily orders and verifying payments across several campus dining locations is a hassle without one organised portal.",
+        "startHint": 5,
+        "screenAction": "Display overview of multiple campus Concordia locations."
+      },
+      {
+        "text": "A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3.",
+        "spokenText": "A while back I built NUST Concordia Central: a web app for smart cafeteria ordering and anti-scam transaction verification, covering Concordia 1, 2 and 3.",
+        "startHint": 13,
+        "screenAction": "Demonstrate smart food ordering flow and verification screens."
+      },
+      {
+        "text": "It's built with TypeScript, React, Vite and Tailwind CSS.",
+        "spokenText": "It's built with TypeScript, React, Vite and Tailwind CSS.",
+        "startHint": 24,
+        "screenAction": "Show visual representation of the tech stack."
+      },
+      {
+        "text": "Try the live app, and see more of my projects at m-abdullah.me.",
+        "spokenText": "Try the live app, and see more of my projects at m-abdullah.me.",
+        "startHint": 28,
+        "screenAction": "Show portfolio homepage highlighting the Concordia app project."
+      }
+    ]
+  }
+}

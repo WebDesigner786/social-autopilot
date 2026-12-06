@@ -1,3 +1,4 @@
+import { getProductName } from './product-names.js';
 import { NOT_RENDERED_MARKER, versionHostedMediaUrls } from './media-version.js';
 import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from './skip-repos.js';
 import { buildFinalCaptionPreview, type FinalCaptionPreview } from './final-caption.js';
@@ -1114,6 +1115,9 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       fallbackModel: getGeminiFallbackModel(env),
       fetchFn: options.fetchFn,
     });
+    // brand/product-names.json: the exact product name always wins for card and video titles.
+    const productName = getProductName(repo.name);
+    if (productName) copyResult.copy.cardTitle = productName;
 
     const cardsResult = await generateProjectCards(
       {

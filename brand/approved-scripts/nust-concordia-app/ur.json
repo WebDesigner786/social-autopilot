@@ -1,0 +1,52 @@
+{
+  "repo": "nust-concordia-app",
+  "language": "ur",
+  "approvedAt": "2026-12-06T09:35:06.674Z",
+  "scriptSource": "gemini",
+  "briefHash": "2e749db36520b0501e8634f4",
+  "note": "Human-approved narration script. Used verbatim instead of Gemini generation; bypass with --regen-script (or --regen for npm run video). From render run 47629397574 with the owner edits of 2026-12-06: product name \"NUST Concordia Central\"; Roman Urdu \"Kia\" -> \"Kya\", \"sakht\" -> \"saakht\".",
+  "script": {
+    "language": "ur",
+    "hook": "کیا کنکورڈیا سے کھانا آرڈر کرنا اور پیمنٹ تصدیق کرنا مشکل ہے؟",
+    "problem": "نسٹ کنکورڈیا کے مختلف کیمپس پوائنٹس پر آرڈر سنبھالنا کافی دشوار ہو سکتا ہے۔ محفوظ ٹرانزیکشن کی تصدیق کے لیے ایک منظم پورٹل کا ہونا بہت ضروری ہے۔",
+    "whatItDoes": "NUST Concordia Central ایک بہترین سمارٹ آرڈرنگ اور اینٹی سکیم پورٹل فراہم کرتا ہے۔ یہ پلیٹ فارم کنکورڈیا کیفیٹیریاز کے لیے آرڈر مینجمنٹ اور تصدیق کی سہولت دیتا ہے۔",
+    "proofDetail": "اس پراجیکٹ کی ساخت میں TypeScript اور Tailwind کی تکنیک استعمال کی گئی ہے۔",
+    "callToAction": "میری بنائی ہوئی تمام ایپس اور پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "fullScript": "Kya Concordia se khana order karna aur payment tasdeeq karna mushkil hai? NUST Concordia ke mukhtalif campus points par order sanbhalna kafi dushwar ho sakta hai. Mehfooz transaction ki tasdeeq ke liye aik munazzam portal ka hona bohat zaroori hai. NUST Concordia Central aik behtareen smart ordering aur anti-scam portal faraham karta hai. Yeh platform Concordia cafeterias ke liye order management aur tasdeeq ki sahulat deta hai. Is project ki saakht mein TypeScript aur Tailwind ki teknik istemal ki gayi hai. Meri banai hui tamam apps aur portfolio dekhne ke liye m-abdullah.me visit karein.",
+    "spokenScript": "کیا کنکورڈیا سے کھانا آرڈر کرنا اور پیمنٹ تصدیق کرنا مشکل ہے؟ نسٹ کنکورڈیا کے مختلف کیمپس پوائنٹس پر آرڈر سنبھالنا کافی دشوار ہو سکتا ہے۔ محفوظ ٹرانزیکشن کی تصدیق کے لیے ایک منظم پورٹل کا ہونا بہت ضروری ہے۔ NUST Concordia Central ایک بہترین سمارٹ آرڈرنگ اور اینٹی سکیم پورٹل فراہم کرتا ہے۔ یہ پلیٹ فارم کنکورڈیا کیفیٹیریاز کے لیے آرڈر مینجمنٹ اور تصدیق کی سہولت دیتا ہے۔ اس پراجیکٹ کی ساخت میں TypeScript اور Tailwind کی تکنیک استعمال کی گئی ہے۔ میری بنائی ہوئی تمام ایپس اور پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "captionScript": "Kya Concordia se khana order karna aur payment tasdeeq karna mushkil hai? NUST Concordia ke mukhtalif campus points par order sanbhalna kafi dushwar ho sakta hai. Mehfooz transaction ki tasdeeq ke liye aik munazzam portal ka hona bohat zaroori hai. NUST Concordia Central aik behtareen smart ordering aur anti-scam portal faraham karta hai. Yeh platform Concordia cafeterias ke liye order management aur tasdeeq ki sahulat deta hai. Is project ki saakht mein TypeScript aur Tailwind ki teknik istemal ki gayi hai. Meri banai hui tamam apps aur portfolio dekhne ke liye m-abdullah.me visit karein.",
+    "estimatedDurationSec": 36.4,
+    "shots": [
+      {
+        "text": "Kya Concordia se khana order karna aur payment tasdeeq karna mushkil hai?",
+        "spokenText": "کیا کنکورڈیا سے کھانا آرڈر کرنا اور پیمنٹ تصدیق کرنا مشکل ہے؟",
+        "startHint": 0,
+        "screenAction": "Show title screen of NUST Concordia Central portal."
+      },
+      {
+        "text": "NUST Concordia ke mukhtalif campus points par order sanbhalna kafi dushwar ho sakta hai. Mehfooz transaction ki tasdeeq ke liye aik munazzam portal ka hona bohat zaroori hai.",
+        "spokenText": "نسٹ کنکورڈیا کے مختلف کیمپس پوائنٹس پر آرڈر سنبھالنا کافی دشوار ہو سکتا ہے۔ محفوظ ٹرانزیکشن کی تصدیق کے لیے ایک منظم پورٹل کا ہونا بہت ضروری ہے۔",
+        "startHint": 4,
+        "screenAction": "Display layout showing Concordia 1, 2, and 3 cafeteria hubs."
+      },
+      {
+        "text": "NUST Concordia Central aik behtareen smart ordering aur anti-scam portal faraham karta hai. Yeh platform Concordia cafeterias ke liye order management aur tasdeeq ki sahulat deta hai.",
+        "spokenText": "NUST Concordia Central ایک بہترین سمارٹ آرڈرنگ اور اینٹی سکیم پورٹل فراہم کرتا ہے۔ یہ پلیٹ فارم کنکورڈیا کیفیٹیریاز کے لیے آرڈر مینجمنٹ اور تصدیق کی سہولت دیتا ہے۔",
+        "startHint": 14,
+        "screenAction": "Show smart ordering interface and transaction verification screen."
+      },
+      {
+        "text": "Is project ki saakht mein TypeScript aur Tailwind ki teknik istemal ki gayi hai.",
+        "spokenText": "اس پراجیکٹ کی ساخت میں TypeScript اور Tailwind کی تکنیک استعمال کی گئی ہے۔",
+        "startHint": 25,
+        "screenAction": "Highlight technical architecture and web tech badges."
+      },
+      {
+        "text": "Meri banai hui tamam apps aur portfolio dekhne ke liye m-abdullah.me visit karein.",
+        "spokenText": "میری بنائی ہوئی تمام ایپس اور پورٹ فولیو دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+        "startHint": 32,
+        "screenAction": "Display developer portfolio screen with URL m-abdullah.me clearly visible."
+      }
+    ]
+  }
+}

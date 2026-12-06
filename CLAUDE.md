@@ -65,6 +65,15 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
     15 s timeout). Otherwise: skipped, not recorded (re-checked next run), one Telegram note per repo per day (ledger
     `state/alerts.json`, saved with `state:commit --alerts-only`, which never sets the state-push lock).
 
+## Gemini TTS free-tier budget (details: docs/runbook.md section 9a)
+- 10 requests per day on the free tier. Each video render uses at least one request per language (EN+UR = at least 2);
+  retries (up to 3 per language), re-renders and previews use more.
+- The quota resets about 13:00 PKT (midnight US Pacific; about 12:00 PKT in US summer time).
+- On an announce day, run no preview or test render before the real Announce is dispatched.
+- On a 429 the pipeline skips that language's video, posts its cards/carousel, spends nothing and sends the Telegram alert
+  "Video skipped: Gemini TTS unavailable", which says how long until the quota is back and that rejecting the run and
+  re-dispatching Announce after the reset gets the video back.
+
 Everything else (model IDs, variables and secret names, approved scripts, measured facts, open questions, the full
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.
 

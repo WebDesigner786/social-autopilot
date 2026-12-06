@@ -84,7 +84,7 @@ Every message starts with `[social-autopilot]`.
 | **not announced: live URL not loading** | A new, forced or backlog repo's live URL did not return HTTP 2xx (3 tries, 15 s timeout each). It was skipped, not recorded, and every Announce run checks it again; this note comes at most once per repo per day (ledger `state/alerts.json`). | Make the site load, or fix the repo's Website field. Nothing else. |
 | **Duplicate prevented** | Facebook or Instagram already had a post with this caption (a lost record), so it was not posted again; it is now recorded as posted. | Nothing. Check why the record was lost (a `state-push-failed` Issue?). |
 | **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
-| **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; cards were posted instead. | Section 9. |
+| **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; that language's video is skipped and its posts use cards instead. On a quota error (HTTP 429) the message also says how long until the quota is back and that rejecting and re-dispatching after that gets the video back. | Section 9a: approve (cards) or reject and re-dispatch after the reset. |
 | **⚠️ COPY FALLBACK** (inside Drafts ready) | Gemini could not write the captions; template captions are used. | Read them carefully before approving, or Reject and retry later. |
 
 If a message is missing entirely, Telegram may be down or the bot token was changed. Posting
@@ -190,7 +190,7 @@ updated.
 | `Autopilot is paused` | Kill switch is off | Nothing, or section 3 to resume |
 | `HTTP 429`, `rate limit`, Meta `2207042` | Daily limit hit | Wait 24 h. Queued items retry with backoff a limited number of times, then show as `failed` in `npm run queue:status`; decide then whether to post that one by hand |
 | `media URL(s) not ready` / `HTTP 404` on media.m-abdullah.me | GitHub Pages had not deployed yet | Re-run the failed job after 5 minutes |
-| `Video skipped: Gemini TTS unavailable` | Gemini TTS quota/billing problem | Section 9. Do not enable billing |
+| `Video skipped: Gemini TTS unavailable` | Gemini TTS quota/billing problem | Sections 9 and 9a. Do not enable billing |
 | `TEMPLATE FALLBACK` warning | Gemini scripts failed validation 5 times; video was skipped on purpose | Nothing posts a bad video. Pin an approved script or re-run later |
 | `fonts:check` / `ffmpeg` capability error | The runner's ffmpeg or fonts are broken | Re-run once; if it repeats, open an Issue for a code fix |
 | `Pinned approved script ... failed validation` | A file in `brand/approved-scripts/` no longer passes the rules | Fix that file locally, run tests, push |
@@ -240,6 +240,29 @@ This is implemented (2026-12-05): Announce voices published videos with Gemini T
 key, the per-run call cap) skips that language's video and posts cards; it never borrows the
 other language's video and never uses the Edge/Piper voice. Edge/Piper remain only for local
 `npm run voice` experiments.
+
+
+### 9a. Gemini TTS free-tier budget
+
+- **10 requests per day** on the free tier (`gemini-3.8-flash-tts`; Gemini's own 429 message
+  says "limit: 10 requests per day on Free Tier").
+- **Every video render uses at least one request per language**: an Announce with EN and UR
+  uses at least 2, and so does each Render Project Video run with `--lang all`. Retries use more
+  (the voice step tries up to 3 times per language), and so does every re-render or preview.
+- **The quota resets about 13:00 PKT** (midnight US Pacific; about 12:00 PKT while the US is
+  on summer time). Gemini's 429 message gives the exact wait ("Please retry in 20h10m19s").
+- **On an announce day, run no preview or test renders before the real Announce is dispatched.**
+  Do the test renders the day before, or after the Announce has been approved and published.
+  (On 2026-12-06 the test renders used up the day's quota, so the Announce got no UR video.)
+- **What the pipeline does on a 429:** it skips that language's video only (it never borrows
+  the other language's video and never uses another voice), posts that language's posts as
+  cards/carousel, spends nothing, and sends the Telegram alert "Video skipped: Gemini TTS
+  unavailable". On a 429 the alert also says how long until the quota is back (with the time
+  in PKT) and that rejecting the run and re-dispatching after the reset gets the video back.
+- **To get the video back:** reject the run at the approval gate (nothing is posted), wait
+  until the quota is back, then dispatch Announce again (with the same `forcedRepo` if it was a
+  forced run). If you approve instead, the cards are posted and the video is not
+  posted later.
 
 ---
 

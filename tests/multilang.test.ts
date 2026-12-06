@@ -200,6 +200,7 @@ function makeMockTtsProvider(
   voice: string,
   opts: {
     fail?: boolean;
+    failMessage?: string;
     onCall?: () => void;
     durationMs?: number;
   } = {},
@@ -212,7 +213,7 @@ function makeMockTtsProvider(
     synthesize: vi.fn(async (req) => {
       opts.onCall?.();
       if (opts.fail) {
-        throw new Error(`${name} synthetic failure`);
+        throw new Error(opts.failMessage ?? `${name} synthetic failure`);
       }
       const durationMs = opts.durationMs ?? 26_000;
       return {
@@ -1373,7 +1374,13 @@ describe('TTS fallback rule: Gemini TTS fails -> skip video, post cards, alert (
         forceTemplateVideo: true,
         geminiOnlyTts: true,
         providersByLang: {
-          en: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
+          en: [
+            makeMockTtsProvider('gemini-tts', 'Charon', {
+              fail: true,
+              failMessage:
+                'Gemini TTS failed with HTTP 429: Rate limit exceeded (limit: 10 requests per day on Free Tier). Please retry in 20h10m19s or upgrade your tier.',
+            }),
+          ],
           ur: [makeMockTtsProvider('gemini-tts', 'Charon', { fail: true })],
         },
         runCommand: createMockVideoFfmpegRunner(),
@@ -1382,6 +1389,13 @@ describe('TTS fallback rule: Gemini TTS fails -> skip video, post cards, alert (
         },
       },
     );
+    // A 429 carries the reset time and the reject/re-dispatch advice to the alert; other failures do not.
+    // (UR here stops at the per-run call cap, which is not a quota 429.)
+    expect(res.variants.en?.ttsQuota?.daily).toBe(true);
+    expect(res.variants.en?.ttsQuota?.resetAt).toBeDefined();
+    expect(res.variants.ur?.ttsQuota).toBeUndefined();
+    expect(alerts.find((a) => a.includes('(en)'))).toMatch(/Quota back in about 20h 1\dm .*reject this run at the approval gate, then re-dispatch Announce/s);
+    expect(alerts.find((a) => a.includes('(ur)'))).not.toMatch(/re-dispatch/);
     for (const lang of ['en', 'ur'] as const) {
       expect(res.variants[lang]?.status).toBe('fallback');
       expect(res.variants[lang]?.fallbackToCarousel).toBe(true);

@@ -96,6 +96,50 @@ export interface VariantFallbackNotice {
   runUrl?: string;
   /** Video skipped because Gemini TTS failed or is no longer free. */
   ttsUnavailable?: boolean;
+  /** Set when the TTS failure was an HTTP 429 (quota): whether it is the daily quota and when it is back. */
+  ttsQuota?: { daily: boolean; resetAt?: string };
+}
+
+/**
+ * When the Gemini free-tier daily quota resets if Gemini gave no retry hint: midnight US Pacific,
+ * i.e. the next 08:00 UTC (13:00 PKT). In US summer time it is 07:00 UTC (12:00 PKT), so this is "about".
+ */
+export function estimateGeminiDailyQuotaReset(now: Date): Date {
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8, 0, 0));
+  if (reset.getTime() <= now.getTime()) reset.setUTCDate(reset.getUTCDate() + 1);
+  return reset;
+}
+
+function formatDurationHm(ms: number): string {
+  const totalMin = Math.max(1, Math.round(ms / 60_000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+}
+
+/** Plain-language lines for a Gemini TTS 429: how long until the quota is back, and how to get the video. */
+export function formatTtsQuotaLines(notice: VariantFallbackNotice, now: Date = new Date()): string[] {
+  const quota = notice.ttsQuota;
+  if (!quota) return [];
+  const hinted = quota.resetAt ? Date.parse(quota.resetAt) : NaN;
+  const resetMs = Number.isFinite(hinted)
+    ? hinted
+    : quota.daily
+      ? estimateGeminiDailyQuotaReset(now).getTime()
+      : NaN;
+  const lang = notice.failedLang.toUpperCase();
+  const cause = quota.daily
+    ? 'Cause: the Gemini TTS free-tier daily quota is used up (10 requests per day; every render uses at least one per language).'
+    : 'Cause: Gemini TTS rate limit (HTTP 429).';
+  const when = Number.isFinite(resetMs)
+    ? `Quota back in about ${formatDurationHm(resetMs - now.getTime())} (around ${formatLocalDateTime(resetMs, 'Asia/Karachi')}${Number.isFinite(hinted) ? '' : ', estimated'}).`
+    : 'Quota reset time: unknown (Gemini gave no retry time).';
+  return [
+    cause,
+    when,
+    `If you approve this run, the ${lang} posts go out as cards/carousel, without the ${lang} video.`,
+    `To get the ${lang} video back: reject this run at the approval gate, then re-dispatch Announce after the quota is back.`,
+  ];
 }
 
 export interface PlanBScheduledItemNotice {
@@ -345,6 +389,7 @@ export function formatFallbackMessage(
 export function formatVariantFallbackMessage(
   notice: VariantFallbackNotice,
   env: NodeJS.ProcessEnv = process.env,
+  now: Date = new Date(),
 ): string {
   const safeReason = redactText(notice.reason, env);
   if (notice.ttsUnavailable) {
@@ -353,6 +398,7 @@ export function formatVariantFallbackMessage(
         `[social-autopilot] Video skipped: Gemini TTS unavailable (${notice.failedLang})`,
         `Repo: ${notice.repoFullName}`,
         'Posting cards/carousel instead of the video. No fallback voice was used and no money was spent.',
+        ...formatTtsQuotaLines(notice, now),
         `Reason: ${safeReason}`,
         notice.runUrl ? `Run: ${notice.runUrl}` : null,
       ]

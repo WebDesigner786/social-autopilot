@@ -38,6 +38,7 @@ import {
   TtsCallBudget,
   type CaptionAlignMode,
   isTtsUnavailableError,
+  detectTtsQuota,
   type CommandRunner,
   type EdgeTtsProviderOptions,
   type GeminiTtsProviderOptions,
@@ -90,6 +91,8 @@ export interface VariantRenderArtifact {
   fallbackToCarousel?: boolean;
   /** Gemini TTS failed or is no longer free: video skipped, cards posted (never another voice). */
   ttsUnavailable?: boolean;
+  /** Gemini TTS answered HTTP 429: whether it is the daily quota and when it should be back. */
+  ttsQuota?: { daily: boolean; resetAt?: string };
   error?: string;
 }
 
@@ -101,6 +104,8 @@ export interface VariantFallbackAlert {
   reason: string;
   /** True when the video was skipped because Gemini TTS was unavailable. */
   ttsUnavailable?: boolean;
+  /** Set when the TTS failure was an HTTP 429 (quota): when the quota should be back (ISO time). */
+  ttsQuota?: { daily: boolean; resetAt?: string };
 }
 
 export function resolvePlatformCaptionForLang(
@@ -720,11 +725,20 @@ export async function renderLanguageVariants(
         const reason = redactErrorMessage(error).slice(0, 260);
         options.onProgress?.(`[variant:${lang} error] ${reason}`);
         const ttsUnavailable = Boolean(options.geminiOnlyTts) && isTtsUnavailableError(error);
+        // The full message (not the 260-char log excerpt) carries Gemini's "retry in 20h10m19s" hint.
+        const quota = ttsUnavailable ? detectTtsQuota(redactErrorMessage(error)) : undefined;
+        const ttsQuota = quota?.quotaExhausted
+          ? {
+              daily: quota.daily,
+              ...(quota.retryAfterMs !== undefined ? { resetAt: new Date(Date.now() + quota.retryAfterMs).toISOString() } : {}),
+            }
+          : undefined;
         variants[lang] = {
           lang,
           status: 'failed',
           captionsByPlatform,
           ...(ttsUnavailable ? { ttsUnavailable: true } : {}),
+          ...(ttsQuota ? { ttsQuota } : {}),
           error: ttsUnavailable ? `Gemini TTS unavailable; video skipped (${reason})` : reason,
         };
       }
@@ -776,6 +790,7 @@ export async function renderLanguageVariants(
           fallbackMode: 'carousel',
           reason: entry.error ?? 'variant render failed',
           ...(entry.ttsUnavailable ? { ttsUnavailable: true } : {}),
+          ...(entry.ttsQuota ? { ttsQuota: entry.ttsQuota } : {}),
         };
         fallbackAlerts.push(alert);
         await options.onVariantFallback?.(alert);

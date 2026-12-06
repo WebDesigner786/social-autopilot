@@ -2175,6 +2175,41 @@ export class TtsUnavailableError extends Error {
   }
 }
 
+/**
+ * Reads Gemini's "Please retry in 20h10m19s" / "retry in 72692.5s" / "retryDelay": "72692s"
+ * hint from a 429 error message. Returns milliseconds, or undefined when there is no hint.
+ */
+export function parseRetryDelayMs(text: string): number | undefined {
+  const m =
+    /retry in\s+((?:\d+(?:\.\d+)?\s*[hms]\s*)+)/i.exec(text) ?? /"retryDelay"\s*:\s*"((?:\d+(?:\.\d+)?[hms])+)"/i.exec(text);
+  if (!m) return undefined;
+  let ms = 0;
+  for (const part of m[1]!.matchAll(/(\d+(?:\.\d+)?)\s*([hms])/gi)) {
+    const n = Number(part[1]);
+    const unit = part[2]!.toLowerCase();
+    ms += n * (unit === 'h' ? 3_600_000 : unit === 'm' ? 60_000 : 1000);
+  }
+  return ms > 0 ? Math.round(ms) : undefined;
+}
+
+export interface TtsQuotaInfo {
+  /** True when Gemini TTS answered HTTP 429 (rate limit / quota). */
+  quotaExhausted: boolean;
+  /** True when the limit is the daily free-tier quota (10 requests/day), not a per-minute limit. */
+  daily: boolean;
+  /** Gemini's own retry hint, when it gave one. */
+  retryAfterMs?: number;
+}
+
+/** Recognises a Gemini TTS 429 in an error message and extracts the reset hint. */
+export function detectTtsQuota(text: string): TtsQuotaInfo {
+  const quotaExhausted = /\bHTTP\s*429\b|too_many_requests|rate limit exceeded|resource.?exhausted/i.test(text);
+  if (!quotaExhausted) return { quotaExhausted: false, daily: false };
+  const retryAfterMs = parseRetryDelayMs(text);
+  const daily = /per day|daily|PerDay/i.test(text) || (retryAfterMs !== undefined && retryAfterMs >= 3_600_000);
+  return { quotaExhausted, daily, ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) };
+}
+
 export function isTtsUnavailableError(error: unknown): error is TtsUnavailableError {
   return error instanceof TtsUnavailableError || (error as { name?: string } | null)?.name === 'TtsUnavailableError';
 }

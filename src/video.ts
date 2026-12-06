@@ -454,6 +454,35 @@ export interface AssCaptionOptions {
   primaryColorAss?: string;
   maxWordsPerGroup?: number;
   maxCharsPerGroup?: number;
+  /** Multi-word names (product / title-card / repo display name) never split across two cues. */
+  keepTogether?: readonly string[];
+}
+
+/** A protected phrase longer than this may still split, so a very long name never overflows the frame. */
+export const MAX_PROTECTED_PHRASE_CHARS = 30;
+
+const normalizeCaptionToken = (token: string): string =>
+  token
+    .toLowerCase()
+    .replace(/^[\s"'“”‘’(\[«]+/u, '')
+    .replace(/[\s"'“”‘’)\]».,!?:;،۔؟]+$/u, '');
+
+/**
+ * Names that must stay in one caption cue: the registered product name, the title-card name and
+ * the repo display name (title-cased slug). Single words need no protection and are dropped.
+ */
+export function buildProtectedCaptionPhrases(names: ReadonlyArray<string | undefined | null>): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of names) {
+    const clean = name?.replace(/\s+/g, ' ').trim();
+    if (!clean || clean.split(' ').length < 2) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
 }
 
 /**
@@ -507,11 +536,18 @@ export function hexToAssColor(hex: string): string {
  */
 export function groupWordsForCaptions(
   words: readonly WordTimestamp[],
-  options: { maxWordsPerGroup?: number; maxCharsPerGroup?: number } = {},
+  options: { maxWordsPerGroup?: number; maxCharsPerGroup?: number; keepTogether?: readonly string[] } = {},
 ): CaptionPhraseGroup[] {
   const maxWords = Math.max(1, options.maxWordsPerGroup ?? 4);
   const maxChars = Math.max(10, options.maxCharsPerGroup ?? 24);
   const groups: CaptionPhraseGroup[] = [];
+  // Protected phrases as normalized token lists, longest first; only multi-word names within the cap.
+  const protectedPhrases = (options.keepTogether ?? [])
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter((p) => p.split(' ').length >= 2 && p.length <= MAX_PROTECTED_PHRASE_CHARS)
+    .map((p) => p.split(' ').map(normalizeCaptionToken))
+    .filter((tokens) => tokens.every(Boolean))
+    .sort((a, b) => b.length - a.length);
 
   let batch: WordTimestamp[] = [];
   let charCount = 0;
@@ -527,9 +563,41 @@ export function groupWordsForCaptions(
     charCount = 0;
   };
 
-  for (const w of words) {
+  const tokens = words.filter((w) => w.word.trim());
+  const matchProtectedAt = (i: number): number => {
+    for (const phrase of protectedPhrases) {
+      if (i + phrase.length > tokens.length) continue;
+      let ok = true;
+      for (let k = 0; k < phrase.length && ok; k += 1) {
+        const raw = tokens[i + k]!.word.trim();
+        // A sentence end inside the name means it is not the name.
+        if (k < phrase.length - 1 && /[.!?۔؟]$/.test(raw)) ok = false;
+        else if (normalizeCaptionToken(raw) !== phrase[k]) ok = false;
+      }
+      if (ok) return phrase.length;
+    }
+    return 0;
+  };
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const w = tokens[i]!;
     const token = w.word.trim();
-    if (!token) continue;
+    const phraseLen = protectedPhrases.length > 0 ? matchProtectedAt(i) : 0;
+    if (phraseLen > 0) {
+      const phraseWords = tokens.slice(i, i + phraseLen).map((p) => ({ word: p.word.trim(), startMs: p.startMs, endMs: p.endMs }));
+      const phraseChars = phraseWords.reduce((n, p, idx) => n + p.word.length + (idx > 0 ? 1 : 0), 0);
+      // Early close: the whole name goes into the next cue when it does not fit in this one.
+      if (batch.length > 0 && (batch.length + phraseLen > maxWords || charCount + 1 + phraseChars > maxChars)) {
+        flush();
+      }
+      charCount += (batch.length > 0 ? 1 : 0) + phraseChars;
+      batch.push(...phraseWords);
+      i += phraseLen - 1;
+      if (/[.!?۔؟]$/.test(phraseWords[phraseWords.length - 1]!.word)) {
+        flush();
+      }
+      continue;
+    }
     const nextChars = charCount + (batch.length > 0 ? 1 : 0) + token.length;
     if (batch.length > 0 && (batch.length >= maxWords || nextChars > maxChars)) {
       flush();
@@ -558,6 +626,7 @@ export function buildWordByWordCaptionCues(
     maxCharsPerGroup?: number;
     timeOffsetMs?: number;
     maxEndMs?: number;
+    keepTogether?: readonly string[];
   } = {},
 ): WordByWordCaptionCue[] {
   const offset = Math.round(options.timeOffsetMs ?? 0);
@@ -565,6 +634,7 @@ export function buildWordByWordCaptionCues(
   const groups = groupWordsForCaptions(words, {
     maxWordsPerGroup: options.maxWordsPerGroup,
     maxCharsPerGroup: options.maxCharsPerGroup,
+    keepTogether: options.keepTogether,
   });
 
   const cues: WordByWordCaptionCue[] = [];
@@ -639,6 +709,7 @@ export function generateAssCaptions(
     maxCharsPerGroup: options.maxCharsPerGroup ?? preset.maxCharsPerGroup,
     timeOffsetMs: options.timeOffsetMs,
     maxEndMs: options.maxEndMs,
+    keepTogether: options.keepTogether,
   });
 
   const header = [
@@ -3421,20 +3492,22 @@ function formatVariantCaptionTextFile(params: {
   return `${lines.join('\n')}\n`;
 }
 
+/** Repo display name: the slug title-cased ("ab-hogi-parhai" -> "Ab Hogi Parhai"). */
+export function slugDisplayName(slug: string): string {
+  return slug
+    .replace(/[-_]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 export async function renderRepoVideos(
   input: RenderRepoVideosInput,
   options: RenderRepoVideosOptions = {},
 ): Promise<RenderRepoVideosResult> {
   const slug = sanitizeRepoSlug(input.repoName);
-  const title =
-    input.title?.trim() ||
-    getProductName(input.repoName) ||
-    slug
-      .replace(/[-_]+/g, ' ')
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
+  const title = input.title?.trim() || getProductName(input.repoName) || slugDisplayName(slug);
 
   const mediaRoot = path.resolve(options.mediaDir ?? DEFAULT_MEDIA_DIR);
   const variantSubdir = options.variantSubdir?.trim()
@@ -3536,13 +3609,17 @@ export async function renderRepoVideos(
   // validateNarrationScript, so check the exact caption words that go into the ASS file.
   assertBurnableCaptionWords(activeCaptionWords, captionScriptMode);
 
+  // Names that never split across two caption cues (product name, title card, repo display name).
+  const keepTogether = buildProtectedCaptionPhrases([getProductName(input.repoName), title, slugDisplayName(slug)]);
   const verticalAssText = generateAssCaptions(activeCaptionWords, {
+    keepTogether,
     orientation: 'vertical',
     rtl: useRtlAss,
     timeOffsetMs: DEFAULT_VOICE_DELAY_MS,
     maxEndMs: Math.round((totalDurationSec - DEFAULT_OUTRO_DURATION_SEC + 0.3) * 1000),
   });
   const landscapeAssText = generateAssCaptions(activeCaptionWords, {
+    keepTogether,
     orientation: 'landscape',
     rtl: useRtlAss,
     timeOffsetMs: DEFAULT_VOICE_DELAY_MS,

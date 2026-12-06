@@ -1,0 +1,98 @@
+[Script Info]
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Noto Nastaliq Urdu,95,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,6,4,2,140,140,92,-1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.25,0:00:00.52,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کیا{\c&H00FFFFFF&} نوٹس کی تصدیق مشکل⁩
+Dialogue: 0,0:00:00.52,0:00:00.87,Caption,,0,0,0,,{\b700}‏⁧کیا {\c&H0045E6FF&}نوٹس{\c&H00FFFFFF&} کی تصدیق مشکل⁩
+Dialogue: 0,0:00:00.87,0:00:01.06,Caption,,0,0,0,,{\b700}‏⁧کیا نوٹس {\c&H0045E6FF&}کی{\c&H00FFFFFF&} تصدیق مشکل⁩
+Dialogue: 0,0:00:01.06,0:00:01.48,Caption,,0,0,0,,{\b700}‏⁧کیا نوٹس کی {\c&H0045E6FF&}تصدیق{\c&H00FFFFFF&} مشکل⁩
+Dialogue: 0,0:00:01.48,0:00:01.79,Caption,,0,0,0,,{\b700}‏⁧کیا نوٹس کی تصدیق {\c&H0045E6FF&}مشکل{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:01.83,0:00:02.17,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}لگتی{\c&H00FFFFFF&} ہے؟⁩
+Dialogue: 0,0:00:02.17,0:00:02.32,Caption,,0,0,0,,{\b700}‏⁧لگتی {\c&H0045E6FF&}ہے؟{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:03.07,0:00:03.48,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}طلباء{\c&H00FFFFFF&} کو اکثر یہ خدشہ⁩
+Dialogue: 0,0:00:03.48,0:00:03.67,Caption,,0,0,0,,{\b700}‏⁧طلباء {\c&H0045E6FF&}کو{\c&H00FFFFFF&} اکثر یہ خدشہ⁩
+Dialogue: 0,0:00:03.67,0:00:04.01,Caption,,0,0,0,,{\b700}‏⁧طلباء کو {\c&H0045E6FF&}اکثر{\c&H00FFFFFF&} یہ خدشہ⁩
+Dialogue: 0,0:00:04.01,0:00:04.19,Caption,,0,0,0,,{\b700}‏⁧طلباء کو اکثر {\c&H0045E6FF&}یہ{\c&H00FFFFFF&} خدشہ⁩
+Dialogue: 0,0:00:04.19,0:00:04.49,Caption,,0,0,0,,{\b700}‏⁧طلباء کو اکثر یہ {\c&H0045E6FF&}خدشہ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:04.53,0:00:04.87,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہوتا{\c&H00FFFFFF&} ہے کہ ان کے⁩
+Dialogue: 0,0:00:04.87,0:00:05.05,Caption,,0,0,0,,{\b700}‏⁧ہوتا {\c&H0045E6FF&}ہے{\c&H00FFFFFF&} کہ ان کے⁩
+Dialogue: 0,0:00:05.05,0:00:05.24,Caption,,0,0,0,,{\b700}‏⁧ہوتا ہے {\c&H0045E6FF&}کہ{\c&H00FFFFFF&} ان کے⁩
+Dialogue: 0,0:00:05.24,0:00:05.43,Caption,,0,0,0,,{\b700}‏⁧ہوتا ہے کہ {\c&H0045E6FF&}ان{\c&H00FFFFFF&} کے⁩
+Dialogue: 0,0:00:05.43,0:00:05.58,Caption,,0,0,0,,{\b700}‏⁧ہوتا ہے کہ ان {\c&H0045E6FF&}کے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:05.61,0:00:06.10,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}جوابات{\c&H00FFFFFF&} کورس کے مواد سے⁩
+Dialogue: 0,0:00:06.10,0:00:06.44,Caption,,0,0,0,,{\b700}‏⁧جوابات {\c&H0045E6FF&}کورس{\c&H00FFFFFF&} کے مواد سے⁩
+Dialogue: 0,0:00:06.44,0:00:06.62,Caption,,0,0,0,,{\b700}‏⁧جوابات کورس {\c&H0045E6FF&}کے{\c&H00FFFFFF&} مواد سے⁩
+Dialogue: 0,0:00:06.62,0:00:06.96,Caption,,0,0,0,,{\b700}‏⁧جوابات کورس کے {\c&H0045E6FF&}مواد{\c&H00FFFFFF&} سے⁩
+Dialogue: 0,0:00:06.96,0:00:07.11,Caption,,0,0,0,,{\b700}‏⁧جوابات کورس کے مواد {\c&H0045E6FF&}سے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:07.15,0:00:07.41,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}ہیں{\c&H00FFFFFF&} یا نہیں۔⁩
+Dialogue: 0,0:00:07.41,0:00:07.60,Caption,,0,0,0,,{\b700}‏⁧ہیں {\c&H0045E6FF&}یا{\c&H00FFFFFF&} نہیں۔⁩
+Dialogue: 0,0:00:07.60,0:00:07.90,Caption,,0,0,0,,{\b700}‏⁧ہیں یا {\c&H0045E6FF&}نہیں۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:08.93,0:00:09.21,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}اسی{\c&H00FFFFFF&} لیے{\fnInter\fs60} Ab Hogi Parhai⁩
+Dialogue: 0,0:00:09.21,0:00:09.49,Caption,,0,0,0,,{\b700}‏⁧اسی {\c&H0045E6FF&}لیے{\fnInter\fs60}{\c&H00FFFFFF&} Ab Hogi Parhai⁩
+Dialogue: 0,0:00:09.49,0:00:09.69,Caption,,0,0,0,,{\b700}‏⁧اسی لیے{\fnInter\fs60} {\c&H0045E6FF&}Ab{\c&H00FFFFFF&} Hogi Parhai⁩
+Dialogue: 0,0:00:09.69,0:00:10.06,Caption,,0,0,0,,{\b700}‏⁧اسی لیے{\fnInter\fs60} Ab {\c&H0045E6FF&}Hogi{\c&H00FFFFFF&} Parhai⁩
+Dialogue: 0,0:00:10.06,0:00:10.54,Caption,,0,0,0,,{\b700}‏⁧اسی لیے{\fnInter\fs60} Ab Hogi {\c&H0045E6FF&}Parhai{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:10.58,0:00:10.87,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}میں{\c&H00FFFFFF&} آپ اپنے کورس کے⁩
+Dialogue: 0,0:00:10.87,0:00:11.07,Caption,,0,0,0,,{\b700}‏⁧میں {\c&H0045E6FF&}آپ{\c&H00FFFFFF&} اپنے کورس کے⁩
+Dialogue: 0,0:00:11.07,0:00:11.43,Caption,,0,0,0,,{\b700}‏⁧میں آپ {\c&H0045E6FF&}اپنے{\c&H00FFFFFF&} کورس کے⁩
+Dialogue: 0,0:00:11.43,0:00:11.80,Caption,,0,0,0,,{\b700}‏⁧میں آپ اپنے {\c&H0045E6FF&}کورس{\c&H00FFFFFF&} کے⁩
+Dialogue: 0,0:00:11.80,0:00:11.96,Caption,,0,0,0,,{\b700}‏⁧میں آپ اپنے کورس {\c&H0045E6FF&}کے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:12.00,0:00:12.36,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مواد{\c&H00FFFFFF&} اور سلائیڈز اپ لوڈ⁩
+Dialogue: 0,0:00:12.36,0:00:12.65,Caption,,0,0,0,,{\b700}‏⁧مواد {\c&H0045E6FF&}اور{\c&H00FFFFFF&} سلائیڈز اپ لوڈ⁩
+Dialogue: 0,0:00:12.65,0:00:13.25,Caption,,0,0,0,,{\b700}‏⁧مواد اور {\c&H0045E6FF&}سلائیڈز{\c&H00FFFFFF&} اپ لوڈ⁩
+Dialogue: 0,0:00:13.25,0:00:13.45,Caption,,0,0,0,,{\b700}‏⁧مواد اور سلائیڈز {\c&H0045E6FF&}اپ{\c&H00FFFFFF&} لوڈ⁩
+Dialogue: 0,0:00:13.45,0:00:13.70,Caption,,0,0,0,,{\b700}‏⁧مواد اور سلائیڈز اپ {\c&H0045E6FF&}لوڈ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:13.74,0:00:13.94,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کر{\c&H00FFFFFF&} سکتے ہیں۔⁩
+Dialogue: 0,0:00:13.94,0:00:14.30,Caption,,0,0,0,,{\b700}‏⁧کر {\c&H0045E6FF&}سکتے{\c&H00FFFFFF&} ہیں۔⁩
+Dialogue: 0,0:00:14.30,0:00:14.55,Caption,,0,0,0,,{\b700}‏⁧کر سکتے {\c&H0045E6FF&}ہیں۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:15.02,0:00:15.22,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}یہ{\c&H00FFFFFF&} آپ کو درست صفحہ⁩
+Dialogue: 0,0:00:15.22,0:00:15.42,Caption,,0,0,0,,{\b700}‏⁧یہ {\c&H0045E6FF&}آپ{\c&H00FFFFFF&} کو درست صفحہ⁩
+Dialogue: 0,0:00:15.42,0:00:15.62,Caption,,0,0,0,,{\b700}‏⁧یہ آپ {\c&H0045E6FF&}کو{\c&H00FFFFFF&} درست صفحہ⁩
+Dialogue: 0,0:00:15.62,0:00:15.98,Caption,,0,0,0,,{\b700}‏⁧یہ آپ کو {\c&H0045E6FF&}درست{\c&H00FFFFFF&} صفحہ⁩
+Dialogue: 0,0:00:15.98,0:00:16.30,Caption,,0,0,0,,{\b700}‏⁧یہ آپ کو درست {\c&H0045E6FF&}صفحہ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:16.34,0:00:16.54,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}کے{\c&H00FFFFFF&} حوالوں کے ساتھ جوابات⁩
+Dialogue: 0,0:00:16.54,0:00:17.06,Caption,,0,0,0,,{\b700}‏⁧کے {\c&H0045E6FF&}حوالوں{\c&H00FFFFFF&} کے ساتھ جوابات⁩
+Dialogue: 0,0:00:17.06,0:00:17.26,Caption,,0,0,0,,{\b700}‏⁧کے حوالوں {\c&H0045E6FF&}کے{\c&H00FFFFFF&} ساتھ جوابات⁩
+Dialogue: 0,0:00:17.26,0:00:17.62,Caption,,0,0,0,,{\b700}‏⁧کے حوالوں کے {\c&H0045E6FF&}ساتھ{\c&H00FFFFFF&} جوابات⁩
+Dialogue: 0,0:00:17.62,0:00:18.10,Caption,,0,0,0,,{\b700}‏⁧کے حوالوں کے ساتھ {\c&H0045E6FF&}جوابات{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:18.14,0:00:18.42,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}اور{\c&H00FFFFFF&} کوئز تیار کر کے⁩
+Dialogue: 0,0:00:18.42,0:00:18.78,Caption,,0,0,0,,{\b700}‏⁧اور {\c&H0045E6FF&}کوئز{\c&H00FFFFFF&} تیار کر کے⁩
+Dialogue: 0,0:00:18.78,0:00:19.14,Caption,,0,0,0,,{\b700}‏⁧اور کوئز {\c&H0045E6FF&}تیار{\c&H00FFFFFF&} کر کے⁩
+Dialogue: 0,0:00:19.14,0:00:19.34,Caption,,0,0,0,,{\b700}‏⁧اور کوئز تیار {\c&H0045E6FF&}کر{\c&H00FFFFFF&} کے⁩
+Dialogue: 0,0:00:19.34,0:00:19.50,Caption,,0,0,0,,{\b700}‏⁧اور کوئز تیار کر {\c&H0045E6FF&}کے{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:19.54,0:00:19.90,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}دیتا{\c&H00FFFFFF&} ہے۔⁩
+Dialogue: 0,0:00:19.90,0:00:20.06,Caption,,0,0,0,,{\b700}‏⁧دیتا {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:21.04,0:00:21.24,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}یہ{\c&H00FFFFFF&} پراجیکٹ ری ایکٹ{\fnInter\fs60} TypeScript⁩
+Dialogue: 0,0:00:21.24,0:00:21.85,Caption,,0,0,0,,{\b700}‏⁧یہ {\c&H0045E6FF&}پراجیکٹ{\c&H00FFFFFF&} ری ایکٹ{\fnInter\fs60} TypeScript⁩
+Dialogue: 0,0:00:21.85,0:00:22.06,Caption,,0,0,0,,{\b700}‏⁧یہ پراجیکٹ {\c&H0045E6FF&}ری{\c&H00FFFFFF&} ایکٹ{\fnInter\fs60} TypeScript⁩
+Dialogue: 0,0:00:22.06,0:00:22.53,Caption,,0,0,0,,{\b700}‏⁧یہ پراجیکٹ ری {\c&H0045E6FF&}ایکٹ{\fnInter\fs60}{\c&H00FFFFFF&} TypeScript⁩
+Dialogue: 0,0:00:22.53,0:00:23.35,Caption,,0,0,0,,{\b700}‏⁧یہ پراجیکٹ ری ایکٹ{\fnInter\fs60} {\c&H0045E6FF&}TypeScript{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:23.50,0:00:23.98,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs60}{\c&H0045E6FF&}Vite{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs95}اور{\fnInter\fs60} Tailwind CSS {\fnNoto Nastaliq Urdu\fs95}کی⁩
+Dialogue: 0,0:00:23.98,0:00:24.26,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs60}Vite {\fnNoto Nastaliq Urdu\fs95}{\c&H0045E6FF&}اور{\fnInter\fs60}{\c&H00FFFFFF&} Tailwind CSS {\fnNoto Nastaliq Urdu\fs95}کی⁩
+Dialogue: 0,0:00:24.26,0:00:24.96,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs60}Vite {\fnNoto Nastaliq Urdu\fs95}اور{\fnInter\fs60} {\c&H0045E6FF&}Tailwind{\c&H00FFFFFF&} CSS {\fnNoto Nastaliq Urdu\fs95}کی⁩
+Dialogue: 0,0:00:24.96,0:00:25.25,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs60}Vite {\fnNoto Nastaliq Urdu\fs95}اور{\fnInter\fs60} Tailwind {\c&H0045E6FF&}CSS{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs95}کی⁩
+Dialogue: 0,0:00:25.25,0:00:25.41,Caption,,0,0,0,,{\b700}‏⁧{\fnInter\fs60}Vite {\fnNoto Nastaliq Urdu\fs95}اور{\fnInter\fs60} Tailwind CSS {\fnNoto Nastaliq Urdu\fs95}{\c&H0045E6FF&}کی{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:25.45,0:00:25.74,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مدد{\c&H00FFFFFF&} سے بنایا گیا ہے۔⁩
+Dialogue: 0,0:00:25.74,0:00:25.94,Caption,,0,0,0,,{\b700}‏⁧مدد {\c&H0045E6FF&}سے{\c&H00FFFFFF&} بنایا گیا ہے۔⁩
+Dialogue: 0,0:00:25.94,0:00:26.39,Caption,,0,0,0,,{\b700}‏⁧مدد سے {\c&H0045E6FF&}بنایا{\c&H00FFFFFF&} گیا ہے۔⁩
+Dialogue: 0,0:00:26.39,0:00:26.68,Caption,,0,0,0,,{\b700}‏⁧مدد سے بنایا {\c&H0045E6FF&}گیا{\c&H00FFFFFF&} ہے۔⁩
+Dialogue: 0,0:00:26.68,0:00:26.84,Caption,,0,0,0,,{\b700}‏⁧مدد سے بنایا گیا {\c&H0045E6FF&}ہے۔{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:27.63,0:00:27.99,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}مزید{\c&H00FFFFFF&} تفصیلات اور لائیو پراجیکٹ⁩
+Dialogue: 0,0:00:27.99,0:00:28.60,Caption,,0,0,0,,{\b700}‏⁧مزید {\c&H0045E6FF&}تفصیلات{\c&H00FFFFFF&} اور لائیو پراجیکٹ⁩
+Dialogue: 0,0:00:28.60,0:00:28.88,Caption,,0,0,0,,{\b700}‏⁧مزید تفصیلات {\c&H0045E6FF&}اور{\c&H00FFFFFF&} لائیو پراجیکٹ⁩
+Dialogue: 0,0:00:28.88,0:00:29.33,Caption,,0,0,0,,{\b700}‏⁧مزید تفصیلات اور {\c&H0045E6FF&}لائیو{\c&H00FFFFFF&} پراجیکٹ⁩
+Dialogue: 0,0:00:29.33,0:00:29.89,Caption,,0,0,0,,{\b700}‏⁧مزید تفصیلات اور لائیو {\c&H0045E6FF&}پراجیکٹ{\c&H00FFFFFF&}⁩
+Dialogue: 0,0:00:29.93,0:00:30.46,Caption,,0,0,0,,{\b700}‏⁧{\c&H0045E6FF&}دیکھنے{\c&H00FFFFFF&} کے لیے{\fnInter\fs60} m-abdullah.me {\fnNoto Nastaliq Urdu\fs95}وزٹ⁩
+Dialogue: 0,0:00:30.46,0:00:30.66,Caption,,0,0,0,,{\b700}‏⁧دیکھنے {\c&H0045E6FF&}کے{\c&H00FFFFFF&} لیے{\fnInter\fs60} m-abdullah.me {\fnNoto Nastaliq Urdu\fs95}وزٹ⁩
+Dialogue: 0,0:00:30.66,0:00:30.94,Caption,,0,0,0,,{\b700}‏⁧دیکھنے کے {\c&H0045E6FF&}لیے{\fnInter\fs60}{\c&H00FFFFFF&} m-abdullah.me {\fnNoto Nastaliq Urdu\fs95}وزٹ⁩
+Dialogue: 0,0:00:30.94,0:00:32.03,Caption,,0,0,0,,{\b700}‏⁧دیکھنے کے لیے{\fnInter\fs60} {\c&H0045E6FF&}m-abdullah.me{\c&H00FFFFFF&} {\fnNoto Nastaliq Urdu\fs95}وزٹ⁩
+Dialogue: 0,0:00:32.03,0:00:32.14,Caption,,0,0,0,,{\b700}‏⁧دیکھنے کے لیے{\fnInter\fs60} m-abdullah.me {\fnNoto Nastaliq Urdu\fs95}{\c&H0045E6FF&}وزٹ{\c&H00FFFFFF&}⁩

@@ -1,0 +1,71 @@
+1
+00:00:00,000 --> 00:00:03,872
+Is your AI study helper
+
+2
+00:00:03,947 --> 00:00:06,732
+making things up?
+
+3
+00:00:07,238 --> 00:00:09,278
+Many AI tools answer from
+
+4
+00:00:09,314 --> 00:00:11,606
+the whole internet not from
+
+5
+00:00:11,642 --> 00:00:12,889
+your own course.
+
+6
+00:00:13,306 --> 00:00:14,004
+So I built Ab Hogi
+
+7
+00:00:14,021 --> 00:00:15,256
+Parhai a study workspace where
+
+8
+00:00:15,273 --> 00:00:16,382
+you upload your slides notes
+
+9
+00:00:16,399 --> 00:00:17,340
+and past papers then ask
+
+10
+00:00:17,357 --> 00:00:18,374
+questions and take quizzes
+
+11
+00:00:18,391 --> 00:00:19,635
+answered only from your material
+
+12
+00:00:19,685 --> 00:00:20,661
+with exact page citations.
+
+13
+00:00:21,093 --> 00:00:22,209
+It even reads scanned PDFs
+
+14
+00:00:22,266 --> 00:00:23,334
+and it's built with React
+
+15
+00:00:23,391 --> 00:00:24,827
+TypeScript Vite and Tailwind CSS.
+
+16
+00:00:25,200 --> 00:00:26,455
+Try it live and see
+
+17
+00:00:26,484 --> 00:00:27,898
+more of my projects at
+
+18
+00:00:27,927 --> 00:00:28,864
+m-abdullah.me.

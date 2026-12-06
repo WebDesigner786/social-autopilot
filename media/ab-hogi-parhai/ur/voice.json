@@ -1,0 +1,1467 @@
+{
+  "version": 1,
+  "repoName": "ab-hogi-parhai",
+  "variantSubdir": "ur",
+  "generatedAt": "2026-12-06T11:31:28.473Z",
+  "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/ur/voice.mp3",
+  "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/ur/captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "ur",
+  "rate": "-8%",
+  "pitch": "+0Hz",
+  "spokenTextHash": "285a51095c1b693560a23ce6",
+  "briefHash": "5030e80f5016610f81b3ffa7",
+  "scriptSource": "gemini-fallback-model",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 32390,
+  "timingSource": "silencedetect",
+  "timingNote": "Anchored 6 caption sentence blocks to 6 ffmpeg silencedetect speech segments (-40dB, d=0.35s after 3 adaptive attempts; 5 silences detected) and distributed words by character weight.",
+  "cacheHit": false,
+  "cacheKey": "c80bfae68b38cf1a953daf79",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "speechSegmentCount": 6,
+  "ttsSpokenText": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟\nطلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔\nاسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔\nیہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔\nیہ پراجیکٹ ری ایکٹ، ٹائپ اسکرپٹ، Vite، اور ٹیل ونڈ سی ایس ایس کی مدد سے بنایا گیا ہے۔\nمزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے ایم عبداللہ ڈاٹ ایم ای وزٹ کریں۔",
+  "script": {
+    "language": "ur",
+    "hook": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",
+    "problem": "طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔",
+    "whatItDoes": "اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد سے صفحہ کے حوالوں کے ساتھ جوابات حاصل کر سکتے ہیں۔",
+    "proofDetail": "یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔",
+    "callToAction": "مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "fullScript": "kya notes ki tasdeeq mushkil lagti hai? talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin. isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain. yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai. yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai. mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+    "spokenScript": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟ طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔ اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔ یہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔ یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔ مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+    "captionScript": "kya notes ki tasdeeq mushkil lagti hai? talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin. isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain. yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai. yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai. mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+    "estimatedDurationSec": 31.9,
+    "shots": [
+      {
+        "text": "kya notes ki tasdeeq mushkil lagti hai?",
+        "spokenText": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",
+        "startHint": 0,
+        "screenAction": "Show student looking at cluttered study materials and notes on screen"
+      },
+      {
+        "text": "talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin.",
+        "spokenText": "طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔",
+        "startHint": 5,
+        "screenAction": "Highlight problem statement showing AI hallucination doubt"
+      },
+      {
+        "text": "isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain.",
+        "spokenText": "اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔",
+        "startHint": 12,
+        "screenAction": "Show document upload interface accepting PDF slides and lecture material"
+      },
+      {
+        "text": "yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai.",
+        "spokenText": "یہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔",
+        "startHint": 19,
+        "screenAction": "Demonstrate grounded Q and A with clickable page citation highlights"
+      },
+      {
+        "text": "yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai.",
+        "spokenText": "یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔",
+        "startHint": 27,
+        "screenAction": "Display clean developer code structure and technology stack badges"
+      },
+      {
+        "text": "mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+        "spokenText": "مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+        "startHint": 34,
+        "screenAction": "Show portfolio website preview with URL m-abdullah.me clearly visible"
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "kya notes ki tasdeeq mushkil lagti hai?",
+      "spokenText": "کیا نوٹس کی تصدیق مشکل لگتی ہے؟",
+      "startHint": 0,
+      "screenAction": "Show student looking at cluttered study materials and notes on screen",
+      "startMs": 0,
+      "endMs": 2073,
+      "startSec": 0,
+      "endSec": 2.07
+    },
+    {
+      "text": "talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin.",
+      "spokenText": "طلباء کو اکثر یہ خدشہ ہوتا ہے کہ ان کے جوابات کورس کے مواد سے ہیں یا نہیں۔",
+      "startHint": 5,
+      "screenAction": "Highlight problem statement showing AI hallucination doubt",
+      "startMs": 2819,
+      "endMs": 7645,
+      "startSec": 2.82,
+      "endSec": 7.64
+    },
+    {
+      "text": "isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain.",
+      "spokenText": "اسی لیے Ab Hogi Parhai میں آپ اپنے کورس کے مواد اور سلائیڈز اپ لوڈ کر سکتے ہیں۔",
+      "startHint": 12,
+      "screenAction": "Show document upload interface accepting PDF slides and lecture material",
+      "startMs": 8675,
+      "endMs": 14295,
+      "startSec": 8.68,
+      "endSec": 14.29
+    },
+    {
+      "text": "yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai.",
+      "spokenText": "یہ آپ کو درست صفحہ کے حوالوں کے ساتھ جوابات اور کوئز تیار کر کے دیتا ہے۔",
+      "startHint": 19,
+      "screenAction": "Demonstrate grounded Q and A with clickable page citation highlights",
+      "startMs": 14767,
+      "endMs": 19806,
+      "startSec": 14.77,
+      "endSec": 19.81
+    },
+    {
+      "text": "yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai.",
+      "spokenText": "یہ پراجیکٹ ری ایکٹ، TypeScript، Vite، اور Tailwind CSS کی مدد سے بنایا گیا ہے۔",
+      "startHint": 27,
+      "screenAction": "Display clean developer code structure and technology stack badges",
+      "startMs": 20785,
+      "endMs": 26592,
+      "startSec": 20.79,
+      "endSec": 26.59
+    },
+    {
+      "text": "mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.",
+      "spokenText": "مزید تفصیلات اور لائیو پراجیکٹ دیکھنے کے لیے m-abdullah.me وزٹ کریں۔",
+      "startHint": 34,
+      "screenAction": "Show portfolio website preview with URL m-abdullah.me clearly visible",
+      "startMs": 27379,
+      "endMs": 32390,
+      "startSec": 27.38,
+      "endSec": 32.39
+    }
+  ],
+  "words": [
+    {
+      "word": "kya",
+      "startMs": 0,
+      "endMs": 181
+    },
+    {
+      "word": "notes",
+      "startMs": 205,
+      "endMs": 506
+    },
+    {
+      "word": "ki",
+      "startMs": 530,
+      "endMs": 651
+    },
+    {
+      "word": "tasdeeq",
+      "startMs": 675,
+      "endMs": 1097
+    },
+    {
+      "word": "mushkil",
+      "startMs": 1121,
+      "endMs": 1543
+    },
+    {
+      "word": "lagti",
+      "startMs": 1567,
+      "endMs": 1868
+    },
+    {
+      "word": "hai?",
+      "startMs": 1892,
+      "endMs": 2073
+    },
+    {
+      "word": "talba",
+      "startMs": 2819,
+      "endMs": 3137
+    },
+    {
+      "word": "ko",
+      "startMs": 3162,
+      "endMs": 3289
+    },
+    {
+      "word": "aksar",
+      "startMs": 3314,
+      "endMs": 3632
+    },
+    {
+      "word": "yeh",
+      "startMs": 3657,
+      "endMs": 3848
+    },
+    {
+      "word": "khadsha",
+      "startMs": 3873,
+      "endMs": 4319
+    },
+    {
+      "word": "hota",
+      "startMs": 4344,
+      "endMs": 4599
+    },
+    {
+      "word": "hai",
+      "startMs": 4624,
+      "endMs": 4815
+    },
+    {
+      "word": "ke",
+      "startMs": 4840,
+      "endMs": 4967
+    },
+    {
+      "word": "un",
+      "startMs": 4992,
+      "endMs": 5119
+    },
+    {
+      "word": "ke",
+      "startMs": 5144,
+      "endMs": 5271
+    },
+    {
+      "word": "jawabat",
+      "startMs": 5296,
+      "endMs": 5742
+    },
+    {
+      "word": "course",
+      "startMs": 5767,
+      "endMs": 6149
+    },
+    {
+      "word": "ke",
+      "startMs": 6174,
+      "endMs": 6301
+    },
+    {
+      "word": "mawaad",
+      "startMs": 6326,
+      "endMs": 6708
+    },
+    {
+      "word": "se",
+      "startMs": 6733,
+      "endMs": 6860
+    },
+    {
+      "word": "hain",
+      "startMs": 6885,
+      "endMs": 7140
+    },
+    {
+      "word": "ya",
+      "startMs": 7165,
+      "endMs": 7292
+    },
+    {
+      "word": "nahin.",
+      "startMs": 7317,
+      "endMs": 7645
+    },
+    {
+      "word": "isi",
+      "startMs": 8675,
+      "endMs": 8893
+    },
+    {
+      "word": "liye",
+      "startMs": 8922,
+      "endMs": 9212
+    },
+    {
+      "word": "Ab",
+      "startMs": 9241,
+      "endMs": 9386
+    },
+    {
+      "word": "Hogi",
+      "startMs": 9415,
+      "endMs": 9705
+    },
+    {
+      "word": "Parhai",
+      "startMs": 9734,
+      "endMs": 10170
+    },
+    {
+      "word": "mein",
+      "startMs": 10199,
+      "endMs": 10489
+    },
+    {
+      "word": "aap",
+      "startMs": 10518,
+      "endMs": 10736
+    },
+    {
+      "word": "apne",
+      "startMs": 10765,
+      "endMs": 11055
+    },
+    {
+      "word": "course",
+      "startMs": 11084,
+      "endMs": 11520
+    },
+    {
+      "word": "ke",
+      "startMs": 11549,
+      "endMs": 11694
+    },
+    {
+      "word": "mawaad",
+      "startMs": 11723,
+      "endMs": 12159
+    },
+    {
+      "word": "aur",
+      "startMs": 12188,
+      "endMs": 12406
+    },
+    {
+      "word": "slides",
+      "startMs": 12435,
+      "endMs": 12871
+    },
+    {
+      "word": "upload",
+      "startMs": 12900,
+      "endMs": 13336
+    },
+    {
+      "word": "kar",
+      "startMs": 13365,
+      "endMs": 13583
+    },
+    {
+      "word": "sakte",
+      "startMs": 13612,
+      "endMs": 13975
+    },
+    {
+      "word": "hain.",
+      "startMs": 14004,
+      "endMs": 14295
+    },
+    {
+      "word": "yeh",
+      "startMs": 14767,
+      "endMs": 14979
+    },
+    {
+      "word": "aap",
+      "startMs": 15007,
+      "endMs": 15219
+    },
+    {
+      "word": "ko",
+      "startMs": 15247,
+      "endMs": 15388
+    },
+    {
+      "word": "durust",
+      "startMs": 15416,
+      "endMs": 15839
+    },
+    {
+      "word": "safah",
+      "startMs": 15867,
+      "endMs": 16220
+    },
+    {
+      "word": "ke",
+      "startMs": 16248,
+      "endMs": 16389
+    },
+    {
+      "word": "hawalon",
+      "startMs": 16417,
+      "endMs": 16911
+    },
+    {
+      "word": "ke",
+      "startMs": 16939,
+      "endMs": 17080
+    },
+    {
+      "word": "sath",
+      "startMs": 17108,
+      "endMs": 17390
+    },
+    {
+      "word": "jawabat",
+      "startMs": 17418,
+      "endMs": 17912
+    },
+    {
+      "word": "aur",
+      "startMs": 17940,
+      "endMs": 18152
+    },
+    {
+      "word": "quiz",
+      "startMs": 18180,
+      "endMs": 18462
+    },
+    {
+      "word": "tayar",
+      "startMs": 18490,
+      "endMs": 18843
+    },
+    {
+      "word": "kar",
+      "startMs": 18871,
+      "endMs": 19083
+    },
+    {
+      "word": "ke",
+      "startMs": 19111,
+      "endMs": 19252
+    },
+    {
+      "word": "deta",
+      "startMs": 19280,
+      "endMs": 19562
+    },
+    {
+      "word": "hai.",
+      "startMs": 19590,
+      "endMs": 19806
+    },
+    {
+      "word": "yeh",
+      "startMs": 20785,
+      "endMs": 21025
+    },
+    {
+      "word": "project",
+      "startMs": 21057,
+      "endMs": 21617
+    },
+    {
+      "word": "React",
+      "startMs": 21649,
+      "endMs": 22049
+    },
+    {
+      "word": "TypeScript",
+      "startMs": 22145,
+      "endMs": 22945
+    },
+    {
+      "word": "Vite",
+      "startMs": 23041,
+      "endMs": 23361
+    },
+    {
+      "word": "aur",
+      "startMs": 23457,
+      "endMs": 23697
+    },
+    {
+      "word": "Tailwind",
+      "startMs": 23729,
+      "endMs": 24369
+    },
+    {
+      "word": "CSS",
+      "startMs": 24401,
+      "endMs": 24641
+    },
+    {
+      "word": "ki",
+      "startMs": 24673,
+      "endMs": 24833
+    },
+    {
+      "word": "madad",
+      "startMs": 24865,
+      "endMs": 25265
+    },
+    {
+      "word": "se",
+      "startMs": 25297,
+      "endMs": 25457
+    },
+    {
+      "word": "banaya",
+      "startMs": 25489,
+      "endMs": 25969
+    },
+    {
+      "word": "gaya",
+      "startMs": 26001,
+      "endMs": 26321
+    },
+    {
+      "word": "hai.",
+      "startMs": 26353,
+      "endMs": 26592
+    },
+    {
+      "word": "mazeed",
+      "startMs": 27379,
+      "endMs": 27815
+    },
+    {
+      "word": "tafseelat",
+      "startMs": 27844,
+      "endMs": 28498
+    },
+    {
+      "word": "aur",
+      "startMs": 28527,
+      "endMs": 28745
+    },
+    {
+      "word": "live",
+      "startMs": 28774,
+      "endMs": 29064
+    },
+    {
+      "word": "project",
+      "startMs": 29093,
+      "endMs": 29601
+    },
+    {
+      "word": "dekhne",
+      "startMs": 29630,
+      "endMs": 30066
+    },
+    {
+      "word": "ke",
+      "startMs": 30095,
+      "endMs": 30240
+    },
+    {
+      "word": "liye",
+      "startMs": 30269,
+      "endMs": 30559
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 30588,
+      "endMs": 31532
+    },
+    {
+      "word": "visit",
+      "startMs": 31561,
+      "endMs": 31924
+    },
+    {
+      "word": "karein.",
+      "startMs": 31953,
+      "endMs": 32390
+    }
+  ],
+  "urduCaptionWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 230
+    },
+    {
+      "word": "نوٹس",
+      "startMs": 269,
+      "endMs": 576
+    },
+    {
+      "word": "کی",
+      "startMs": 615,
+      "endMs": 769
+    },
+    {
+      "word": "تصدیق",
+      "startMs": 807,
+      "endMs": 1191
+    },
+    {
+      "word": "مشکل",
+      "startMs": 1229,
+      "endMs": 1536
+    },
+    {
+      "word": "لگتی",
+      "startMs": 1575,
+      "endMs": 1882
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 1921,
+      "endMs": 2073
+    },
+    {
+      "word": "طلباء",
+      "startMs": 2819,
+      "endMs": 3193
+    },
+    {
+      "word": "کو",
+      "startMs": 3231,
+      "endMs": 3381
+    },
+    {
+      "word": "اکثر",
+      "startMs": 3418,
+      "endMs": 3717
+    },
+    {
+      "word": "یہ",
+      "startMs": 3755,
+      "endMs": 3905
+    },
+    {
+      "word": "خدشہ",
+      "startMs": 3942,
+      "endMs": 4241
+    },
+    {
+      "word": "ہوتا",
+      "startMs": 4279,
+      "endMs": 4578
+    },
+    {
+      "word": "ہے",
+      "startMs": 4616,
+      "endMs": 4766
+    },
+    {
+      "word": "کہ",
+      "startMs": 4803,
+      "endMs": 4953
+    },
+    {
+      "word": "ان",
+      "startMs": 4990,
+      "endMs": 5140
+    },
+    {
+      "word": "کے",
+      "startMs": 5177,
+      "endMs": 5327
+    },
+    {
+      "word": "جوابات",
+      "startMs": 5364,
+      "endMs": 5813
+    },
+    {
+      "word": "کورس",
+      "startMs": 5850,
+      "endMs": 6149
+    },
+    {
+      "word": "کے",
+      "startMs": 6187,
+      "endMs": 6337
+    },
+    {
+      "word": "مواد",
+      "startMs": 6374,
+      "endMs": 6673
+    },
+    {
+      "word": "سے",
+      "startMs": 6711,
+      "endMs": 6861
+    },
+    {
+      "word": "ہیں",
+      "startMs": 6898,
+      "endMs": 7122
+    },
+    {
+      "word": "یا",
+      "startMs": 7160,
+      "endMs": 7310
+    },
+    {
+      "word": "نہیں۔",
+      "startMs": 7347,
+      "endMs": 7645
+    },
+    {
+      "word": "اسی",
+      "startMs": 8675,
+      "endMs": 8918
+    },
+    {
+      "word": "لیے",
+      "startMs": 8958,
+      "endMs": 9201
+    },
+    {
+      "word": "Ab",
+      "startMs": 9241,
+      "endMs": 9403
+    },
+    {
+      "word": "Hogi",
+      "startMs": 9443,
+      "endMs": 9766
+    },
+    {
+      "word": "Parhai",
+      "startMs": 9807,
+      "endMs": 10292
+    },
+    {
+      "word": "میں",
+      "startMs": 10333,
+      "endMs": 10576
+    },
+    {
+      "word": "آپ",
+      "startMs": 10616,
+      "endMs": 10778
+    },
+    {
+      "word": "اپنے",
+      "startMs": 10818,
+      "endMs": 11141
+    },
+    {
+      "word": "کورس",
+      "startMs": 11182,
+      "endMs": 11505
+    },
+    {
+      "word": "کے",
+      "startMs": 11546,
+      "endMs": 11708
+    },
+    {
+      "word": "مواد",
+      "startMs": 11748,
+      "endMs": 12071
+    },
+    {
+      "word": "اور",
+      "startMs": 12112,
+      "endMs": 12355
+    },
+    {
+      "word": "سلائیڈز",
+      "startMs": 12395,
+      "endMs": 12961
+    },
+    {
+      "word": "اپ",
+      "startMs": 13001,
+      "endMs": 13163
+    },
+    {
+      "word": "لوڈ",
+      "startMs": 13203,
+      "endMs": 13446
+    },
+    {
+      "word": "کر",
+      "startMs": 13486,
+      "endMs": 13648
+    },
+    {
+      "word": "سکتے",
+      "startMs": 13688,
+      "endMs": 14011
+    },
+    {
+      "word": "ہیں۔",
+      "startMs": 14052,
+      "endMs": 14295
+    },
+    {
+      "word": "یہ",
+      "startMs": 14767,
+      "endMs": 14927
+    },
+    {
+      "word": "آپ",
+      "startMs": 14967,
+      "endMs": 15127
+    },
+    {
+      "word": "کو",
+      "startMs": 15167,
+      "endMs": 15327
+    },
+    {
+      "word": "درست",
+      "startMs": 15367,
+      "endMs": 15687
+    },
+    {
+      "word": "صفحہ",
+      "startMs": 15727,
+      "endMs": 16047
+    },
+    {
+      "word": "کے",
+      "startMs": 16087,
+      "endMs": 16247
+    },
+    {
+      "word": "حوالوں",
+      "startMs": 16287,
+      "endMs": 16767
+    },
+    {
+      "word": "کے",
+      "startMs": 16807,
+      "endMs": 16967
+    },
+    {
+      "word": "ساتھ",
+      "startMs": 17007,
+      "endMs": 17327
+    },
+    {
+      "word": "جوابات",
+      "startMs": 17367,
+      "endMs": 17847
+    },
+    {
+      "word": "اور",
+      "startMs": 17887,
+      "endMs": 18127
+    },
+    {
+      "word": "کوئز",
+      "startMs": 18167,
+      "endMs": 18487
+    },
+    {
+      "word": "تیار",
+      "startMs": 18527,
+      "endMs": 18847
+    },
+    {
+      "word": "کر",
+      "startMs": 18887,
+      "endMs": 19047
+    },
+    {
+      "word": "کے",
+      "startMs": 19087,
+      "endMs": 19247
+    },
+    {
+      "word": "دیتا",
+      "startMs": 19287,
+      "endMs": 19607
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 19647,
+      "endMs": 19806
+    },
+    {
+      "word": "یہ",
+      "startMs": 20785,
+      "endMs": 20949
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 20990,
+      "endMs": 21563
+    },
+    {
+      "word": "ری",
+      "startMs": 21604,
+      "endMs": 21768
+    },
+    {
+      "word": "ایکٹ",
+      "startMs": 21809,
+      "endMs": 22137
+    },
+    {
+      "word": "TypeScript",
+      "startMs": 22284,
+      "endMs": 23103
+    },
+    {
+      "word": "Vite",
+      "startMs": 23250,
+      "endMs": 23578
+    },
+    {
+      "word": "اور",
+      "startMs": 23725,
+      "endMs": 23971
+    },
+    {
+      "word": "Tailwind",
+      "startMs": 24012,
+      "endMs": 24667
+    },
+    {
+      "word": "CSS",
+      "startMs": 24708,
+      "endMs": 24954
+    },
+    {
+      "word": "کی",
+      "startMs": 24995,
+      "endMs": 25159
+    },
+    {
+      "word": "مدد",
+      "startMs": 25200,
+      "endMs": 25446
+    },
+    {
+      "word": "سے",
+      "startMs": 25487,
+      "endMs": 25651
+    },
+    {
+      "word": "بنایا",
+      "startMs": 25692,
+      "endMs": 26102
+    },
+    {
+      "word": "گیا",
+      "startMs": 26142,
+      "endMs": 26388
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 26429,
+      "endMs": 26592
+    },
+    {
+      "word": "مزید",
+      "startMs": 27379,
+      "endMs": 27702
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 27743,
+      "endMs": 28309
+    },
+    {
+      "word": "اور",
+      "startMs": 28349,
+      "endMs": 28591
+    },
+    {
+      "word": "لائیو",
+      "startMs": 28632,
+      "endMs": 29036
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 29077,
+      "endMs": 29643
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 29683,
+      "endMs": 30168
+    },
+    {
+      "word": "کے",
+      "startMs": 30208,
+      "endMs": 30370
+    },
+    {
+      "word": "لیے",
+      "startMs": 30410,
+      "endMs": 30652
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 30693,
+      "endMs": 31744
+    },
+    {
+      "word": "وزٹ",
+      "startMs": 31784,
+      "endMs": 32026
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 32067,
+      "endMs": 32390
+    }
+  ],
+  "spokenWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 252
+    },
+    {
+      "word": "نوٹس",
+      "startMs": 295,
+      "endMs": 632
+    },
+    {
+      "word": "کی",
+      "startMs": 674,
+      "endMs": 842
+    },
+    {
+      "word": "تصدیق",
+      "startMs": 884,
+      "endMs": 1305
+    },
+    {
+      "word": "مشکل",
+      "startMs": 1347,
+      "endMs": 1684
+    },
+    {
+      "word": "لگتی",
+      "startMs": 1726,
+      "endMs": 2063
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 2105,
+      "endMs": 2273
+    },
+    {
+      "word": "طلباء",
+      "startMs": 2543,
+      "endMs": 2964
+    },
+    {
+      "word": "کو",
+      "startMs": 3006,
+      "endMs": 3174
+    },
+    {
+      "word": "اکثر",
+      "startMs": 3216,
+      "endMs": 3553
+    },
+    {
+      "word": "یہ",
+      "startMs": 3595,
+      "endMs": 3763
+    },
+    {
+      "word": "خدشہ",
+      "startMs": 3805,
+      "endMs": 4142
+    },
+    {
+      "word": "ہوتا",
+      "startMs": 4184,
+      "endMs": 4521
+    },
+    {
+      "word": "ہے",
+      "startMs": 4563,
+      "endMs": 4731
+    },
+    {
+      "word": "کہ",
+      "startMs": 4773,
+      "endMs": 4941
+    },
+    {
+      "word": "ان",
+      "startMs": 4983,
+      "endMs": 5151
+    },
+    {
+      "word": "کے",
+      "startMs": 5193,
+      "endMs": 5361
+    },
+    {
+      "word": "جوابات",
+      "startMs": 5403,
+      "endMs": 5908
+    },
+    {
+      "word": "کورس",
+      "startMs": 5950,
+      "endMs": 6287
+    },
+    {
+      "word": "کے",
+      "startMs": 6329,
+      "endMs": 6497
+    },
+    {
+      "word": "مواد",
+      "startMs": 6539,
+      "endMs": 6876
+    },
+    {
+      "word": "سے",
+      "startMs": 6918,
+      "endMs": 7086
+    },
+    {
+      "word": "ہیں",
+      "startMs": 7128,
+      "endMs": 7380
+    },
+    {
+      "word": "یا",
+      "startMs": 7423,
+      "endMs": 7591
+    },
+    {
+      "word": "نہیں۔",
+      "startMs": 7633,
+      "endMs": 7970
+    },
+    {
+      "word": "اسی",
+      "startMs": 8239,
+      "endMs": 8491
+    },
+    {
+      "word": "لیے",
+      "startMs": 8534,
+      "endMs": 8786
+    },
+    {
+      "word": "Ab",
+      "startMs": 8829,
+      "endMs": 8997
+    },
+    {
+      "word": "Hogi",
+      "startMs": 9039,
+      "endMs": 9376
+    },
+    {
+      "word": "Parhai",
+      "startMs": 9418,
+      "endMs": 9923
+    },
+    {
+      "word": "میں",
+      "startMs": 9965,
+      "endMs": 10217
+    },
+    {
+      "word": "آپ",
+      "startMs": 10260,
+      "endMs": 10428
+    },
+    {
+      "word": "اپنے",
+      "startMs": 10470,
+      "endMs": 10807
+    },
+    {
+      "word": "کورس",
+      "startMs": 10849,
+      "endMs": 11186
+    },
+    {
+      "word": "کے",
+      "startMs": 11228,
+      "endMs": 11396
+    },
+    {
+      "word": "مواد",
+      "startMs": 11438,
+      "endMs": 11775
+    },
+    {
+      "word": "اور",
+      "startMs": 11817,
+      "endMs": 12069
+    },
+    {
+      "word": "سلائیڈز",
+      "startMs": 12112,
+      "endMs": 12701
+    },
+    {
+      "word": "اپ",
+      "startMs": 12743,
+      "endMs": 12911
+    },
+    {
+      "word": "لوڈ",
+      "startMs": 12953,
+      "endMs": 13205
+    },
+    {
+      "word": "کر",
+      "startMs": 13248,
+      "endMs": 13416
+    },
+    {
+      "word": "سکتے",
+      "startMs": 13458,
+      "endMs": 13795
+    },
+    {
+      "word": "ہیں۔",
+      "startMs": 13837,
+      "endMs": 14089
+    },
+    {
+      "word": "یہ",
+      "startMs": 14359,
+      "endMs": 14527
+    },
+    {
+      "word": "آپ",
+      "startMs": 14569,
+      "endMs": 14737
+    },
+    {
+      "word": "کو",
+      "startMs": 14779,
+      "endMs": 14947
+    },
+    {
+      "word": "درست",
+      "startMs": 14989,
+      "endMs": 15326
+    },
+    {
+      "word": "صفحہ",
+      "startMs": 15368,
+      "endMs": 15705
+    },
+    {
+      "word": "کے",
+      "startMs": 15747,
+      "endMs": 15915
+    },
+    {
+      "word": "حوالوں",
+      "startMs": 15957,
+      "endMs": 16462
+    },
+    {
+      "word": "کے",
+      "startMs": 16504,
+      "endMs": 16672
+    },
+    {
+      "word": "ساتھ",
+      "startMs": 16714,
+      "endMs": 17051
+    },
+    {
+      "word": "جوابات",
+      "startMs": 17093,
+      "endMs": 17598
+    },
+    {
+      "word": "اور",
+      "startMs": 17640,
+      "endMs": 17892
+    },
+    {
+      "word": "کوئز",
+      "startMs": 17935,
+      "endMs": 18272
+    },
+    {
+      "word": "تیار",
+      "startMs": 18314,
+      "endMs": 18651
+    },
+    {
+      "word": "کر",
+      "startMs": 18693,
+      "endMs": 18861
+    },
+    {
+      "word": "کے",
+      "startMs": 18903,
+      "endMs": 19071
+    },
+    {
+      "word": "دیتا",
+      "startMs": 19113,
+      "endMs": 19450
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 19492,
+      "endMs": 19660
+    },
+    {
+      "word": "یہ",
+      "startMs": 19930,
+      "endMs": 20098
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 20140,
+      "endMs": 20729
+    },
+    {
+      "word": "ری",
+      "startMs": 20771,
+      "endMs": 20939
+    },
+    {
+      "word": "ایکٹ",
+      "startMs": 20981,
+      "endMs": 21318
+    },
+    {
+      "word": "ٹائپ",
+      "startMs": 21469,
+      "endMs": 21806
+    },
+    {
+      "word": "اسکرپٹ",
+      "startMs": 21848,
+      "endMs": 22353
+    },
+    {
+      "word": "Vite",
+      "startMs": 22504,
+      "endMs": 22841
+    },
+    {
+      "word": "اور",
+      "startMs": 22992,
+      "endMs": 23244
+    },
+    {
+      "word": "ٹیل",
+      "startMs": 23287,
+      "endMs": 23539
+    },
+    {
+      "word": "ونڈ",
+      "startMs": 23582,
+      "endMs": 23834
+    },
+    {
+      "word": "سی",
+      "startMs": 23877,
+      "endMs": 24045
+    },
+    {
+      "word": "ایس",
+      "startMs": 24087,
+      "endMs": 24339
+    },
+    {
+      "word": "ایس",
+      "startMs": 24382,
+      "endMs": 24634
+    },
+    {
+      "word": "کی",
+      "startMs": 24677,
+      "endMs": 24845
+    },
+    {
+      "word": "مدد",
+      "startMs": 24887,
+      "endMs": 25139
+    },
+    {
+      "word": "سے",
+      "startMs": 25182,
+      "endMs": 25350
+    },
+    {
+      "word": "بنایا",
+      "startMs": 25392,
+      "endMs": 25813
+    },
+    {
+      "word": "گیا",
+      "startMs": 25855,
+      "endMs": 26107
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 26150,
+      "endMs": 26318
+    },
+    {
+      "word": "مزید",
+      "startMs": 26588,
+      "endMs": 26925
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 26967,
+      "endMs": 27556
+    },
+    {
+      "word": "اور",
+      "startMs": 27598,
+      "endMs": 27850
+    },
+    {
+      "word": "لائیو",
+      "startMs": 27893,
+      "endMs": 28314
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 28356,
+      "endMs": 28945
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 28987,
+      "endMs": 29492
+    },
+    {
+      "word": "کے",
+      "startMs": 29534,
+      "endMs": 29702
+    },
+    {
+      "word": "لیے",
+      "startMs": 29744,
+      "endMs": 29996
+    },
+    {
+      "word": "ایم",
+      "startMs": 30039,
+      "endMs": 30291
+    },
+    {
+      "word": "عبداللہ",
+      "startMs": 30334,
+      "endMs": 30923
+    },
+    {
+      "word": "ڈاٹ",
+      "startMs": 30965,
+      "endMs": 31217
+    },
+    {
+      "word": "ایم",
+      "startMs": 31260,
+      "endMs": 31512
+    },
+    {
+      "word": "ای",
+      "startMs": 31555,
+      "endMs": 31723
+    },
+    {
+      "word": "وزٹ",
+      "startMs": 31765,
+      "endMs": 32017
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 32060,
+      "endMs": 32390
+    }
+  ]
+}

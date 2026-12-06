@@ -1,0 +1,79 @@
+1
+00:00:00,000 --> 00:00:01,543
+kya notes ki tasdeeq mushkil
+
+2
+00:00:01,567 --> 00:00:02,073
+lagti hai?
+
+3
+00:00:02,819 --> 00:00:04,319
+talba ko aksar yeh khadsha
+
+4
+00:00:04,344 --> 00:00:05,271
+hota hai ke un ke
+
+5
+00:00:05,296 --> 00:00:06,860
+jawabat course ke mawaad se
+
+6
+00:00:06,885 --> 00:00:07,645
+hain ya nahin.
+
+7
+00:00:08,675 --> 00:00:10,170
+isi liye Ab Hogi Parhai
+
+8
+00:00:10,199 --> 00:00:11,694
+mein aap apne course ke
+
+9
+00:00:11,723 --> 00:00:13,583
+mawaad aur slides upload kar
+
+10
+00:00:13,612 --> 00:00:14,295
+sakte hain.
+
+11
+00:00:14,767 --> 00:00:16,220
+yeh aap ko durust safah
+
+12
+00:00:16,248 --> 00:00:17,912
+ke hawalon ke sath jawabat
+
+13
+00:00:17,940 --> 00:00:19,252
+aur quiz tayar kar ke
+
+14
+00:00:19,280 --> 00:00:19,806
+deta hai.
+
+15
+00:00:20,785 --> 00:00:23,361
+yeh project React TypeScript Vite
+
+16
+00:00:23,457 --> 00:00:25,265
+aur Tailwind CSS ki madad
+
+17
+00:00:25,297 --> 00:00:26,592
+se banaya gaya hai.
+
+18
+00:00:27,379 --> 00:00:29,601
+mazeed tafseelat aur live project
+
+19
+00:00:29,630 --> 00:00:31,924
+dekhne ke liye m-abdullah.me visit
+
+20
+00:00:31,953 --> 00:00:32,390
+karein.

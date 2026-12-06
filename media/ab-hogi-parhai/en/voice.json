@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "repoName": "ab-hogi-parhai",
+  "variantSubdir": "en",
+  "generatedAt": "2026-12-06T11:30:33.740Z",
+  "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/voice.mp3",
+  "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "en",
+  "rate": "default",
+  "pitch": "default",
+  "spokenTextHash": "8d52f5428def411ec42af874",
+  "briefHash": "5030e80f5016610f81b3ffa7",
+  "scriptSource": "gemini",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 29220,
+  "timingSource": "silencedetect",
+  "timingNote": "Anchored 5 caption sentence blocks to 6 ffmpeg silencedetect speech segments (-40dB, d=0.35s after 6 adaptive attempts; 6 silences detected) and distributed words by character weight.",
+  "cacheHit": false,
+  "cacheKey": "57aa9fda8a5037a06b5c2953",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "speechSegmentCount": 6,
+  "ttsSpokenText": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at M Abdullah dot me.",
+  "script": {
+    "language": "en",
+    "hook": "Is your AI study helper making things up?",
+    "problem": "Many AI tools answer from the whole internet, not from your own course.",
+    "whatItDoes": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+    "proofDetail": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+    "callToAction": "Try it live, and see more of my projects at m-abdullah.me.",
+    "fullScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "spokenScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "captionScript": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at m-abdullah.me.",
+    "estimatedDurationSec": 35.6,
+    "shots": [
+      {
+        "text": "Is your AI study helper making things up?",
+        "spokenText": "Is your AI study helper making things up?",
+        "startHint": 0,
+        "screenAction": "Show clean landing page of Ab Hogi Parhai workspace."
+      },
+      {
+        "text": "Many AI tools answer from the whole internet, not from your own course.",
+        "spokenText": "Many AI tools answer from the whole internet, not from your own course.",
+        "startHint": 4,
+        "screenAction": "Display text highlighting the problem of unverified AI study answers."
+      },
+      {
+        "text": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+        "spokenText": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+        "startHint": 9,
+        "screenAction": "Demonstrate uploading course notes and asking a grounded question."
+      },
+      {
+        "text": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+        "spokenText": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+        "startHint": 24,
+        "screenAction": "Scroll through the code editor and tech stack configuration."
+      },
+      {
+        "text": "Try it live, and see more of my projects at m-abdullah.me.",
+        "spokenText": "Try it live, and see more of my projects at m-abdullah.me.",
+        "startHint": 31,
+        "screenAction": "Display portfolio domain m-abdullah.me on screen."
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Is your AI study helper making things up?",
+      "spokenText": "Is your AI study helper making things up?",
+      "startHint": 0,
+      "screenAction": "Show clean landing page of Ab Hogi Parhai workspace.",
+      "startMs": 0,
+      "endMs": 6732,
+      "startSec": 0,
+      "endSec": 6.73
+    },
+    {
+      "text": "Many AI tools answer from the whole internet, not from your own course.",
+      "spokenText": "Many AI tools answer from the whole internet, not from your own course.",
+      "startHint": 4,
+      "screenAction": "Display text highlighting the problem of unverified AI study answers.",
+      "startMs": 7238,
+      "endMs": 12889,
+      "startSec": 7.24,
+      "endSec": 12.89
+    },
+    {
+      "text": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+      "spokenText": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
+      "startHint": 9,
+      "screenAction": "Demonstrate uploading course notes and asking a grounded question.",
+      "startMs": 13306,
+      "endMs": 20661,
+      "startSec": 13.31,
+      "endSec": 20.66
+    },
+    {
+      "text": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+      "spokenText": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
+      "startHint": 24,
+      "screenAction": "Scroll through the code editor and tech stack configuration.",
+      "startMs": 21093,
+      "endMs": 24827,
+      "startSec": 21.09,
+      "endSec": 24.83
+    },
+    {
+      "text": "Try it live, and see more of my projects at m-abdullah.me.",
+      "spokenText": "Try it live, and see more of my projects at m-abdullah.me.",
+      "startHint": 31,
+      "screenAction": "Display portfolio domain m-abdullah.me on screen.",
+      "startMs": 25200,
+      "endMs": 28864,
+      "startSec": 25.2,
+      "endSec": 28.86
+    }
+  ],
+  "words": [
+    {
+      "word": "Is",
+      "startMs": 0,
+      "endMs": 376
+    },
+    {
+      "word": "your",
+      "startMs": 451,
+      "endMs": 1203
+    },
+    {
+      "word": "AI",
+      "startMs": 1278,
+      "endMs": 1654
+    },
+    {
+      "word": "study",
+      "startMs": 1729,
+      "endMs": 2669
+    },
+    {
+      "word": "helper",
+      "startMs": 2744,
+      "endMs": 3872
+    },
+    {
+      "word": "making",
+      "startMs": 3947,
+      "endMs": 5075
+    },
+    {
+      "word": "things",
+      "startMs": 5150,
+      "endMs": 6278
+    },
+    {
+      "word": "up?",
+      "startMs": 6353,
+      "endMs": 6732
+    },
+    {
+      "word": "Many",
+      "startMs": 7238,
+      "endMs": 7599
+    },
+    {
+      "word": "AI",
+      "startMs": 7635,
+      "endMs": 7816
+    },
+    {
+      "word": "tools",
+      "startMs": 7852,
+      "endMs": 8303
+    },
+    {
+      "word": "answer",
+      "startMs": 8339,
+      "endMs": 8881
+    },
+    {
+      "word": "from",
+      "startMs": 8917,
+      "endMs": 9278
+    },
+    {
+      "word": "the",
+      "startMs": 9314,
+      "endMs": 9585
+    },
+    {
+      "word": "whole",
+      "startMs": 9621,
+      "endMs": 10072
+    },
+    {
+      "word": "internet",
+      "startMs": 10108,
+      "endMs": 10830
+    },
+    {
+      "word": "not",
+      "startMs": 10938,
+      "endMs": 11209
+    },
+    {
+      "word": "from",
+      "startMs": 11245,
+      "endMs": 11606
+    },
+    {
+      "word": "your",
+      "startMs": 11642,
+      "endMs": 12003
+    },
+    {
+      "word": "own",
+      "startMs": 12039,
+      "endMs": 12310
+    },
+    {
+      "word": "course.",
+      "startMs": 12346,
+      "endMs": 12889
+    },
+    {
+      "word": "So",
+      "startMs": 13306,
+      "endMs": 13390
+    },
+    {
+      "word": "I",
+      "startMs": 13407,
+      "endMs": 13491
+    },
+    {
+      "word": "built",
+      "startMs": 13508,
+      "endMs": 13718
+    },
+    {
+      "word": "Ab",
+      "startMs": 13735,
+      "endMs": 13819
+    },
+    {
+      "word": "Hogi",
+      "startMs": 13836,
+      "endMs": 14004
+    },
+    {
+      "word": "Parhai",
+      "startMs": 14021,
+      "endMs": 14273
+    },
+    {
+      "word": "a",
+      "startMs": 14323,
+      "endMs": 14407
+    },
+    {
+      "word": "study",
+      "startMs": 14424,
+      "endMs": 14634
+    },
+    {
+      "word": "workspace",
+      "startMs": 14651,
+      "endMs": 15029
+    },
+    {
+      "word": "where",
+      "startMs": 15046,
+      "endMs": 15256
+    },
+    {
+      "word": "you",
+      "startMs": 15273,
+      "endMs": 15399
+    },
+    {
+      "word": "upload",
+      "startMs": 15416,
+      "endMs": 15668
+    },
+    {
+      "word": "your",
+      "startMs": 15685,
+      "endMs": 15853
+    },
+    {
+      "word": "slides",
+      "startMs": 15870,
+      "endMs": 16122
+    },
+    {
+      "word": "notes",
+      "startMs": 16172,
+      "endMs": 16382
+    },
+    {
+      "word": "and",
+      "startMs": 16399,
+      "endMs": 16525
+    },
+    {
+      "word": "past",
+      "startMs": 16542,
+      "endMs": 16710
+    },
+    {
+      "word": "papers",
+      "startMs": 16727,
+      "endMs": 16979
+    },
+    {
+      "word": "then",
+      "startMs": 17029,
+      "endMs": 17197
+    },
+    {
+      "word": "ask",
+      "startMs": 17214,
+      "endMs": 17340
+    },
+    {
+      "word": "questions",
+      "startMs": 17357,
+      "endMs": 17735
+    },
+    {
+      "word": "and",
+      "startMs": 17752,
+      "endMs": 17878
+    },
+    {
+      "word": "take",
+      "startMs": 17895,
+      "endMs": 18063
+    },
+    {
+      "word": "quizzes",
+      "startMs": 18080,
+      "endMs": 18374
+    },
+    {
+      "word": "answered",
+      "startMs": 18391,
+      "endMs": 18727
+    },
+    {
+      "word": "only",
+      "startMs": 18744,
+      "endMs": 18912
+    },
+    {
+      "word": "from",
+      "startMs": 18929,
+      "endMs": 19097
+    },
+    {
+      "word": "your",
+      "startMs": 19114,
+      "endMs": 19282
+    },
+    {
+      "word": "material",
+      "startMs": 19299,
+      "endMs": 19635
+    },
+    {
+      "word": "with",
+      "startMs": 19685,
+      "endMs": 19853
+    },
+    {
+      "word": "exact",
+      "startMs": 19870,
+      "endMs": 20080
+    },
+    {
+      "word": "page",
+      "startMs": 20097,
+      "endMs": 20265
+    },
+    {
+      "word": "citations.",
+      "startMs": 20282,
+      "endMs": 20661
+    },
+    {
+      "word": "It",
+      "startMs": 21093,
+      "endMs": 21188
+    },
+    {
+      "word": "even",
+      "startMs": 21207,
+      "endMs": 21396
+    },
+    {
+      "word": "reads",
+      "startMs": 21415,
+      "endMs": 21651
+    },
+    {
+      "word": "scanned",
+      "startMs": 21670,
+      "endMs": 22001
+    },
+    {
+      "word": "PDFs",
+      "startMs": 22020,
+      "endMs": 22209
+    },
+    {
+      "word": "and",
+      "startMs": 22266,
+      "endMs": 22408
+    },
+    {
+      "word": "it's",
+      "startMs": 22427,
+      "endMs": 22616
+    },
+    {
+      "word": "built",
+      "startMs": 22635,
+      "endMs": 22871
+    },
+    {
+      "word": "with",
+      "startMs": 22890,
+      "endMs": 23079
+    },
+    {
+      "word": "React",
+      "startMs": 23098,
+      "endMs": 23334
+    },
+    {
+      "word": "TypeScript",
+      "startMs": 23391,
+      "endMs": 23864
+    },
+    {
+      "word": "Vite",
+      "startMs": 23921,
+      "endMs": 24110
+    },
+    {
+      "word": "and",
+      "startMs": 24129,
+      "endMs": 24271
+    },
+    {
+      "word": "Tailwind",
+      "startMs": 24290,
+      "endMs": 24668
+    },
+    {
+      "word": "CSS.",
+      "startMs": 24687,
+      "endMs": 24827
+    },
+    {
+      "word": "Try",
+      "startMs": 25200,
+      "endMs": 25416
+    },
+    {
+      "word": "it",
+      "startMs": 25445,
+      "endMs": 25589
+    },
+    {
+      "word": "live",
+      "startMs": 25618,
+      "endMs": 25907
+    },
+    {
+      "word": "and",
+      "startMs": 25994,
+      "endMs": 26210
+    },
+    {
+      "word": "see",
+      "startMs": 26239,
+      "endMs": 26455
+    },
+    {
+      "word": "more",
+      "startMs": 26484,
+      "endMs": 26773
+    },
+    {
+      "word": "of",
+      "startMs": 26802,
+      "endMs": 26946
+    },
+    {
+      "word": "my",
+      "startMs": 26975,
+      "endMs": 27119
+    },
+    {
+      "word": "projects",
+      "startMs": 27148,
+      "endMs": 27725
+    },
+    {
+      "word": "at",
+      "startMs": 27754,
+      "endMs": 27898
+    },
+    {
+      "word": "m-abdullah.me.",
+      "startMs": 27927,
+      "endMs": 28864
+    }
+  ]
+}

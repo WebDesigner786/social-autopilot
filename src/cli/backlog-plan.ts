@@ -1,5 +1,6 @@
 import { getPostingTimeZoneEnv, getPostingWindowLocalEnv, getQueueFilePath, getStateFilePath, loadDotEnv } from '../env.js';
 import { evaluateRepoEligibility, fetchRepoReadme, fetchUserRepos, type GitHubRepo } from '../github.js';
+import { checkLiveUrl } from '../live-url.js';
 import { loadQueue } from '../queue.js';
 import { formatLocalDateTime, parsePostingWindow, validateTimeZone } from '../schedule.js';
 import { loadSkipRepos } from '../skip-repos.js';
@@ -65,7 +66,8 @@ async function main(): Promise<void> {
     }
     const readme = await fetchRepoReadme(username, repo.name, { token }).catch(() => '');
     const ev = evaluateRepoEligibility(repo, readme);
-    const eligible = ev.eligible && !repo.archived;
+    const live = ev.eligible && !repo.archived && ev.liveUrl ? await checkLiveUrl(ev.liveUrl) : null;
+    const eligible = ev.eligible && !repo.archived && (live === null || live.ok);
     rows.push({
       name: repo.name,
       repo,
@@ -74,13 +76,19 @@ async function main(): Promise<void> {
       pushedAt: repo.pushed_at,
       stars: repo.stargazers_count ?? 0,
       eligible,
-      why: eligible ? (ev.reason ?? 'eligible') : repo.archived ? 'archived' : (ev.rejectionReasons ?? []).join('; ') || 'not eligible',
+      why: eligible
+        ? (ev.reason ?? 'eligible')
+        : repo.archived
+          ? 'archived'
+          : live && !live.ok
+            ? `live URL not loading: ${live.url} (${live.detail})`
+            : (ev.rejectionReasons ?? []).join('; ') || 'not eligible',
     });
   }
   const ranked = rankBacklogCandidates(rows.filter((r) => r.eligible));
   p(`## Never announced and eligible (${ranked.length}), ranked: live URL > screenshots > recently pushed > stars`);
   ranked.forEach((r, i) =>
-    p(`${String(i + 1).padStart(2)}. ${r.name.padEnd(28)} live=${r.liveUrl ? 'yes' : 'no '} screenshots=${readmeHasScreenshots(r.readme) ? 'yes' : 'no '} pushed=${(r.pushedAt ?? '-').slice(0, 10)} stars=${r.stars ?? 0}`),
+    p(`${String(i + 1).padStart(2)}. ${r.name.padEnd(28)} live=${r.liveUrl ? 'loads' : 'no   '} screenshots=${readmeHasScreenshots(r.readme) ? 'yes' : 'no '} pushed=${(r.pushedAt ?? '-').slice(0, 10)} stars=${r.stars ?? 0}`),
   );
   const notEligible = rows.filter((r) => !r.eligible);
   p();

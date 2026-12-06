@@ -113,7 +113,7 @@ export function mergeQueue3(base: QueueFile | null, ours: QueueFile, theirs: Que
 
 export interface StateFileSpec {
   path: string;
-  kind: 'posted' | 'queue';
+  kind: 'posted' | 'queue' | 'alerts';
 }
 
 export const DEFAULT_STATE_FILES: StateFileSpec[] = [
@@ -121,7 +121,11 @@ export const DEFAULT_STATE_FILES: StateFileSpec[] = [
   { path: 'state/queue.json', kind: 'queue' },
 ];
 
+/** The live-URL alert ledger (src/live-url.ts). Committed on its own; never part of the lock. */
+export const ALERTS_STATE_FILES: StateFileSpec[] = [{ path: 'state/alerts.json', kind: 'alerts' }];
+
 export function mergeStateFile(kind: StateFileSpec['kind'], base: Json | null, ours: Json, theirs: Json | null): Json {
+  if (kind === 'alerts') return merge3(base ?? {}, ours, theirs ?? {});
   return kind === 'posted'
     ? mergePostedState3(base as PostedState | null, ours as PostedState, theirs as PostedState | null)
     : mergeQueue3(base as QueueFile | null, ours as QueueFile, theirs as QueueFile | null);
@@ -130,6 +134,12 @@ export function mergeStateFile(kind: StateFileSpec['kind'], base: Json | null, o
 /** Short human summary of what this job changed, for the rescue Issue / Telegram. */
 export function describeStateChanges(kind: StateFileSpec['kind'], base: Json | null, ours: Json): string[] {
   const lines: string[] = [];
+  if (kind === 'alerts') {
+    const b = ((base ?? {}) as { liveUrlNotLoading?: Record<string, string> }).liveUrlNotLoading ?? {};
+    const o = ((ours ?? {}) as { liveUrlNotLoading?: Record<string, string> }).liveUrlNotLoading ?? {};
+    for (const [repo, day] of Object.entries(o)) if (b[repo] !== day) lines.push(`alerts: ${repo} live URL not loading (noted ${day})`);
+    return lines;
+  }
   if (kind === 'posted') {
     const b = (base ?? {}) as Record<string, { name?: string; platforms?: Record<string, string> }>;
     for (const [id, rec] of Object.entries((ours ?? {}) as Record<string, { name?: string; platforms?: Record<string, string> }>)) {

@@ -122,10 +122,21 @@ import {
   type QueueItem,
 } from './queue.js';
 import { redactErrorMessage, redactText } from './redact.js';
+import {
+  alertsPathFor,
+  claimDailyAlert,
+  defaultLiveUrlChecker,
+  formatLiveUrlNotLoadingMessage,
+  loadAlerts,
+  saveAlerts,
+  type LiveUrlChecker,
+  type LiveUrlResult,
+} from './live-url.js';
 import { SCRIPT_SOURCES, type ScriptSource } from './script.js';
 import {
   DEFAULT_POSTING_TIMEZONE,
   formatLocalDateTime,
+  getLocalDateTimeParts,
   parseMaxPostsPerPlatformPerDay,
   parsePostingWindow,
   scheduleDueTimesWithDailyCap,
@@ -314,6 +325,10 @@ export type DraftsFile = z.infer<typeof draftsFileSchema>;
 export interface PrepareOptions {
   /** Phase E1 allow-list (default brand/backlog.json). */
   backlogFile?: string;
+  /** Live-URL gate (default: real HTTP check; assumed OK when fetchFn mocks GitHub). */
+  liveUrlCheck?: LiveUrlChecker;
+  /** Daily dedupe ledger for "live URL not loading" notes (default: alerts.json next to statePath). */
+  alertsPath?: string;
   /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
   skipRepos?: SkipRepoList;
   username?: string;
@@ -829,6 +844,7 @@ async function selectBacklogTarget(o: {
   token?: string;
   fetchFn?: FetchLike;
   backlogFile?: string;
+  liveUrlLoads: (fullName: string, repoName: string, url: string | null) => Promise<boolean>;
   log: (m: string) => void;
 }): Promise<SelectedRepoTarget | null> {
   const gate = backlogGate(o.postedState, Date.parse(o.nowIso), o.timeZone);
@@ -847,6 +863,7 @@ async function selectBacklogTarget(o: {
         o.log(`[backlog] Skipping "${c.name}": ${repo.archived ? 'archived' : (ev.rejectionReasons ?? []).join('; ') || 'not eligible'}.`);
         continue;
       }
+      if (!(await o.liveUrlLoads(repo.full_name, repo.name, ev.liveUrl))) continue;
       o.log(`[backlog] Selected backlog repo "${repo.name}" (allow-listed in brand/backlog.json, never announced).`);
       return { selectionReason: 'backlog', owner: o.username, repoName: repo.name };
     } catch (error) {
@@ -886,16 +903,41 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   const forcedRepo = options.forcedRepo?.trim() || null;
   const skipRepos = options.skipRepos ?? loadSkipRepos({ env });
 
+  // Live-URL gate: never announce a repo whose live URL does not load (skipped, not recorded,
+  // re-checked next run; one Telegram note per repo per day).
+  const liveUrlCheck = options.liveUrlCheck ?? defaultLiveUrlChecker(options.fetchFn);
+  const liveUrlDown: Array<{ fullName: string; repoName: string; result: LiveUrlResult }> = [];
+  const liveUrlLoads = async (fullName: string, repoName: string, url: string | null): Promise<boolean> => {
+    if (!url) return true; // no URL (announce-topic repos): the eligibility rules already decided
+    const result = await liveUrlCheck(url);
+    if (result.ok) return true;
+    log(
+      `[live-url] Not announcing "${fullName}": ${url} is not loading (${result.detail ?? 'not 2xx'}, ${result.attempts} attempt(s)). Not recorded; checked again next run.`,
+    );
+    liveUrlDown.push({ fullName, repoName, result });
+    return false;
+  };
+
   if (forcedRepo) {
     const parsed = parseForcedRepoInput(forcedRepo, username);
     if (isRepoSkipped(skipRepos, parsed.repoName)) {
       log(formatSkipLog('announce (forced repo)', `${parsed.owner}/${parsed.repoName}`, skipRepos));
     } else {
-      target = {
-        selectionReason: 'forced',
-        owner: parsed.owner,
-        repoName: parsed.repoName,
-      };
+      const forcedRepoInfo = await fetchRepoByName(parsed.owner, parsed.repoName, {
+        token: options.githubToken,
+        fetchFn: options.fetchFn,
+      });
+      const forcedReadme = await fetchRepoReadme(parsed.owner, forcedRepoInfo.name, {
+        token: options.githubToken,
+        fetchFn: options.fetchFn,
+      });
+      if (await liveUrlLoads(forcedRepoInfo.full_name, forcedRepoInfo.name, resolveLiveUrl(forcedRepoInfo.homepage, forcedReadme))) {
+        target = {
+          selectionReason: 'forced',
+          owner: parsed.owner,
+          repoName: parsed.repoName,
+        };
+      }
     }
   } else {
     const notSkipped = <T extends { record: { name: string } }>(entries: T[], where: string): T[] =>
@@ -947,7 +989,13 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           skipRepos,
           logger: log,
         });
-        const firstCandidate = candidates[0];
+        let firstCandidate: (typeof candidates)[number] | undefined;
+        for (const c of candidates) {
+          if (await liveUrlLoads(c.fullName, c.name, c.liveUrl)) {
+            firstCandidate = c;
+            break;
+          }
+        }
         if (firstCandidate) {
           const [owner, repoName] = firstCandidate.fullName.split('/');
           target = {
@@ -967,10 +1015,34 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
             token: options.githubToken,
             fetchFn: options.fetchFn,
             backlogFile: options.backlogFile,
+            liveUrlLoads,
             log,
           });
         }
       }
+    }
+  }
+
+  if (liveUrlDown.length > 0) {
+    if (options.dryRun) {
+      log(`[live-url] DRY RUN: no Telegram note and no alert ledger update for ${liveUrlDown.length} repo(s) with a URL that is not loading.`);
+    } else {
+      const alertsPath = options.alertsPath ?? alertsPathFor(options.statePath);
+      const ledger = await loadAlerts(alertsPath);
+      const dateKey = getLocalDateTimeParts(Date.parse(nowIso), postingTimeZone).dateKey;
+      let ledgerChanged = false;
+      for (const d of liveUrlDown) {
+        if (!claimDailyAlert(ledger, d.repoName, dateKey)) {
+          log(`[live-url] "${d.fullName}": already noted on Telegram today (${dateKey}).`);
+          continue;
+        }
+        ledgerChanged = true;
+        await sendTelegramMessage(
+          formatLiveUrlNotLoadingMessage({ fullName: d.fullName, result: d.result, runUrl: buildGitHubActionsRunUrl(env) }),
+          { env, fetchFn: options.notifyFetchFn, logger: log },
+        ).catch(() => undefined);
+      }
+      if (ledgerChanged) await saveAlerts(alertsPath, ledger);
     }
   }
 

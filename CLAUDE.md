@@ -61,6 +61,9 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 16. Phase E1 backlog (`src/backlog.ts`) is off unless `BACKLOG_ENABLED=true`: only repos in `brand/backlog.json` (ordered; a
     skip-listed name fails closed), never-announced only, max 1 per 7 days, never on a day a new repo is announced, approval gate,
     then both waves are queued into the posting window (never posted at approval time). Preview: `npm run backlog:plan`.
+17. Live-URL gate (`src/live-url.ts`): a new, forced or backlog repo is announced only if its live URL returns HTTP 2xx (3 tries,
+    15 s timeout). Otherwise: skipped, not recorded (re-checked next run), one Telegram note per repo per day (ledger
+    `state/alerts.json`, saved with `state:commit --alerts-only`, which never sets the state-push lock).
 
 Everything else (model IDs, variables and secret names, approved scripts, measured facts, open questions, the full
 go-live checklist) is in **docs/handoff.md**. Sections 1-9 are the current state and win over Appendix A.

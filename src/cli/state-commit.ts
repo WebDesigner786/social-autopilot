@@ -7,6 +7,7 @@ import { redactErrorMessage } from '../redact.js';
 import { saveQueue, type QueueFile } from '../queue.js';
 import { saveState, type PostedState } from '../state.js';
 import {
+  ALERTS_STATE_FILES,
   commitStateWithRetry,
   DEFAULT_STATE_FILES,
   formatStatePushFailedIssue,
@@ -44,6 +45,9 @@ async function main(): Promise<void> {
   const msgIdx = argv.indexOf('--message');
   const message = (msgIdx >= 0 ? argv[msgIdx + 1] : undefined) ?? 'chore: update state [skip ci]';
   const ref = process.env.GITHUB_REF_NAME?.trim() || (await git(['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+  // --alerts-only: the live-URL alert ledger. A failure only means a repeated Telegram note, so it
+  // warns and exits 0 (no rescue branch, no state-push-failed lock).
+  const alertsOnly = argv.includes('--alerts-only');
 
   const outcome = await commitStateWithRetry({
     git,
@@ -58,9 +62,13 @@ async function main(): Promise<void> {
     log: (m) => console.log(m),
     ref,
     message,
-    files: DEFAULT_STATE_FILES,
+    files: alertsOnly ? ALERTS_STATE_FILES : DEFAULT_STATE_FILES,
   });
   if (outcome.status !== 'failed') return;
+  if (alertsOnly) {
+    console.error(`[state:commit] WARNING: alert ledger not saved after ${outcome.attempts} attempts (a live-URL note may repeat today).`);
+    return;
+  }
 
   // Every attempt failed: rescue branch, Issue (pauses publishing), Telegram. Then fail the job.
   const runUrl = buildGitHubActionsRunUrl(process.env);

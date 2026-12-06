@@ -166,6 +166,14 @@ jobs:
             git push
           fi
 
+      - name: Save the live-URL alert ledger (once-per-day notes; failure only repeats a note)
+        if: ${{ !cancelled() && steps.mode.outputs.dry_run != 'true' && hashFiles('state/alerts.json') != '' }}
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm run -s state:commit -- --alerts-only --message "chore: update alerts [skip ci]"
+
       - name: Upload drafts artifact
         if: ${{ steps.prepare.outputs.has_draft == 'true' }}
         uses: actions/upload-artifact@v7

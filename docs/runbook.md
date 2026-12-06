@@ -81,6 +81,7 @@ Every message starts with `[social-autopilot]`.
 | **Approval rejected** | You rejected the `production` gate. Nothing was posted; no Issue is opened. | Nothing. |
 | **STATE PUSH FAILED: publishing is paused** | A run posted or changed queue items but could not save `state/` to GitHub after 5 tries. An Issue labelled `state-push-failed` is open, and Announce and the queue refuse to post until it is closed. | Section 11. |
 | **Publish stopped: state push lock** | You approved a post while a `state-push-failed` Issue was open. Nothing was posted. | Section 11, then run Announce again. |
+| **not announced: live URL not loading** | A new, forced or backlog repo's live URL did not return HTTP 2xx (3 tries, 15 s timeout each). It was skipped, not recorded, and every Announce run checks it again; this note comes at most once per repo per day (ledger `state/alerts.json`). | Make the site load, or fix the repo's Website field. Nothing else. |
 | **Duplicate prevented** | Facebook or Instagram already had a post with this caption (a lost record), so it was not posted again; it is now recorded as posted. | Nothing. Check why the record was lost (a `state-push-failed` Issue?). |
 | **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
 | **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; cards were posted instead. | Section 9. |

@@ -1,5 +1,6 @@
 import { getGitHubToken, getGitHubUsername, getStateFilePath, isDryRun, loadDotEnv } from '../env.js';
 import { detectCandidates } from '../github.js';
+import { checkLiveUrl } from '../live-url.js';
 import { loadState } from '../state.js';
 
 async function main(): Promise<void> {
@@ -21,11 +22,22 @@ async function main(): Promise<void> {
     );
   }
 
-  const candidates = await detectCandidates({
+  const found = await detectCandidates({
     username,
     token,
     postedState,
   });
+  // Live-URL gate (same rule as Announce): a repo whose live URL does not load is not a candidate yet.
+  const candidates = [];
+  for (const c of found) {
+    if (!c.liveUrl) {
+      candidates.push(c);
+      continue;
+    }
+    const r = await checkLiveUrl(c.liveUrl);
+    if (r.ok) candidates.push(c);
+    else console.error(`[live-url] "${c.fullName}": ${c.liveUrl} is not loading (${r.detail}); not a candidate this run.`);
+  }
 
   console.error(`Detected ${candidates.length} new eligible candidate(s) for "${username}".`);
   console.log(JSON.stringify(candidates, null, 2));

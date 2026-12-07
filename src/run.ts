@@ -106,6 +106,7 @@ import {
   sendTelegramMessage,
   notifyVariantFallback,
   type VariantScheduleSummary,
+  type DraftLinksSummary,
 } from './notify.js';
 import {
   ALL_PLATFORMS,
@@ -137,6 +138,20 @@ import {
   type LiveUrlResult,
 } from './live-url.js';
 import { SCRIPT_SOURCES, type ScriptSource } from './script.js';
+import {
+  applyCaseStudyFailSafe,
+  applyLinkStrategy,
+  checkCaseStudyUrl,
+  extractUrls,
+  formatCaseStudyDroppedMessage,
+  LINK_KINDS,
+  loadLinkStrategy,
+  resolveProjectLinks,
+  type CaseStudyChecker,
+  type LinkOverrides,
+  type ProjectLinks,
+} from './link-strategy.js';
+import { buildFeedProjectDraft, type FeedProjectDraft } from './project-feed.js';
 import {
   DEFAULT_POSTING_TIMEZONE,
   formatLocalDateTime,
@@ -268,6 +283,43 @@ const draftLanguagePlanSchema = z.object({
   }),
 });
 
+const linkOrderSchema = z.array(z.enum(LINK_KINDS)).min(1).max(2);
+const projectLinksSchema = z.object({
+  slug: z.string().min(1),
+  caseStudyUrl: z.string().url(),
+  liveUrl: z.string().optional(),
+  sourceUrl: z.string().url(),
+  repoUrl: z.string().url(),
+  order: z.object({ linkedin: linkOrderSchema, facebook: linkOrderSchema }),
+  utmMedium: z.string().min(1),
+  caseStudyStatus: z
+    .object({
+      checkedAt: z.string(),
+      ok: z.boolean(),
+      status: z.number().optional(),
+      detail: z.string().optional(),
+      /** The feed page is published after approval (so a 404 now is expected for a new project). */
+      willPublishFeed: z.boolean(),
+    })
+    .optional(),
+});
+const feedMediaSetSchema = z.object({
+  vertical: z.string().optional(),
+  landscape: z.string().optional(),
+  teaser: z.string().optional(),
+});
+const feedProjectDraftSchema = z.object({
+  displayName: z.string().min(1),
+  tagline: z.string().min(1),
+  summary: z.string().min(1),
+  features: z.array(z.string()),
+  stack: z.array(z.string()),
+  liveUrl: z.string().optional(),
+  sourceUrl: z.string().optional(),
+  media: z.object({ en: feedMediaSetSchema.optional(), ur: feedMediaSetSchema.optional() }),
+  cards: z.object({ portrait: z.string().optional(), landscape: z.string().optional() }),
+});
+
 const draftItemSchema = z.object({
   selectionReason: z.enum(['new-candidate', 'retry-failed-platforms', 'second-wave', 'forced', 'backlog']),
   repo: z.object({
@@ -312,6 +364,10 @@ const draftItemSchema = z.object({
   videos: variantVideoSetSchema.optional(),
   languagePlan: draftLanguagePlanSchema.optional(),
   alreadySucceededPlatforms: z.array(z.enum(PLATFORM_NAMES)),
+  /** Decision 19: caption links (case study, live app, source) and the case-study check at prepare time. */
+  links: projectLinksSchema.optional(),
+  /** Decision 19: portfolio feed fields; published to gh-pages by `feed:publish` after approval. */
+  feed: feedProjectDraftSchema.optional(),
 });
 
 export const draftsFileSchema = z.object({
@@ -330,6 +386,10 @@ export interface PrepareOptions {
   backlogFile?: string;
   /** Live-URL gate (default: real HTTP check; assumed OK when fetchFn mocks GitHub). */
   liveUrlCheck?: LiveUrlChecker;
+  /** Decision 19: brand/link-strategy.json override (tests). */
+  linkStrategyFile?: string;
+  /** Decision 19: case-study page check for the drafts message (tests). */
+  caseStudyCheck?: CaseStudyChecker;
   /** Daily dedupe ledger for "live URL not loading" notes (default: alerts.json next to statePath). */
   alertsPath?: string;
   /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
@@ -412,6 +472,8 @@ export interface PublishOptions {
   logger?: (message: string) => void;
   /** Media-URL readiness guard options; `false` disables it (tests with fake URLs). */
   mediaReady?: WaitForMediaOptions | false;
+  /** Decision 19: HTTP 200 check of a caption's case-study link just before posting (tests). */
+  caseStudyCheck?: CaseStudyChecker;
   /**
    * G2: re-check the AUTOPILOT_ENABLED kill switch at publish time (after the production approval),
    * so pausing while a run waits at the gate stops it even if it is then approved.
@@ -517,6 +579,69 @@ export function buildVariantScheduleSummaries(item: DraftItem): VariantScheduleS
   }
 
   return summaries;
+}
+
+/** Decision 19: the feed fields for the portfolio, from the versioned draft (media host URLs only). */
+export function buildDraftFeed(
+  item: DraftItem,
+  brief: { oneLiner?: string; solution?: string; features?: readonly string[]; techStack?: readonly string[] } | undefined,
+  feedBaseUrl: string,
+): FeedProjectDraft {
+  const draft = buildFeedProjectDraft({
+    displayName: item.copy.cardTitle,
+    tagline: item.copy.cardTagline,
+    brief: brief ?? { features: [], techStack: item.copy.techStack },
+    liveUrl: item.links?.liveUrl ?? item.repo.liveUrl,
+    sourceUrl: item.links?.sourceUrl ?? item.repo.htmlUrl,
+    variants: item.languagePlan?.variants,
+    cards: item.cards,
+    mediaHost: new URL(feedBaseUrl).hostname,
+  });
+  // A file not rendered in this run (placeholder URL) is never put in the feed.
+  for (const lang of ['en', 'ur'] as const) {
+    const set = draft.media[lang];
+    if (!set) continue;
+    for (const kind of Object.keys(set) as Array<keyof typeof set>) {
+      if (set[kind]?.includes(NOT_RENDERED_MARKER)) delete set[kind];
+    }
+    if (Object.keys(set).length === 0) delete draft.media[lang];
+  }
+  for (const kind of ['portrait', 'landscape'] as const) {
+    if (draft.cards[kind]?.includes(NOT_RENDERED_MARKER)) delete draft.cards[kind];
+  }
+  if (!brief?.features?.length && draft.stack.length === 0) draft.stack = item.copy.techStack.slice(0, 20);
+  return draft;
+}
+
+/** Decision 19: the exact links per post (wave 1 now, wave 2 later) and the case-study page state. */
+export function buildDraftLinksSummary(item: DraftItem, env: NodeJS.ProcessEnv = process.env): DraftLinksSummary {
+  const links = item.links!;
+  const st = links.caseStudyStatus;
+  const caseStudyState: DraftLinksSummary['caseStudyState'] = st?.ok
+    ? 'ok'
+    : st?.willPublishFeed
+      ? 'after-approval'
+      : 'not-loading';
+  const posts: DraftLinksSummary['posts'] = [
+    ...buildFinalCaptionPreviews(item, env).map((c) => ({
+      platform: c.platform,
+      ...(c.lang ? { lang: c.lang } : {}),
+      wave: 1,
+      urls: extractUrls(c.caption),
+    })),
+    ...(item.languagePlan?.queuedWave2 ?? []).map((q) => ({
+      platform: q.platform,
+      lang: q.lang,
+      wave: q.wave,
+      urls: extractUrls(q.caption ?? ''),
+    })),
+  ];
+  return {
+    caseStudyUrl: links.caseStudyUrl,
+    caseStudyState,
+    ...(st && !st.ok ? { caseStudyDetail: st.detail ?? (st.status ? `HTTP ${st.status}` : 'not loading') } : {}),
+    posts,
+  };
 }
 
 /** Exact Wave-1 captions per platform/language, as the publishers will send them. */
@@ -1071,6 +1196,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
 
     // Load or generate cached project brief so downstream copy/cards/scripts reuse it without re-calling Gemini.
     let projectBrief = undefined;
+    let briefLinkOverrides: LinkOverrides | undefined;
     try {
       const briefInput = await collectProjectBriefInput(target.owner, repo.name, {
         token: options.githubToken,
@@ -1086,6 +1212,11 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         fetchFn: options.fetchFn,
       });
       projectBrief = briefResult.cached.brief;
+      briefLinkOverrides = {
+        ...(briefResult.cached.sourceUrl ? { sourceUrl: briefResult.cached.sourceUrl } : {}),
+        ...(briefResult.cached.linkOrder ? { linkOrder: briefResult.cached.linkOrder } : {}),
+        ...(briefResult.cached.caseStudySlug ? { caseStudySlug: briefResult.cached.caseStudySlug } : {}),
+      };
     } catch {
       // Non-fatal: copy generation can still proceed from raw repo metadata + README
     }
@@ -1156,7 +1287,33 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       },
     );
 
-    const primaryLink = getPrimaryLink({ homepageUrl: liveUrl, repoUrl: repo.html_url });
+    // Decision 19: caption links follow brand/link-strategy.json; a brief sourceUrl overrides the repo URL.
+    const linkStrategy = loadLinkStrategy(options.linkStrategyFile);
+    const projectLinks: ProjectLinks = resolveProjectLinks({
+      repoName: repo.name,
+      liveUrl,
+      repoUrl: repo.html_url,
+      overrides: briefLinkOverrides,
+      strategy: linkStrategy,
+    });
+    const primaryLink = getPrimaryLink({ homepageUrl: liveUrl, repoUrl: projectLinks.sourceUrl });
+    const willPublishFeed =
+      linkStrategy.feed.enabled && ['new-candidate', 'forced', 'backlog'].includes(target.selectionReason);
+    const caseStudyCheck: CaseStudyChecker =
+      options.caseStudyCheck ??
+      (options.fetchFn
+        ? async (url) => ({ ok: true, url, attempts: 0, status: 200 })
+        : (url) => checkCaseStudyUrl(url, { backoffMs: [2_000, 5_000] }));
+    const checkCaseStudyForDraft = async (url: string, feed: boolean) => {
+      const r = await caseStudyCheck(url);
+      return {
+        checkedAt: new Date().toISOString(),
+        ok: r.ok,
+        ...(r.status !== undefined ? { status: r.status } : {}),
+        ...(r.detail ? { detail: r.detail } : {}),
+        willPublishFeed: feed,
+      };
+    };
     const xResolvedText = resolveXText(copyResult.copy.x, primaryLink);
     const existingRecord = postedState[String(repo.id)];
     const alreadySucceededPlatforms = PLATFORM_NAMES.filter((platform) =>
@@ -1529,7 +1686,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           cardTitle: copyResult.copy.cardTitle,
           cardTagline: copyResult.copy.cardTagline,
           primaryLink,
-          repoUrl: repo.html_url,
+          repoUrl: projectLinks.sourceUrl,
           hasLicense: copyInput.hasLicense,
           platform: q.platform,
           language: q.lang,
@@ -1550,7 +1707,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
               cardTitle: copyResult.copy.cardTitle,
               cardTagline: copyResult.copy.cardTagline,
               primaryLink,
-              repoUrl: repo.html_url,
+              repoUrl: projectLinks.sourceUrl,
               hasLicense: copyInput.hasLicense,
               platform: q.platform,
               language: q.lang,
@@ -1592,7 +1749,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         delayHours: q.delayHours,
         format: preferredFmt,
         hook: guard.hook ?? distinctWave2.hook,
-        caption: guard.caption,
+        caption: applyLinkStrategy(guard.caption, { platform: q.platform, wave: 2, lang: q.lang, links: projectLinks }),
         coverImageUrl: wave2CoverUrl,
       });
     }
@@ -1679,6 +1836,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         variants: variantMetaMap,
       },
       alreadySucceededPlatforms,
+      links: { ...projectLinks, caseStudyStatus: await checkCaseStudyForDraft(projectLinks.caseStudyUrl, willPublishFeed) },
     };
     // Content-addressed media URLs: each link can only resolve to the file rendered in THIS run
     // (404 until published, never an older file at the same path, and no stale CDN cache).
@@ -1688,6 +1846,10 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
       log(
         `[media-version] "${repo.name}": ${versioned.rewritten.size - placeholders} hosted media URL(s) pinned to content hashes, ${placeholders} placeholder(s) for files not rendered in this run${options.dryRun ? ' (dry run renders nothing)' : ''}.`,
       );
+    }
+    if (willPublishFeed) {
+      // After versioning, so the feed links only the exact files rendered in this run.
+      versioned.item.feed = buildDraftFeed(versioned.item, projectBrief, linkStrategy.feed.baseUrl);
     }
     items.push(versioned.item);
   }
@@ -1734,6 +1896,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
         ...(firstItem.selectionReason === 'backlog' ? { backlog: true } : {}),
         variantSchedule: buildVariantScheduleSummaries(firstItem),
         finalCaptions: buildFinalCaptionPreviews(firstItem, env),
+        ...(firstItem.links ? { links: buildDraftLinksSummary(firstItem, env) } : {}),
         runUrl: buildGitHubActionsRunUrl(env),
         dryRun: options.dryRun,
       },
@@ -1767,7 +1930,7 @@ function buildPayloadForPlatform(
   const { copy } = item;
   const lang = options.lang;
 
-  const text = lang
+  const baseText = lang
     ? resolvePlatformCaptionForLang(copy, item.xResolvedText, item.repo.primaryLink, platform, lang)
     : ({
         linkedin: copy.linkedin,
@@ -1776,6 +1939,10 @@ function buildPayloadForPlatform(
         x: item.xResolvedText,
         youtube: copy.facebook,
       } satisfies Record<PlatformName, string>)[platform];
+  // Decision 19: wave-1 link block (case study / live / source) per brand/link-strategy.json.
+  const text = item.links
+    ? applyLinkStrategy(baseText, { platform, wave: 1, lang: lang ?? 'en', links: item.links })
+    : baseText;
 
   const variantMeta = lang ? item.languagePlan?.variants[lang] : undefined;
   const blockedByTemplate =
@@ -1874,6 +2041,8 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
   const log = options.logger ?? ((msg: string) => console.log(msg));
   const platforms = options.platforms ?? ALL_PLATFORMS;
   const nowIso = options.nowIso ?? new Date().toISOString();
+  const caseStudyCheck: CaseStudyChecker = options.caseStudyCheck ?? ((url) => checkCaseStudyUrl(url));
+  const caseStudyChecks = new Map<string, ReturnType<CaseStudyChecker>>();
 
   if (options.requireAutopilotEnabled && !isAutopilotEnabled(env)) {
     const msg = `Kill switch active: AUTOPILOT_ENABLED is "${env.AUTOPILOT_ENABLED ?? '<unset>'}" (must be "true"). Approved run stopped before publishing; nothing was posted.`;
@@ -2211,6 +2380,30 @@ export async function runPublish(options: PublishOptions): Promise<PublishResult
         }
 
         try {
+          // Decision 19: never post a dead case-study link; drop it and keep the live/source link.
+          if (!options.dryRun && item.links) {
+            const safe = await applyCaseStudyFailSafe(payload.text, {
+              caseStudyBaseUrl: item.links.caseStudyUrl,
+              check: caseStudyCheck,
+              cache: caseStudyChecks,
+            });
+            if (safe.dropped) {
+              payload.text = safe.text;
+              log(`[case-study][${publisher.name}:${lang}] ${safe.dropped.url} did not return 200 (${safe.dropped.result.detail ?? ''}); link dropped.`);
+              await sendTelegramMessage(
+                formatCaseStudyDroppedMessage({
+                  repoFullName: item.repo.fullName,
+                  platform: publisher.name,
+                  lang,
+                  wave: 1,
+                  url: safe.dropped.url,
+                  result: safe.dropped.result,
+                  runUrl,
+                }),
+                { env, fetchFn: options.notifyFetchFn, logger: log },
+              );
+            }
+          }
           await ensureHostedMediaReady(publisher, payload, options, env, log);
           const outcome = await publisher.publish(payload, {
             dryRun: options.dryRun,

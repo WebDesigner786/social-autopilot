@@ -237,6 +237,20 @@ jobs:
           name: drafts
           path: .
 
+      # Decision 19: projects/<slug>.json + projects/index.json for the portfolio's case-study page, before
+      # Wave 1 posts. A failure only means the case-study link is dropped at post time if the page is not 200.
+      - name: Publish the project feed (portfolio case-study page data) to gh-pages
+        continue-on-error: true
+        run: npm run feed:publish -- --drafts drafts.json
+        env:
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+          SKIP_REPOS: ${{ vars.SKIP_REPOS || '' }}
+          MEDIA_GH_PAGES_BRANCH: ${{ vars.MEDIA_GH_PAGES_BRANCH || 'gh-pages' }}
+          MEDIA_READY_TIMEOUT_SECONDS: ${{ vars.MEDIA_READY_TIMEOUT_SECONDS || '300' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
       - name: Publish Wave 1 and schedule Wave 2 in state/queue.json
         run: npm run run:publish -- --drafts drafts.json
         env:

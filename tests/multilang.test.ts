@@ -32,6 +32,9 @@ import {
   runPublish,
 } from '../src/run.js';
 import { buildFallbackScript } from '../src/script.js';
+import { applyLinkStrategy } from '../src/link-strategy.js';
+import { finalizeFeedProject } from '../src/project-feed.js';
+import { validateFeedProject } from './fixtures/project-feed/project-feed-schema.js';
 import {
   formatVariantKey,
   getDueSecondWaveRepoEntries,
@@ -859,6 +862,13 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     expect(draftsTelegram).toContain('Variants & Schedule:');
     expect(draftsTelegram).toContain('EN (ready');
     expect(draftsTelegram).toContain('UR (ready');
+    // Decision 19: exact links per post + case-study state, and a feed document the portfolio accepts.
+    expect(draftsTelegram).toContain('Links (exact, in caption order):');
+    expect(draftsTelegram).toContain('Case study: https://www.m-abdullah.me/projects/wasooli - returns HTTP 200 now');
+    expect(draftsTelegram).toContain('- instagram UR wave 1: no URL ("link in bio")');
+    const feedDraft = prep1.drafts.items[0]!.feed!;
+    const feedDoc = finalizeFeedProject(feedDraft, prep1.drafts.items[0]!.links!.slug, '2026-12-08T14:00:00Z');
+    expect(validateFeedProject(JSON.parse(JSON.stringify(feedDoc)), 'wasooli').ok).toBe(true);
     expect(draftsTelegram).toContain('NOW -> linkedin');
     expect(draftsTelegram).toContain('NOW -> facebook, instagram');
     expect(draftsTelegram).toContain('after 2026-11-30T14:00:00.000Z');
@@ -919,9 +929,20 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     expect(fbPayload.landscapeVideo?.publicUrl).toMatch(/\/media\/wasooli\/ur\/landscape\.[0-9a-f]{12}\.mp4$/);
     expect(igPayload.verticalVideo?.publicUrl).toMatch(/\/media\/wasooli\/ur\/vertical\.[0-9a-f]{12}\.mp4$/);
     // Localized captions: Facebook & Instagram receive Roman-Urdu text for 'ur', LinkedIn receives English for 'en'
-    expect(fbPayload.text).toBe(prep1.drafts.items[0]!.copy.facebookRomanUrdu);
-    expect(igPayload.text).toBe(prep1.drafts.items[0]!.copy.instagramRomanUrdu);
-    expect(liPayload.text).toBe(prep1.drafts.items[0]!.copy.linkedin);
+    // Decision 19: each caption gets the link block of brand/link-strategy.json for its platform/language.
+    const draft1 = prep1.drafts.items[0]!;
+    const withLinks = (text: string, platform: 'linkedin' | 'facebook' | 'instagram', lang: 'en' | 'ur') =>
+      applyLinkStrategy(text, { platform, wave: 1, lang, links: draft1.links! });
+    expect(fbPayload.text).toBe(withLinks(draft1.copy.facebookRomanUrdu!, 'facebook', 'ur'));
+    expect(igPayload.text).toBe(withLinks(draft1.copy.instagramRomanUrdu!, 'instagram', 'ur'));
+    expect(liPayload.text).toBe(withLinks(draft1.copy.linkedin, 'linkedin', 'en'));
+    expect(fbPayload.text.endsWith(
+      'Live app: https://wasooli-gold.vercel.app\nCase study: https://www.m-abdullah.me/projects/wasooli?utm_source=facebook&utm_medium=social&utm_campaign=wasooli&utm_content=wave1-ur',
+    )).toBe(true);
+    expect(liPayload.text).toContain(
+      'Case study: https://www.m-abdullah.me/projects/wasooli?utm_source=linkedin&utm_medium=social&utm_campaign=wasooli&utm_content=wave1-en\nTry it live: https://wasooli-gold.vercel.app',
+    );
+    expect(igPayload.text).not.toContain('https://');
 
     const stateAfterWave1 = await loadState(statePath);
     const rec1 = stateAfterWave1['701']!;
@@ -1022,7 +1043,10 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
     expect(pub2.hasFailures).toBe(false);
     // LinkedIn is NOT re-posted; Facebook & Instagram post English Wave 2!
     expect(publishedPayloads.map((p) => p.platform)).toEqual(['facebook', 'instagram']);
-    expect(publishedPayloads[0]!.payload.text).toBe(prep2.drafts.items[0]!.copy.facebook);
+    expect(publishedPayloads[0]!.payload.text).toBe(
+      applyLinkStrategy(prep2.drafts.items[0]!.copy.facebook, { platform: 'facebook', wave: 1, lang: 'en', links: prep2.drafts.items[0]!.links! }),
+    );
+    expect(publishedPayloads[0]!.payload.text).not.toContain('Check it out here');
     expect(publishedPayloads[0]!.payload.landscapeVideo?.publicUrl).toMatch(
       /\/media\/wasooli\/en\/landscape\.[0-9a-f]{12}\.mp4$/,
     );

@@ -35,8 +35,11 @@ export async function checkLiveUrl(
     attempts?: number;
     backoffMs?: readonly number[];
     sleep?: (ms: number) => Promise<void>;
+    /** Which final HTTP statuses count as loading (default: any 2xx). */
+    acceptStatus?: (status: number) => boolean;
   } = {},
 ): Promise<LiveUrlResult> {
+  const accept = options.acceptStatus ?? ((s: number) => s >= 200 && s < 300);
   const fetchFn = options.fetchFn ?? fetch;
   const attempts = Math.max(1, options.attempts ?? LIVE_URL_ATTEMPTS);
   const backoff = options.backoffMs ?? LIVE_URL_BACKOFF_MS;
@@ -53,7 +56,7 @@ export async function checkLiveUrl(
       });
       status = res.status;
       await res.body?.cancel().catch(() => undefined);
-      if (res.status >= 200 && res.status < 300) return { ok: true, url, attempts: i, status };
+      if (accept(res.status)) return { ok: true, url, attempts: i, status };
       const vercel = res.headers.get('x-vercel-error');
       detail = `HTTP ${res.status}${vercel ? ` (${vercel})` : ''}`;
     } catch (error) {

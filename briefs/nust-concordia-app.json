@@ -6,6 +6,7 @@
   "generatedAt": "2026-12-06T09:30:16.223Z",
   "source": "gemini",
   "model": "gemini-3.5-flash-lite",
+  "caseStudySlug": "nust-concordia",
   "brief": {
     "oneLiner": "NUST Concordia Central is a cafeteria ordering and anti-scam transaction verification portal for NUST Concordia 1, 2, and 3.",
     "problem": "Cafeteria ordering and transaction verification at NUST Concordia 1, 2, and 3 required a dedicated platform to handle smart ordering and prevent payment scams.",

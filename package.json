@@ -27,6 +27,7 @@
     "models:check": "tsx src/cli/models-check.ts",
     "fonts:check": "tsx src/cli/fonts-check.ts",
     "media:publish": "tsx src/cli/media-publish.ts",
+    "feed:publish": "tsx src/cli/feed-publish.ts",
     "run:prepare": "tsx src/run.ts prepare",
     "run:publish": "tsx src/run.ts publish",
     "queue:status": "tsx src/cli/queue-status.ts",

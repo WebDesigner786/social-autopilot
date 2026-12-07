@@ -9,6 +9,16 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { loadCachedBrief } from './brief.js';
+import {
+  applyCaseStudyFailSafe,
+  applyLinkStrategy,
+  checkCaseStudyUrl,
+  DEFAULT_LINK_STRATEGY,
+  formatCaseStudyDroppedMessage,
+  loadLinkStrategy,
+  resolveProjectLinks,
+  type CaseStudyChecker,
+} from './link-strategy.js';
 import { sanitizeRepoSlug } from './card.js';
 import {
   getBriefsDir,
@@ -652,6 +662,10 @@ export interface ProcessQueueOptions {
   platforms?: readonly PlatformPublisher[];
   fetchFn?: FetchLike;
   notifyFetchFn?: FetchLike;
+  /** Decision 19: brand/link-strategy.json override (tests). */
+  linkStrategyFile?: string;
+  /** Decision 19: case-study HTTP 200 check override (tests; default: 3 tries with fetchFn). */
+  caseStudyCheck?: CaseStudyChecker;
   /** Optional override for Wave-1 post existence check (used in tests) */
   checkWave1Exists?: (item: QueueItem) => Promise<{ exists: boolean; reason?: string }>;
   /** Optional override for caption regeneration on high similarity */
@@ -709,6 +723,14 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
   const log = options.logger ?? ((m: string) => console.log(m));
   const platforms = options.platforms ?? ALL_PLATFORMS;
   const fetchFn = options.fetchFn ?? fetch;
+  // Decision 19: case-study links are checked (HTTP 200) just before posting and dropped if dead.
+  let linkStrategy = DEFAULT_LINK_STRATEGY;
+  try {
+    linkStrategy = loadLinkStrategy(options.linkStrategyFile);
+  } catch (error) {
+    log(`[case-study] ${redactErrorMessage(error)}; using the default case-study URL for the link check.`);
+  }
+  const caseStudyChecks = new Map<string, ReturnType<typeof checkCaseStudyUrl>>();
   const nowIso = options.nowIso ?? new Date().toISOString();
   const nowMs = Date.parse(nowIso);
   const runUrl = buildGitHubActionsRunUrl(env);
@@ -1101,14 +1123,21 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
           item.repo,
           options.briefsDir ?? getBriefsDir(env),
         ).catch(() => null);
-        return buildDistinctSecondWaveCaption(
+        const repoUrl = item.repoUrl ?? `https://github.com/${item.fullName}`;
+        const links = resolveProjectLinks({
+          repoName: item.repo,
+          liveUrl: item.liveUrl,
+          repoUrl,
+          overrides: cachedBrief,
+          strategy: linkStrategy,
+        });
+        const regenerated = buildDistinctSecondWaveCaption(
           {
             repoName: item.repo,
             cardTitle: item.cardTitle ?? item.repo,
             cardTagline: item.cardTagline ?? item.repo,
-            primaryLink:
-              item.primaryLink ?? item.liveUrl ?? item.repoUrl ?? `https://github.com/${item.fullName}`,
-            repoUrl: item.repoUrl ?? `https://github.com/${item.fullName}`,
+            primaryLink: item.primaryLink ?? item.liveUrl ?? links.sourceUrl,
+            repoUrl: links.sourceUrl,
             platform: item.platform,
             language: item.language,
             hashtags: item.hashtags ?? [],
@@ -1116,6 +1145,15 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
           },
           2,
         );
+        return {
+          ...regenerated,
+          caption: applyLinkStrategy(regenerated.caption, {
+            platform: item.platform,
+            wave: item.wave === 1 ? 1 : 2,
+            lang: item.language,
+            links,
+          }),
+        };
       },
     });
 
@@ -1243,6 +1281,29 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
               { env, fetchFn: options.notifyFetchFn, logger: log },
             );
           }
+        }
+
+        // Decision 19: a case-study link that does not return HTTP 200 is dropped (live/source link stays).
+        const safe = await applyCaseStudyFailSafe(payload.text, {
+          caseStudyBaseUrl: linkStrategy.caseStudyBaseUrl,
+          check: options.caseStudyCheck ?? ((url) => checkCaseStudyUrl(url, { fetchFn })),
+          cache: caseStudyChecks,
+        });
+        if (safe.dropped) {
+          payload.text = safe.text;
+          log(`[case-study][${item.platform}:${item.language}] ${safe.dropped.url} did not return 200; link dropped.`);
+          await sendTelegramMessage(
+            formatCaseStudyDroppedMessage({
+              repoFullName: item.fullName,
+              platform: item.platform,
+              lang: item.language,
+              wave: item.wave ?? 2,
+              url: safe.dropped.url,
+              result: safe.dropped.result,
+              runUrl,
+            }),
+            { env, fetchFn: options.notifyFetchFn, logger: log },
+          );
         }
 
         // Re-verify carousel slides if video is unavailable -> drop carousel to single image if any slide is 404

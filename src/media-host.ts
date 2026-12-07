@@ -1,4 +1,5 @@
 import { contentAddressedFileName, isContentAddressable, sha256File } from './media-version.js';
+import { pruneFeedMediaForSlugs } from './project-feed.js';
 import { execFile as execFileCallback } from 'node:child_process';
 import {
   access,
@@ -366,6 +367,8 @@ export interface StageMediaResult {
   copiedCards: string[];
   copiedMedia: string[];
   prunedRepos: PruneCandidate[];
+  /** projects/<slug>.json files whose dead media links were removed (decision 19). */
+  feedFilesChanged: string[];
   totalSiteBytes: number;
   hostedUrls: {
     cards: Record<string, string>;
@@ -428,6 +431,11 @@ export async function syncMediaTreeAndPrune(options: StageMediaOptions): Promise
     await rm(path.join(cardsTargetRoot, pruned.slug), { recursive: true, force: true });
     await rm(path.join(mediaTargetRoot, pruned.slug), { recursive: true, force: true });
   }
+  // Decision 19: the portfolio's project files must not keep links to media that was just pruned.
+  const feedFilesChanged = await pruneFeedMediaForSlugs(
+    path.join(targetDir, 'projects'),
+    prunedRepos.map((p) => p.slug),
+  );
 
   // Write .nojekyll so GitHub Pages serves static assets directly without Jekyll processing
   await writeFile(path.join(targetDir, '.nojekyll'), '', 'utf8');
@@ -461,6 +469,7 @@ export async function syncMediaTreeAndPrune(options: StageMediaOptions): Promise
     copiedCards,
     copiedMedia,
     prunedRepos,
+    feedFilesChanged,
     totalSiteBytes,
     hostedUrls,
   };
@@ -581,7 +590,17 @@ export async function publishMediaToGhPages(
       publicBaseUrl: options.publicBaseUrl,
     });
 
-    await runCommand('git', ['-C', worktreeDir, 'add', '--all', 'cards', 'media', '.nojekyll', 'index.html']);
+    await runCommand('git', [
+      '-C',
+      worktreeDir,
+      'add',
+      '--all',
+      'cards',
+      'media',
+      '.nojekyll',
+      'index.html',
+      ...(stage.feedFilesChanged.length > 0 ? ['projects'] : []),
+    ]);
 
     const statusOut = await runCommand('git', ['-C', worktreeDir, 'status', '--porcelain']);
     if (!statusOut.stdout.trim()) {

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { linkOverridesSchema } from './link-strategy.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -330,6 +331,9 @@ export const cachedProjectBriefSchema = z.object({
   model: z.string().min(1),
   fallbackReason: z.string().optional(),
   brief: projectBriefSchema,
+  // Decision 19: hand-set link overrides (never written by Gemini; kept when the brief is regenerated).
+  // Outside `brief` so they never change the brief hash that pins approved scripts.
+  ...linkOverridesSchema.shape,
 });
 
 export type CachedProjectBrief = z.infer<typeof cachedProjectBriefSchema>;
@@ -1798,8 +1802,12 @@ export async function getOrGenerateBrief(
     }
   }
 
+  const previous = options.forceRefresh ? await loadCachedBrief(input.repoName, briefsDir).catch(() => null) : null;
   const generated = await generateBrief(input, options);
   const cached: CachedProjectBrief = {
+    ...(previous?.sourceUrl ? { sourceUrl: previous.sourceUrl } : {}),
+    ...(previous?.linkOrder ? { linkOrder: previous.linkOrder } : {}),
+    ...(previous?.caseStudySlug ? { caseStudySlug: previous.caseStudySlug } : {}),
     version: 1,
     repoName: sanitizeRepoSlug(input.repoName),
     fullName: input.fullName,

@@ -124,9 +124,9 @@ describe('wave-2 wording matches the links', () => {
     }
   });
 
-  it('the queue and Announce pass the repo URL to the builder', () => {
-    expect(readFileSync('src/run.ts', 'utf8').match(/repoUrl: repo\.html_url,\n\s+hasLicense: copyInput\.hasLicense,\n\s+platform: q\.platform/g)?.length).toBe(2);
-    expect(readFileSync('src/queue.ts', 'utf8')).toContain('repoUrl: item.repoUrl ?? `https://github.com/${item.fullName}`,');
+  it('the queue and Announce pass the source URL (brief sourceUrl, else the repo URL) to the builder', () => {
+    expect(readFileSync('src/run.ts', 'utf8').match(/repoUrl: projectLinks\.sourceUrl,\n\s+hasLicense: copyInput\.hasLicense,\n\s+platform: q\.platform/g)?.length).toBe(2);
+    expect(readFileSync('src/queue.ts', 'utf8')).toContain('repoUrl: links.sourceUrl,');
   });
 });
 

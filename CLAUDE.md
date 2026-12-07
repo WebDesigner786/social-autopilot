@@ -18,6 +18,7 @@ npm run video:diagnose -- wasooli
 DRY_RUN=false npm run video:preview -- wasooli
 npm run models:check                                     # verifies Gemini text/fallback/TTS model IDs
 npm run sync:acceptance                                  # caption aligner vs offline reference on tests/fixtures/sync (no TTS)
+DRY_RUN=true npm run feed:publish -- --drafts drafts.json  # stage the portfolio project feed only (publish job runs it live)
 ```
 Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `auth:*`, `check:*`) are listed in `package.json`.
 
@@ -78,6 +79,17 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
    sync". Aligner cannot run -> same skip, no retake. MMS (torchaudio, CC-BY-NC 4.0) is NON-COMMERCIAL: offline reference
    only for `tests/fixtures/sync`, never in workflows or dependencies (a test enforces it). Acceptance (no TTS): the
    aligner passes all 14 recorded videos vs the MMS reference; silencedetect fails 12 and passes 2.
+19. Case-study links + project feed (`src/link-strategy.ts`, `src/project-feed.ts`, `brand/link-strategy.json`; runbook 14):
+   LinkedIn = case study then live app; Facebook = live app then case study; Instagram = "link in bio" wording only, no URL.
+   Wave 2 adds the source link. Case-study URL https://www.m-abdullah.me/projects/<slug> carries
+   utm_source=<platform>&utm_medium=social&utm_campaign=<slug>&utm_content=<wave1|wave2>-<lang>; live/source links stay plain.
+   Per-repo overrides at the TOP LEVEL of briefs/<repo>.json (never inside `brief`, so the pinned brief hash is unchanged):
+   sourceUrl (ab-hogi-parhai -> github.com/itxmeabdullah/abhogiparhai), linkOrder, caseStudySlug (nust-concordia-app ->
+   nust-concordia). After approval and before Wave 1, `feed:publish` (continue-on-error) writes projects/<slug>.json and merges
+   projects/index.json on gh-pages in the portfolio's exact schema (vendored validator: tests/fixtures/project-feed/), then
+   verifies sha256 like media; never for skip-listed repos or with the kill switch off. Just before every post the case-study
+   link must return HTTP 200 (3 tries) or it is dropped and Telegram says "Case-study link dropped"; never a dead link.
+   Retention pruning also removes dead media links from project files. Tests stub www.m-abdullah.me/projects/* (tests/setup-network.ts).
 
 ## Gemini TTS free-tier budget (details: docs/runbook.md section 9a)
 - 10 requests per day on the free tier. Each video render uses at least one request per language (EN+UR = at least 2);
@@ -109,3 +121,7 @@ announcement waits for a new eligible repo (approval gate). See docs/handoff.md 
 run in the cloud. Run 47822363431 (forced Announce ab-hogi-parhai, silencedetect captions) was waiting at the gate; the user decides
 it. Next: the user says when to run a cloud test (it costs Gemini TTS requests only); check the aligner install step, the
 per-language align time and the sync-QA notes in the run log. Don't dispatch or approve anything before that.
+**2026-12-08 (decision 19):** case-study links + project feed built and tested offline; not run in the cloud. Live check today:
+/projects/{ab-hogi-parhai,nust-concordia,hooklabs-ai,wasooli} return 200 (hand-written); a new slug returns 404 until its feed file
+exists AND the portfolio deploy reads the feed (the portfolio's feat/project-feed branch must be live), otherwise links are dropped.
+Queue items created before this change keep their old captions (no case-study link).

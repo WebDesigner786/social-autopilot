@@ -1,0 +1,41 @@
+{
+  "slug": "ab-hogi-parhai",
+  "displayName": "Ab Hogi Parhai",
+  "tagline": "A citation-backed study workspace: answers and quizzes from your own lecture slides, with the page cited.",
+  "summary": "Ab Hogi Parhai answers questions and builds quizzes from the course material you upload, and cites the exact document and page for every answer. When your files don’t cover a topic, it says so instead of guessing. Built for Pakistani university students, starting with NUST.",
+  "features": [
+    "Multi-page PDF upload, including OCR for scanned and handwritten pages (Gemini Vision).",
+    "Answers grounded in your own files, with document and page citations you can check.",
+    "Says plainly when the uploaded material doesn’t cover a question.",
+    "Quiz generation from the same course material.",
+    "Sample course material, so you can try it without uploading anything."
+  ],
+  "stack": [
+    "React",
+    "TypeScript",
+    "Supabase",
+    "pgvector",
+    "Gemini Vision OCR",
+    "Retrieval-augmented generation",
+    "Netlify"
+  ],
+  "liveUrl": "https://ab-hogiparhai.netlify.app/",
+  "sourceUrl": "https://github.com/itxmeabdullah/abhogiparhai",
+  "announcedAt": "2026-12-05T09:00:00Z",
+  "media": {
+    "en": {
+      "vertical": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-en-vertical.mp4",
+      "landscape": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-en-landscape.mp4",
+      "teaser": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-en-teaser.mp4"
+    },
+    "ur": {
+      "vertical": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-ur-vertical.mp4",
+      "landscape": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-ur-landscape.mp4",
+      "teaser": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-ur-teaser.mp4"
+    }
+  },
+  "cards": {
+    "portrait": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-card-portrait.jpg",
+    "landscape": "https://media.m-abdullah.me/projects/ab-hogi-parhai/placeholder-card-landscape.jpg"
+  }
+}

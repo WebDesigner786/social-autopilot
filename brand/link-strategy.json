@@ -1,0 +1,14 @@
+{
+  "_comment": "Caption link strategy (CLAUDE.md decision 19, runbook section 14). Order kinds: caseStudy, live. Instagram never gets URLs. Tracking tags go on case-study links only. Per-repo overrides: briefs/<repo>.json top-level sourceUrl, linkOrder, caseStudySlug.",
+  "caseStudyBaseUrl": "https://www.m-abdullah.me/projects/",
+  "utmMedium": "social",
+  "platforms": {
+    "linkedin": { "order": ["caseStudy", "live"] },
+    "facebook": { "order": ["live", "caseStudy"] },
+    "instagram": { "mode": "link-in-bio" }
+  },
+  "feed": {
+    "enabled": true,
+    "baseUrl": "https://media.m-abdullah.me/projects"
+  }
+}

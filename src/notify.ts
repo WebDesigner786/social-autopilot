@@ -51,8 +51,37 @@ export interface DraftsReadyNotice {
   variantSchedule?: readonly VariantScheduleSummary[];
   /** Exact captions each platform will post now (Wave 1), with the media it will use */
   finalCaptions?: readonly FinalCaptionPreview[];
+  /** Decision 19: exact links per post and whether the case-study page loads. */
+  links?: DraftLinksSummary;
   runUrl?: string;
   dryRun: boolean;
+}
+
+export interface DraftLinksSummary {
+  caseStudyUrl: string;
+  /** ok = HTTP 200 now; after-approval = feed page published after approval; not-loading = would be dropped. */
+  caseStudyState: 'ok' | 'after-approval' | 'not-loading';
+  caseStudyDetail?: string;
+  posts: ReadonlyArray<{ platform: PlatformName; lang?: string; wave: number; urls: readonly string[] }>;
+}
+
+export function formatDraftLinksLines(links: DraftLinksSummary): string[] {
+  const state =
+    links.caseStudyState === 'ok'
+      ? 'returns HTTP 200 now'
+      : links.caseStudyState === 'after-approval'
+        ? `not live yet (${links.caseStudyDetail ?? 'not loading'}): will exist after approval (feed page); checked again just before each post`
+        : `NOT loading (${links.caseStudyDetail ?? 'not loading'}): checked again just before each post and dropped if it still does not return 200`;
+  const lines = ['', 'Links (exact, in caption order):', `Case study: ${links.caseStudyUrl} - ${state}`];
+  for (const p of links.posts) {
+    const label = `- ${p.platform}${p.lang ? ` ${p.lang.toUpperCase()}` : ''} wave ${p.wave}:`;
+    if (p.urls.length === 0) {
+      lines.push(`${label} no URL${p.platform === 'instagram' ? ' ("link in bio")' : ''}`);
+    } else {
+      lines.push(label, ...p.urls.map((u, i) => `  ${i + 1}. ${u}`));
+    }
+  }
+  return lines;
 }
 
 export interface PublishedPlatformSummary {
@@ -317,6 +346,8 @@ export function formatDraftsReadyMessage(notice: DraftsReadyNotice): string {
   } else {
     lines.push('', 'Preview:', previewSnippet);
   }
+
+  if (notice.links) lines.push(...formatDraftLinksLines(notice.links));
 
   lines.push(
     '',

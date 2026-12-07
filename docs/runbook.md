@@ -86,6 +86,8 @@ Every message starts with `[social-autopilot]`.
 | **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
 | **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; that language's video is skipped and its posts use cards instead. On a quota error (HTTP 429) the message also says how long until the quota is back and that rejecting and re-dispatching after that gets the video back. | Section 9a: approve (cards) or reject and re-dispatch after the reset. |
 | **Video skipped: captions out of sync** | That language's captions failed the sync check (section 13) after a full re-alignment, a sentence-by-sentence re-alignment and one new voice take, or the caption aligner could not run in the job. Its video is skipped and its posts use cards; the other language's video is never borrowed. | Approve (cards) or reject and re-dispatch Announce (costs Gemini TTS requests, section 9a). If it says the aligner could not run, check the "Install the caption aligner" step log. |
+| **Case-study link dropped** | Just before a post, its case-study page (`https://www.m-abdullah.me/projects/<slug>`) did not return HTTP 200 (3 tries), so the post went out with the live/source link only. Nothing dead was posted. | Section 14: check the portfolio deploy and the "Publish the project feed" step. |
+| **Project feed not published** | The publish job could not write or verify `projects/<slug>.json` on gh-pages. Posting continued; the case-study link is still checked before each post. | Section 14. Re-running is not needed for the posts; fix the cause before the next announcement. |
 | **⚠️ COPY FALLBACK** (inside Drafts ready) | Gemini could not write the captions; template captions are used. | Read them carefully before approving, or Reject and retry later. |
 
 If a message is missing entirely, Telegram may be down or the bot token was changed. Posting
@@ -377,3 +379,46 @@ MMS forced aligner. Its weights are CC-BY-NC 4.0 (non-commercial), so MMS is nev
 **Re-recording the fixtures after an aligner change (local, optional):**
 `python tools/align.py --audio tests/fixtures/sync/<id>/audio.opus --lang en|ur --model small > tests/fixtures/sync/<id>/recognized-small.json`,
 then `npm run sync:acceptance`.
+
+## 14. Case-study links and the project feed (decision 19)
+
+**Links in captions** (`brand/link-strategy.json`, applied to wave 1 and wave 2):
+
+| Platform | Order |
+| --- | --- |
+| LinkedIn | `Case study: <case-study link>`, then `Try it live: <live app>` (UR: `Live app:`) |
+| Facebook | live app first, then the case study |
+| Instagram | no URL at all, only "link in bio" wording |
+
+- Wave 2 also gets `Code on GitHub: <source>` (UR: `GitHub par code:`). Without a live app, wave 1 links the source instead.
+- Case-study link: `https://www.m-abdullah.me/projects/<slug>?utm_source=<platform>&utm_medium=social&utm_campaign=<slug>&utm_content=<wave1|wave2>-<lang>`.
+  Only case-study links get tracking tags; live-app and source links stay plain.
+- Per-repo overrides go at the **top level** of `briefs/<repo>.json` (outside `brief`, so pinned scripts stay valid):
+  `"sourceUrl"` (e.g. ab-hogi-parhai -> `https://github.com/itxmeabdullah/abhogiparhai`, because the WebDesigner786 copy is
+  archived), `"linkOrder": { "linkedin": ["live", "caseStudy"] }`, `"caseStudySlug"` (e.g. nust-concordia-app ->
+  `nust-concordia`, the portfolio's hand-written page). They survive a brief refresh.
+
+**The project feed** (what makes `/projects/<slug>` exist for a new repo):
+- After you approve, before Wave 1 posts, the publish job runs `npm run feed:publish`. It writes
+  `projects/<slug>.json` and merges `projects/index.json` on gh-pages (served at `https://media.m-abdullah.me/projects/`),
+  in the portfolio's exact schema. Index entries are merged, never lost; a re-announce keeps the first `announcedAt`.
+- It then waits until GitHub Pages serves exactly those bytes (sha256), like the media check. The project file must match;
+  `index.json` is best effort (the project page does not need it).
+- A hand-written case study with the same slug always wins on the portfolio; the feed file is then only a backup.
+- It never runs for a skip-listed repo, never when `AUTOPILOT_ENABLED` is not `true`, and only stages in a dry run.
+- When retention pruning removes a repo's media, the dead video/card links are also removed from its project file
+  (the page stays).
+- The step is `continue-on-error`: a failure sends "Project feed not published" and posting goes on.
+
+**The 200 fail-safe:** just before every post (wave 1 in Announce, wave 2 in the queue), a caption's case-study link is
+fetched (3 tries, 10 s and 20 s apart, only HTTP 200 counts). If it fails, that link line is removed and the post goes out
+with the live/source link only, plus the Telegram note "Case-study link dropped". A dead link is never posted.
+
+**The drafts message** shows "Links (exact, in caption order)" for every wave-1 and wave-2 post and the case-study state:
+"returns HTTP 200 now", "will exist after approval (feed page)" (a new repo; its page appears after `feed:publish`), or
+"NOT loading" (it will be dropped unless it loads by posting time).
+
+**If links keep being dropped:** open the case-study URL yourself. A 404 for a new repo means the portfolio deployment does
+not read the feed yet (the portfolio's project-feed change must be deployed), or the "Publish the project feed" step failed
+(read its log). The portfolio caches a missing page for about 60 s, so a check right after publishing can still see 404;
+the 3 tries cover about 30 s.

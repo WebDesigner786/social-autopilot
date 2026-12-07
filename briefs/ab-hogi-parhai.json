@@ -6,6 +6,7 @@
   "generatedAt": "2026-12-06T10:15:00.782Z",
   "source": "gemini",
   "model": "gemini-3.5-flash-lite",
+  "sourceUrl": "https://github.com/itxmeabdullah/abhogiparhai",
   "brief": {
     "oneLiner": "Ab Hogi Parhai is a study workspace where students upload their course PDFs and get answers and quizzes only from their own material, with exact page citations.",
     "problem": "Students often struggle to verify whether their study answers and quiz questions actually come from their course slides, notes, or past papers.",

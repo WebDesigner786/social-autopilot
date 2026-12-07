@@ -14,80 +14,80 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.25,0:00:00.40,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Is{\r} your AI study
 Dialogue: 0,0:00:00.40,0:00:00.68,Caption,,0,0,0,,Is {\c&H0045E6FF&\fscx108\fscy108}your{\r} AI study
 Dialogue: 0,0:00:00.68,0:00:00.83,Caption,,0,0,0,,Is your {\c&H0045E6FF&\fscx108\fscy108}AI{\r} study
-Dialogue: 0,0:00:00.83,0:00:01.15,Caption,,0,0,0,,Is your AI {\c&H0045E6FF&\fscx108\fscy108}study{\r}
-Dialogue: 0,0:00:01.18,0:00:01.58,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}helper{\r} making things up?
-Dialogue: 0,0:00:01.58,0:00:01.99,Caption,,0,0,0,,helper {\c&H0045E6FF&\fscx108\fscy108}making{\r} things up?
-Dialogue: 0,0:00:01.99,0:00:02.39,Caption,,0,0,0,,helper making {\c&H0045E6FF&\fscx108\fscy108}things{\r} up?
-Dialogue: 0,0:00:02.39,0:00:02.53,Caption,,0,0,0,,helper making things {\c&H0045E6FF&\fscx108\fscy108}up?{\r}
-Dialogue: 0,0:00:03.15,0:00:03.56,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Many{\r} AI tools answer
-Dialogue: 0,0:00:03.56,0:00:03.78,Caption,,0,0,0,,Many {\c&H0045E6FF&\fscx108\fscy108}AI{\r} tools answer
-Dialogue: 0,0:00:03.78,0:00:04.29,Caption,,0,0,0,,Many AI {\c&H0045E6FF&\fscx108\fscy108}tools{\r} answer
-Dialogue: 0,0:00:04.29,0:00:04.85,Caption,,0,0,0,,Many AI tools {\c&H0045E6FF&\fscx108\fscy108}answer{\r}
-Dialogue: 0,0:00:04.89,0:00:05.30,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}from{\r} the whole internet
-Dialogue: 0,0:00:05.30,0:00:05.62,Caption,,0,0,0,,from {\c&H0045E6FF&\fscx108\fscy108}the{\r} whole internet
-Dialogue: 0,0:00:05.62,0:00:06.13,Caption,,0,0,0,,from the {\c&H0045E6FF&\fscx108\fscy108}whole{\r} internet
-Dialogue: 0,0:00:06.13,0:00:06.88,Caption,,0,0,0,,from the whole {\c&H0045E6FF&\fscx108\fscy108}internet{\r}
-Dialogue: 0,0:00:06.99,0:00:07.31,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}not{\r} from your own
-Dialogue: 0,0:00:07.31,0:00:07.72,Caption,,0,0,0,,not {\c&H0045E6FF&\fscx108\fscy108}from{\r} your own
-Dialogue: 0,0:00:07.72,0:00:08.13,Caption,,0,0,0,,not from {\c&H0045E6FF&\fscx108\fscy108}your{\r} own
-Dialogue: 0,0:00:08.13,0:00:08.41,Caption,,0,0,0,,not from your {\c&H0045E6FF&\fscx108\fscy108}own{\r}
-Dialogue: 0,0:00:08.45,0:00:09.01,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}course.{\r}
-Dialogue: 0,0:00:09.47,0:00:09.60,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}So{\r} I built
-Dialogue: 0,0:00:09.60,0:00:09.73,Caption,,0,0,0,,So {\c&H0045E6FF&\fscx108\fscy108}I{\r} built
-Dialogue: 0,0:00:09.73,0:00:10.00,Caption,,0,0,0,,So I {\c&H0045E6FF&\fscx108\fscy108}built{\r}
-Dialogue: 0,0:00:10.02,0:00:10.15,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Ab{\r} Hogi Parhai a
-Dialogue: 0,0:00:10.15,0:00:10.39,Caption,,0,0,0,,Ab {\c&H0045E6FF&\fscx108\fscy108}Hogi{\r} Parhai a
-Dialogue: 0,0:00:10.39,0:00:10.78,Caption,,0,0,0,,Ab Hogi {\c&H0045E6FF&\fscx108\fscy108}Parhai{\r} a
-Dialogue: 0,0:00:10.78,0:00:10.89,Caption,,0,0,0,,Ab Hogi Parhai {\c&H0045E6FF&\fscx108\fscy108}a{\r}
-Dialogue: 0,0:00:10.91,0:00:11.20,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}study{\r} workspace where
-Dialogue: 0,0:00:11.20,0:00:11.71,Caption,,0,0,0,,study {\c&H0045E6FF&\fscx108\fscy108}workspace{\r} where
-Dialogue: 0,0:00:11.71,0:00:11.98,Caption,,0,0,0,,study workspace {\c&H0045E6FF&\fscx108\fscy108}where{\r}
-Dialogue: 0,0:00:12.00,0:00:12.18,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}you{\r} upload your slides
-Dialogue: 0,0:00:12.18,0:00:12.53,Caption,,0,0,0,,you {\c&H0045E6FF&\fscx108\fscy108}upload{\r} your slides
-Dialogue: 0,0:00:12.53,0:00:12.77,Caption,,0,0,0,,you upload {\c&H0045E6FF&\fscx108\fscy108}your{\r} slides
-Dialogue: 0,0:00:12.77,0:00:13.09,Caption,,0,0,0,,you upload your {\c&H0045E6FF&\fscx108\fscy108}slides{\r}
-Dialogue: 0,0:00:13.16,0:00:13.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}notes{\r} and past papers
-Dialogue: 0,0:00:13.45,0:00:13.63,Caption,,0,0,0,,notes {\c&H0045E6FF&\fscx108\fscy108}and{\r} past papers
-Dialogue: 0,0:00:13.63,0:00:13.87,Caption,,0,0,0,,notes and {\c&H0045E6FF&\fscx108\fscy108}past{\r} papers
-Dialogue: 0,0:00:13.87,0:00:14.20,Caption,,0,0,0,,notes and past {\c&H0045E6FF&\fscx108\fscy108}papers{\r}
-Dialogue: 0,0:00:14.26,0:00:14.50,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}then{\r} ask questions and
-Dialogue: 0,0:00:14.50,0:00:14.68,Caption,,0,0,0,,then {\c&H0045E6FF&\fscx108\fscy108}ask{\r} questions and
-Dialogue: 0,0:00:14.68,0:00:15.19,Caption,,0,0,0,,then ask {\c&H0045E6FF&\fscx108\fscy108}questions{\r} and
-Dialogue: 0,0:00:15.19,0:00:15.35,Caption,,0,0,0,,then ask questions {\c&H0045E6FF&\fscx108\fscy108}and{\r}
-Dialogue: 0,0:00:15.37,0:00:15.61,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}take{\r} quizzes answered
-Dialogue: 0,0:00:15.61,0:00:16.01,Caption,,0,0,0,,take {\c&H0045E6FF&\fscx108\fscy108}quizzes{\r} answered
-Dialogue: 0,0:00:16.01,0:00:16.44,Caption,,0,0,0,,take quizzes {\c&H0045E6FF&\fscx108\fscy108}answered{\r}
-Dialogue: 0,0:00:16.47,0:00:16.70,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}only{\r} from your material
-Dialogue: 0,0:00:16.70,0:00:16.94,Caption,,0,0,0,,only {\c&H0045E6FF&\fscx108\fscy108}from{\r} your material
-Dialogue: 0,0:00:16.94,0:00:17.18,Caption,,0,0,0,,only from {\c&H0045E6FF&\fscx108\fscy108}your{\r} material
-Dialogue: 0,0:00:17.18,0:00:17.61,Caption,,0,0,0,,only from your {\c&H0045E6FF&\fscx108\fscy108}material{\r}
-Dialogue: 0,0:00:17.68,0:00:17.92,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}with{\r} exact page
-Dialogue: 0,0:00:17.92,0:00:18.21,Caption,,0,0,0,,with {\c&H0045E6FF&\fscx108\fscy108}exact{\r} page
-Dialogue: 0,0:00:18.21,0:00:18.42,Caption,,0,0,0,,with exact {\c&H0045E6FF&\fscx108\fscy108}page{\r}
-Dialogue: 0,0:00:18.45,0:00:18.91,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}citations.{\r}
-Dialogue: 0,0:00:19.38,0:00:19.55,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}It{\r} even reads scanned
-Dialogue: 0,0:00:19.55,0:00:19.87,Caption,,0,0,0,,It {\c&H0045E6FF&\fscx108\fscy108}even{\r} reads scanned
-Dialogue: 0,0:00:19.87,0:00:20.26,Caption,,0,0,0,,It even {\c&H0045E6FF&\fscx108\fscy108}reads{\r} scanned
-Dialogue: 0,0:00:20.26,0:00:20.77,Caption,,0,0,0,,It even reads {\c&H0045E6FF&\fscx108\fscy108}scanned{\r}
-Dialogue: 0,0:00:20.80,0:00:21.17,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}PDFs{\r} and it's built
-Dialogue: 0,0:00:21.17,0:00:21.42,Caption,,0,0,0,,PDFs {\c&H0045E6FF&\fscx108\fscy108}and{\r} it's built
-Dialogue: 0,0:00:21.42,0:00:21.74,Caption,,0,0,0,,PDFs and {\c&H0045E6FF&\fscx108\fscy108}it's{\r} built
-Dialogue: 0,0:00:21.74,0:00:22.10,Caption,,0,0,0,,PDFs and it's {\c&H0045E6FF&\fscx108\fscy108}built{\r}
-Dialogue: 0,0:00:22.13,0:00:22.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}with{\r} React TypeScript
-Dialogue: 0,0:00:22.45,0:00:22.90,Caption,,0,0,0,,with {\c&H0045E6FF&\fscx108\fscy108}React{\r} TypeScript
-Dialogue: 0,0:00:22.90,0:00:23.62,Caption,,0,0,0,,with React {\c&H0045E6FF&\fscx108\fscy108}TypeScript{\r}
-Dialogue: 0,0:00:23.71,0:00:24.02,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Vite{\r} and Tailwind CSS.
-Dialogue: 0,0:00:24.02,0:00:24.27,Caption,,0,0,0,,Vite {\c&H0045E6FF&\fscx108\fscy108}and{\r} Tailwind CSS.
-Dialogue: 0,0:00:24.27,0:00:24.88,Caption,,0,0,0,,Vite and {\c&H0045E6FF&\fscx108\fscy108}Tailwind{\r} CSS.
-Dialogue: 0,0:00:24.88,0:00:25.09,Caption,,0,0,0,,Vite and Tailwind {\c&H0045E6FF&\fscx108\fscy108}CSS.{\r}
-Dialogue: 0,0:00:25.60,0:00:25.85,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Try{\r} it live and
-Dialogue: 0,0:00:25.85,0:00:26.02,Caption,,0,0,0,,Try {\c&H0045E6FF&\fscx108\fscy108}it{\r} live and
-Dialogue: 0,0:00:26.02,0:00:26.39,Caption,,0,0,0,,Try it {\c&H0045E6FF&\fscx108\fscy108}live{\r} and
-Dialogue: 0,0:00:26.39,0:00:26.61,Caption,,0,0,0,,Try it live {\c&H0045E6FF&\fscx108\fscy108}and{\r}
-Dialogue: 0,0:00:26.64,0:00:26.88,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}see{\r} more of my
-Dialogue: 0,0:00:26.88,0:00:27.20,Caption,,0,0,0,,see {\c&H0045E6FF&\fscx108\fscy108}more{\r} of my
-Dialogue: 0,0:00:27.20,0:00:27.37,Caption,,0,0,0,,see more {\c&H0045E6FF&\fscx108\fscy108}of{\r} my
-Dialogue: 0,0:00:27.37,0:00:27.51,Caption,,0,0,0,,see more of {\c&H0045E6FF&\fscx108\fscy108}my{\r}
-Dialogue: 0,0:00:27.54,0:00:28.15,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}projects{\r} at
-Dialogue: 0,0:00:28.15,0:00:28.29,Caption,,0,0,0,,projects {\c&H0045E6FF&\fscx108\fscy108}at{\r}
-Dialogue: 0,0:00:28.32,0:00:28.75,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me.{\r}
+Dialogue: 0,0:00:00.83,0:00:01.14,Caption,,0,0,0,,Is your AI {\c&H0045E6FF&\fscx108\fscy108}study{\r}
+Dialogue: 0,0:00:01.17,0:00:01.57,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}helper{\r} making things up?
+Dialogue: 0,0:00:01.57,0:00:01.98,Caption,,0,0,0,,helper {\c&H0045E6FF&\fscx108\fscy108}making{\r} things up?
+Dialogue: 0,0:00:01.98,0:00:02.38,Caption,,0,0,0,,helper making {\c&H0045E6FF&\fscx108\fscy108}things{\r} up?
+Dialogue: 0,0:00:02.38,0:00:02.51,Caption,,0,0,0,,helper making things {\c&H0045E6FF&\fscx108\fscy108}up?{\r}
+Dialogue: 0,0:00:03.03,0:00:03.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Many{\r} AI tools answer
+Dialogue: 0,0:00:03.45,0:00:03.68,Caption,,0,0,0,,Many {\c&H0045E6FF&\fscx108\fscy108}AI{\r} tools answer
+Dialogue: 0,0:00:03.68,0:00:04.19,Caption,,0,0,0,,Many AI {\c&H0045E6FF&\fscx108\fscy108}tools{\r} answer
+Dialogue: 0,0:00:04.19,0:00:04.76,Caption,,0,0,0,,Many AI tools {\c&H0045E6FF&\fscx108\fscy108}answer{\r}
+Dialogue: 0,0:00:04.80,0:00:05.21,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}from{\r} the whole internet
+Dialogue: 0,0:00:05.21,0:00:05.54,Caption,,0,0,0,,from {\c&H0045E6FF&\fscx108\fscy108}the{\r} whole internet
+Dialogue: 0,0:00:05.54,0:00:06.05,Caption,,0,0,0,,from the {\c&H0045E6FF&\fscx108\fscy108}whole{\r} internet
+Dialogue: 0,0:00:06.05,0:00:06.81,Caption,,0,0,0,,from the whole {\c&H0045E6FF&\fscx108\fscy108}internet{\r}
+Dialogue: 0,0:00:06.92,0:00:07.24,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}not{\r} from your own
+Dialogue: 0,0:00:07.24,0:00:07.66,Caption,,0,0,0,,not {\c&H0045E6FF&\fscx108\fscy108}from{\r} your own
+Dialogue: 0,0:00:07.66,0:00:08.08,Caption,,0,0,0,,not from {\c&H0045E6FF&\fscx108\fscy108}your{\r} own
+Dialogue: 0,0:00:08.08,0:00:08.36,Caption,,0,0,0,,not from your {\c&H0045E6FF&\fscx108\fscy108}own{\r}
+Dialogue: 0,0:00:08.40,0:00:08.97,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}course.{\r}
+Dialogue: 0,0:00:09.48,0:00:09.63,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}So{\r} I built
+Dialogue: 0,0:00:09.63,0:00:09.77,Caption,,0,0,0,,So {\c&H0045E6FF&\fscx108\fscy108}I{\r} built
+Dialogue: 0,0:00:09.77,0:00:10.08,Caption,,0,0,0,,So I {\c&H0045E6FF&\fscx108\fscy108}built{\r}
+Dialogue: 0,0:00:10.10,0:00:10.25,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Ab{\r} Hogi Parhai a
+Dialogue: 0,0:00:10.25,0:00:10.51,Caption,,0,0,0,,Ab {\c&H0045E6FF&\fscx108\fscy108}Hogi{\r} Parhai a
+Dialogue: 0,0:00:10.51,0:00:10.95,Caption,,0,0,0,,Ab Hogi {\c&H0045E6FF&\fscx108\fscy108}Parhai{\r} a
+Dialogue: 0,0:00:10.95,0:00:11.07,Caption,,0,0,0,,Ab Hogi Parhai {\c&H0045E6FF&\fscx108\fscy108}a{\r}
+Dialogue: 0,0:00:11.09,0:00:11.42,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}study{\r} workspace where
+Dialogue: 0,0:00:11.42,0:00:11.99,Caption,,0,0,0,,study {\c&H0045E6FF&\fscx108\fscy108}workspace{\r} where
+Dialogue: 0,0:00:11.99,0:00:12.29,Caption,,0,0,0,,study workspace {\c&H0045E6FF&\fscx108\fscy108}where{\r}
+Dialogue: 0,0:00:12.32,0:00:12.52,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}you{\r} upload your slides
+Dialogue: 0,0:00:12.52,0:00:12.91,Caption,,0,0,0,,you {\c&H0045E6FF&\fscx108\fscy108}upload{\r} your slides
+Dialogue: 0,0:00:12.91,0:00:13.18,Caption,,0,0,0,,you upload {\c&H0045E6FF&\fscx108\fscy108}your{\r} slides
+Dialogue: 0,0:00:13.18,0:00:13.54,Caption,,0,0,0,,you upload your {\c&H0045E6FF&\fscx108\fscy108}slides{\r}
+Dialogue: 0,0:00:13.62,0:00:13.94,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}notes{\r} and past papers
+Dialogue: 0,0:00:13.94,0:00:14.15,Caption,,0,0,0,,notes {\c&H0045E6FF&\fscx108\fscy108}and{\r} past papers
+Dialogue: 0,0:00:14.15,0:00:14.42,Caption,,0,0,0,,notes and {\c&H0045E6FF&\fscx108\fscy108}past{\r} papers
+Dialogue: 0,0:00:14.42,0:00:14.78,Caption,,0,0,0,,notes and past {\c&H0045E6FF&\fscx108\fscy108}papers{\r}
+Dialogue: 0,0:00:14.85,0:00:15.12,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}then{\r} ask questions and
+Dialogue: 0,0:00:15.12,0:00:15.33,Caption,,0,0,0,,then {\c&H0045E6FF&\fscx108\fscy108}ask{\r} questions and
+Dialogue: 0,0:00:15.33,0:00:15.90,Caption,,0,0,0,,then ask {\c&H0045E6FF&\fscx108\fscy108}questions{\r} and
+Dialogue: 0,0:00:15.90,0:00:16.08,Caption,,0,0,0,,then ask questions {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:16.10,0:00:16.37,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}take{\r} quizzes answered
+Dialogue: 0,0:00:16.37,0:00:16.82,Caption,,0,0,0,,take {\c&H0045E6FF&\fscx108\fscy108}quizzes{\r} answered
+Dialogue: 0,0:00:16.82,0:00:17.30,Caption,,0,0,0,,take quizzes {\c&H0045E6FF&\fscx108\fscy108}answered{\r}
+Dialogue: 0,0:00:17.33,0:00:17.59,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}only{\r} from your material
+Dialogue: 0,0:00:17.59,0:00:17.86,Caption,,0,0,0,,only {\c&H0045E6FF&\fscx108\fscy108}from{\r} your material
+Dialogue: 0,0:00:17.86,0:00:18.13,Caption,,0,0,0,,only from {\c&H0045E6FF&\fscx108\fscy108}your{\r} material
+Dialogue: 0,0:00:18.13,0:00:18.61,Caption,,0,0,0,,only from your {\c&H0045E6FF&\fscx108\fscy108}material{\r}
+Dialogue: 0,0:00:18.69,0:00:18.95,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}with{\r} exact page
+Dialogue: 0,0:00:18.95,0:00:19.28,Caption,,0,0,0,,with {\c&H0045E6FF&\fscx108\fscy108}exact{\r} page
+Dialogue: 0,0:00:19.28,0:00:19.52,Caption,,0,0,0,,with exact {\c&H0045E6FF&\fscx108\fscy108}page{\r}
+Dialogue: 0,0:00:19.55,0:00:20.09,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}citations.{\r}
+Dialogue: 0,0:00:20.09,0:00:20.24,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}It{\r} even reads scanned
+Dialogue: 0,0:00:20.24,0:00:20.52,Caption,,0,0,0,,It {\c&H0045E6FF&\fscx108\fscy108}even{\r} reads scanned
+Dialogue: 0,0:00:20.52,0:00:20.85,Caption,,0,0,0,,It even {\c&H0045E6FF&\fscx108\fscy108}reads{\r} scanned
+Dialogue: 0,0:00:20.85,0:00:21.29,Caption,,0,0,0,,It even reads {\c&H0045E6FF&\fscx108\fscy108}scanned{\r}
+Dialogue: 0,0:00:21.31,0:00:21.64,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}PDFs{\r} and it's built
+Dialogue: 0,0:00:21.64,0:00:21.85,Caption,,0,0,0,,PDFs {\c&H0045E6FF&\fscx108\fscy108}and{\r} it's built
+Dialogue: 0,0:00:21.85,0:00:22.12,Caption,,0,0,0,,PDFs and {\c&H0045E6FF&\fscx108\fscy108}it's{\r} built
+Dialogue: 0,0:00:22.12,0:00:22.43,Caption,,0,0,0,,PDFs and it's {\c&H0045E6FF&\fscx108\fscy108}built{\r}
+Dialogue: 0,0:00:22.46,0:00:22.73,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}with{\r} React TypeScript
+Dialogue: 0,0:00:22.73,0:00:23.12,Caption,,0,0,0,,with {\c&H0045E6FF&\fscx108\fscy108}React{\r} TypeScript
+Dialogue: 0,0:00:23.12,0:00:23.74,Caption,,0,0,0,,with React {\c&H0045E6FF&\fscx108\fscy108}TypeScript{\r}
+Dialogue: 0,0:00:23.82,0:00:24.09,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Vite{\r} and Tailwind CSS.
+Dialogue: 0,0:00:24.09,0:00:24.30,Caption,,0,0,0,,Vite {\c&H0045E6FF&\fscx108\fscy108}and{\r} Tailwind CSS.
+Dialogue: 0,0:00:24.30,0:00:24.82,Caption,,0,0,0,,Vite and {\c&H0045E6FF&\fscx108\fscy108}Tailwind{\r} CSS.
+Dialogue: 0,0:00:24.82,0:00:25.01,Caption,,0,0,0,,Vite and Tailwind {\c&H0045E6FF&\fscx108\fscy108}CSS.{\r}
+Dialogue: 0,0:00:25.57,0:00:25.84,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Try{\r} it live and
+Dialogue: 0,0:00:25.84,0:00:26.03,Caption,,0,0,0,,Try {\c&H0045E6FF&\fscx108\fscy108}it{\r} live and
+Dialogue: 0,0:00:26.03,0:00:26.44,Caption,,0,0,0,,Try it {\c&H0045E6FF&\fscx108\fscy108}live{\r} and
+Dialogue: 0,0:00:26.44,0:00:26.68,Caption,,0,0,0,,Try it live {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:26.71,0:00:26.98,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}see{\r} more of my
+Dialogue: 0,0:00:26.98,0:00:27.33,Caption,,0,0,0,,see {\c&H0045E6FF&\fscx108\fscy108}more{\r} of my
+Dialogue: 0,0:00:27.33,0:00:27.52,Caption,,0,0,0,,see more {\c&H0045E6FF&\fscx108\fscy108}of{\r} my
+Dialogue: 0,0:00:27.52,0:00:27.68,Caption,,0,0,0,,see more of {\c&H0045E6FF&\fscx108\fscy108}my{\r}
+Dialogue: 0,0:00:27.71,0:00:28.37,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}projects{\r} at
+Dialogue: 0,0:00:28.37,0:00:28.53,Caption,,0,0,0,,projects {\c&H0045E6FF&\fscx108\fscy108}at{\r}
+Dialogue: 0,0:00:28.56,0:00:29.09,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me.{\r}

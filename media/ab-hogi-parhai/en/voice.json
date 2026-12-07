@@ -2,7 +2,7 @@
   "version": 1,
   "repoName": "ab-hogi-parhai",
   "variantSubdir": "en",
-  "generatedAt": "2026-12-06T11:48:58.565Z",
+  "generatedAt": "2026-12-07T12:44:29.618Z",
   "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/voice.mp3",
   "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/captions.srt",
   "provider": "gemini-tts",
@@ -17,14 +17,14 @@
   "requestedProviderMode": "gemini-tts",
   "loudnessLufs": -16,
   "twoPassLoudnorm": true,
-  "durationMs": 29000,
+  "durationMs": 29340,
   "timingSource": "silencedetect",
-  "timingNote": "Anchored 5 caption sentence blocks to 5 ffmpeg silencedetect speech segments (-40dB, d=0.35s after 3 adaptive attempts; 4 silences detected) and distributed words by character weight.",
+  "timingNote": "Anchored 5 caption sentence blocks to 4 ffmpeg silencedetect speech segments (-40dB, d=0.45s after 6 adaptive attempts; 3 silences detected) and distributed words by character weight.",
   "cacheHit": false,
   "cacheKey": "57aa9fda8a5037a06b5c2953",
   "fallbackUsed": false,
   "fallbackReasons": [],
-  "speechSegmentCount": 5,
+  "speechSegmentCount": 4,
   "ttsSpokenText": "Is your AI study helper making things up? Many AI tools answer from the whole internet, not from your own course. So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations. It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS. Try it live, and see more of my projects at M Abdullah dot me.",
   "script": {
     "language": "en",
@@ -77,451 +77,451 @@
       "startHint": 0,
       "screenAction": "Show clean landing page of Ab Hogi Parhai workspace.",
       "startMs": 0,
-      "endMs": 2275,
+      "endMs": 2257,
       "startSec": 0,
-      "endSec": 2.27
+      "endSec": 2.26
     },
     {
       "text": "Many AI tools answer from the whole internet, not from your own course.",
       "spokenText": "Many AI tools answer from the whole internet, not from your own course.",
       "startHint": 4,
       "screenAction": "Display text highlighting the problem of unverified AI study answers.",
-      "startMs": 2898,
-      "endMs": 8764,
-      "startSec": 2.9,
-      "endSec": 8.76
+      "startMs": 2783,
+      "endMs": 8715,
+      "startSec": 2.78,
+      "endSec": 8.71
     },
     {
       "text": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
       "spokenText": "So I built Ab Hogi Parhai: a study workspace where you upload your slides, notes and past papers, then ask questions and take quizzes answered only from your material, with exact page citations.",
       "startHint": 9,
       "screenAction": "Demonstrate uploading course notes and asking a grounded question.",
-      "startMs": 9219,
-      "endMs": 18663,
-      "startSec": 9.22,
-      "endSec": 18.66
+      "startMs": 9233,
+      "endMs": 19844,
+      "startSec": 9.23,
+      "endSec": 19.84
     },
     {
       "text": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
       "spokenText": "It even reads scanned PDFs, and it's built with React, TypeScript, Vite and Tailwind CSS.",
       "startHint": 24,
       "screenAction": "Scroll through the code editor and tech stack configuration.",
-      "startMs": 19129,
-      "endMs": 24843,
-      "startSec": 19.13,
-      "endSec": 24.84
+      "startMs": 19844,
+      "endMs": 24756,
+      "startSec": 19.84,
+      "endSec": 24.76
     },
     {
       "text": "Try it live, and see more of my projects at m-abdullah.me.",
       "spokenText": "Try it live, and see more of my projects at m-abdullah.me.",
       "startHint": 31,
       "screenAction": "Display portfolio domain m-abdullah.me on screen.",
-      "startMs": 25352,
-      "endMs": 29000,
-      "startSec": 25.35,
-      "endSec": 29
+      "startMs": 25316,
+      "endMs": 29340,
+      "startSec": 25.32,
+      "endSec": 29.34
     }
   ],
   "words": [
     {
       "word": "Is",
       "startMs": 0,
-      "endMs": 127
+      "endMs": 126
     },
     {
       "word": "your",
-      "startMs": 152,
-      "endMs": 406
+      "startMs": 151,
+      "endMs": 403
     },
     {
       "word": "AI",
-      "startMs": 431,
-      "endMs": 558
+      "startMs": 428,
+      "endMs": 554
     },
     {
       "word": "study",
-      "startMs": 583,
-      "endMs": 901
+      "startMs": 579,
+      "endMs": 894
     },
     {
       "word": "helper",
-      "startMs": 926,
-      "endMs": 1307
+      "startMs": 919,
+      "endMs": 1297
     },
     {
       "word": "making",
-      "startMs": 1332,
-      "endMs": 1713
+      "startMs": 1322,
+      "endMs": 1700
     },
     {
       "word": "things",
-      "startMs": 1738,
-      "endMs": 2119
+      "startMs": 1725,
+      "endMs": 2103
     },
     {
       "word": "up?",
-      "startMs": 2144,
-      "endMs": 2275
+      "startMs": 2128,
+      "endMs": 2257
     },
     {
       "word": "Many",
-      "startMs": 2898,
-      "endMs": 3273
+      "startMs": 2783,
+      "endMs": 3162
     },
     {
       "word": "AI",
-      "startMs": 3310,
-      "endMs": 3497
+      "startMs": 3200,
+      "endMs": 3390
     },
     {
       "word": "tools",
-      "startMs": 3534,
-      "endMs": 4003
+      "startMs": 3428,
+      "endMs": 3902
     },
     {
       "word": "answer",
-      "startMs": 4040,
-      "endMs": 4602
+      "startMs": 3940,
+      "endMs": 4509
     },
     {
       "word": "from",
-      "startMs": 4639,
-      "endMs": 5014
+      "startMs": 4547,
+      "endMs": 4926
     },
     {
       "word": "the",
-      "startMs": 5051,
-      "endMs": 5332
+      "startMs": 4964,
+      "endMs": 5248
     },
     {
       "word": "whole",
-      "startMs": 5369,
-      "endMs": 5838
+      "startMs": 5286,
+      "endMs": 5760
     },
     {
       "word": "internet",
-      "startMs": 5875,
-      "endMs": 6625
+      "startMs": 5798,
+      "endMs": 6556
     },
     {
       "word": "not",
-      "startMs": 6737,
-      "endMs": 7018
+      "startMs": 6670,
+      "endMs": 6954
     },
     {
       "word": "from",
-      "startMs": 7055,
-      "endMs": 7430
+      "startMs": 6992,
+      "endMs": 7371
     },
     {
       "word": "your",
-      "startMs": 7467,
-      "endMs": 7842
+      "startMs": 7409,
+      "endMs": 7788
     },
     {
       "word": "own",
-      "startMs": 7879,
-      "endMs": 8160
+      "startMs": 7826,
+      "endMs": 8110
     },
     {
       "word": "course.",
-      "startMs": 8197,
-      "endMs": 8764
+      "startMs": 8148,
+      "endMs": 8715
     },
     {
       "word": "So",
-      "startMs": 9219,
-      "endMs": 9327
+      "startMs": 9233,
+      "endMs": 9354
     },
     {
       "word": "I",
-      "startMs": 9349,
-      "endMs": 9457
+      "startMs": 9378,
+      "endMs": 9499
     },
     {
       "word": "built",
-      "startMs": 9479,
-      "endMs": 9749
+      "startMs": 9523,
+      "endMs": 9826
     },
     {
       "word": "Ab",
-      "startMs": 9771,
-      "endMs": 9879
+      "startMs": 9850,
+      "endMs": 9971
     },
     {
       "word": "Hogi",
-      "startMs": 9901,
-      "endMs": 10117
+      "startMs": 9995,
+      "endMs": 10238
     },
     {
       "word": "Parhai",
-      "startMs": 10139,
-      "endMs": 10463
+      "startMs": 10262,
+      "endMs": 10626
     },
     {
       "word": "a",
-      "startMs": 10528,
-      "endMs": 10636
+      "startMs": 10699,
+      "endMs": 10820
     },
     {
       "word": "study",
-      "startMs": 10658,
-      "endMs": 10928
+      "startMs": 10844,
+      "endMs": 11147
     },
     {
       "word": "workspace",
-      "startMs": 10950,
-      "endMs": 11436
+      "startMs": 11171,
+      "endMs": 11717
     },
     {
       "word": "where",
-      "startMs": 11458,
-      "endMs": 11728
+      "startMs": 11741,
+      "endMs": 12044
     },
     {
       "word": "you",
-      "startMs": 11750,
-      "endMs": 11912
+      "startMs": 12068,
+      "endMs": 12250
     },
     {
       "word": "upload",
-      "startMs": 11934,
-      "endMs": 12258
+      "startMs": 12274,
+      "endMs": 12638
     },
     {
       "word": "your",
-      "startMs": 12280,
-      "endMs": 12496
+      "startMs": 12662,
+      "endMs": 12905
     },
     {
       "word": "slides",
-      "startMs": 12518,
-      "endMs": 12842
+      "startMs": 12929,
+      "endMs": 13293
     },
     {
       "word": "notes",
-      "startMs": 12907,
-      "endMs": 13177
+      "startMs": 13366,
+      "endMs": 13669
     },
     {
       "word": "and",
-      "startMs": 13199,
-      "endMs": 13361
+      "startMs": 13693,
+      "endMs": 13875
     },
     {
       "word": "past",
-      "startMs": 13383,
-      "endMs": 13599
+      "startMs": 13899,
+      "endMs": 14142
     },
     {
       "word": "papers",
-      "startMs": 13621,
-      "endMs": 13945
+      "startMs": 14166,
+      "endMs": 14530
     },
     {
       "word": "then",
-      "startMs": 14010,
-      "endMs": 14226
+      "startMs": 14603,
+      "endMs": 14846
     },
     {
       "word": "ask",
-      "startMs": 14248,
-      "endMs": 14410
+      "startMs": 14870,
+      "endMs": 15052
     },
     {
       "word": "questions",
-      "startMs": 14432,
-      "endMs": 14918
+      "startMs": 15076,
+      "endMs": 15622
     },
     {
       "word": "and",
-      "startMs": 14940,
-      "endMs": 15102
+      "startMs": 15646,
+      "endMs": 15828
     },
     {
       "word": "take",
-      "startMs": 15124,
-      "endMs": 15340
+      "startMs": 15852,
+      "endMs": 16095
     },
     {
       "word": "quizzes",
-      "startMs": 15362,
-      "endMs": 15740
+      "startMs": 16119,
+      "endMs": 16543
     },
     {
       "word": "answered",
-      "startMs": 15762,
-      "endMs": 16194
+      "startMs": 16567,
+      "endMs": 17052
     },
     {
       "word": "only",
-      "startMs": 16216,
-      "endMs": 16432
+      "startMs": 17076,
+      "endMs": 17319
     },
     {
       "word": "from",
-      "startMs": 16454,
-      "endMs": 16670
+      "startMs": 17343,
+      "endMs": 17586
     },
     {
       "word": "your",
-      "startMs": 16692,
-      "endMs": 16908
+      "startMs": 17610,
+      "endMs": 17853
     },
     {
       "word": "material",
-      "startMs": 16930,
-      "endMs": 17362
+      "startMs": 17877,
+      "endMs": 18362
     },
     {
       "word": "with",
-      "startMs": 17427,
-      "endMs": 17643
+      "startMs": 18435,
+      "endMs": 18678
     },
     {
       "word": "exact",
-      "startMs": 17665,
-      "endMs": 17935
+      "startMs": 18702,
+      "endMs": 19005
     },
     {
       "word": "page",
-      "startMs": 17957,
-      "endMs": 18173
+      "startMs": 19029,
+      "endMs": 19272
     },
     {
       "word": "citations.",
-      "startMs": 18195,
-      "endMs": 18663
+      "startMs": 19296,
+      "endMs": 19844
     },
     {
       "word": "It",
-      "startMs": 19129,
-      "endMs": 19274
+      "startMs": 19844,
+      "endMs": 19968
     },
     {
       "word": "even",
-      "startMs": 19303,
-      "endMs": 19592
+      "startMs": 19993,
+      "endMs": 20242
     },
     {
       "word": "reads",
-      "startMs": 19621,
-      "endMs": 19983
+      "startMs": 20267,
+      "endMs": 20578
     },
     {
       "word": "scanned",
-      "startMs": 20012,
-      "endMs": 20518
+      "startMs": 20603,
+      "endMs": 21038
     },
     {
       "word": "PDFs",
-      "startMs": 20547,
-      "endMs": 20836
+      "startMs": 21063,
+      "endMs": 21312
     },
     {
       "word": "and",
-      "startMs": 20923,
-      "endMs": 21140
+      "startMs": 21387,
+      "endMs": 21574
     },
     {
       "word": "it's",
-      "startMs": 21169,
-      "endMs": 21458
+      "startMs": 21599,
+      "endMs": 21848
     },
     {
       "word": "built",
-      "startMs": 21487,
-      "endMs": 21849
+      "startMs": 21873,
+      "endMs": 22184
     },
     {
       "word": "with",
-      "startMs": 21878,
-      "endMs": 22167
+      "startMs": 22209,
+      "endMs": 22458
     },
     {
       "word": "React",
-      "startMs": 22196,
-      "endMs": 22558
+      "startMs": 22483,
+      "endMs": 22794
     },
     {
       "word": "TypeScript",
-      "startMs": 22645,
-      "endMs": 23368
+      "startMs": 22869,
+      "endMs": 23491
     },
     {
       "word": "Vite",
-      "startMs": 23455,
-      "endMs": 23744
+      "startMs": 23566,
+      "endMs": 23815
     },
     {
       "word": "and",
-      "startMs": 23773,
-      "endMs": 23990
+      "startMs": 23840,
+      "endMs": 24027
     },
     {
       "word": "Tailwind",
-      "startMs": 24019,
-      "endMs": 24598
+      "startMs": 24052,
+      "endMs": 24549
     },
     {
       "word": "CSS.",
-      "startMs": 24627,
-      "endMs": 24843
+      "startMs": 24574,
+      "endMs": 24756
     },
     {
       "word": "Try",
-      "startMs": 25352,
-      "endMs": 25567
+      "startMs": 25316,
+      "endMs": 25554
     },
     {
       "word": "it",
-      "startMs": 25596,
-      "endMs": 25740
+      "startMs": 25586,
+      "endMs": 25744
     },
     {
       "word": "live",
-      "startMs": 25769,
-      "endMs": 26056
+      "startMs": 25776,
+      "endMs": 26093
     },
     {
       "word": "and",
-      "startMs": 26142,
-      "endMs": 26357
+      "startMs": 26188,
+      "endMs": 26426
     },
     {
       "word": "see",
-      "startMs": 26386,
-      "endMs": 26601
+      "startMs": 26458,
+      "endMs": 26696
     },
     {
       "word": "more",
-      "startMs": 26630,
-      "endMs": 26917
+      "startMs": 26728,
+      "endMs": 27045
     },
     {
       "word": "of",
-      "startMs": 26946,
-      "endMs": 27090
+      "startMs": 27077,
+      "endMs": 27235
     },
     {
       "word": "my",
-      "startMs": 27119,
-      "endMs": 27263
+      "startMs": 27267,
+      "endMs": 27425
     },
     {
       "word": "projects",
-      "startMs": 27292,
-      "endMs": 27866
+      "startMs": 27457,
+      "endMs": 28091
     },
     {
       "word": "at",
-      "startMs": 27895,
-      "endMs": 28039
+      "startMs": 28123,
+      "endMs": 28281
     },
     {
       "word": "m-abdullah.me.",
-      "startMs": 28068,
-      "endMs": 29000
+      "startMs": 28313,
+      "endMs": 29340
     }
   ]
 }

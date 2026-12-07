@@ -98,6 +98,8 @@ export interface VariantFallbackNotice {
   ttsUnavailable?: boolean;
   /** Set when the TTS failure was an HTTP 429 (quota): whether it is the daily quota and when it is back. */
   ttsQuota?: { daily: boolean; resetAt?: string };
+  /** Video skipped because the captions failed the sync-QA gate or the caption aligner could not run. */
+  syncQaFailed?: boolean;
 }
 
 /**
@@ -399,6 +401,24 @@ export function formatVariantFallbackMessage(
         `Repo: ${notice.repoFullName}`,
         'Posting cards/carousel instead of the video. No fallback voice was used and no money was spent.',
         ...formatTtsQuotaLines(notice, now),
+        `Reason: ${safeReason}`,
+        notice.runUrl ? `Run: ${notice.runUrl}` : null,
+      ]
+        .filter((line): line is string => Boolean(line))
+        .join('\n'),
+    );
+  }
+  if (notice.syncQaFailed) {
+    const lang = notice.failedLang.toUpperCase();
+    return clampTelegramText(
+      [
+        `[social-autopilot] Video skipped: captions out of sync (${notice.failedLang})`,
+        `Repo: ${notice.repoFullName}`,
+        `Posting cards/carousel instead of the ${lang} video, so no out-of-sync captions go out.`,
+        /aligner could not run/i.test(notice.reason)
+          ? 'Cause: the caption aligner (tools/align.py, faster-whisper) could not run in this job.'
+          : `Cause: the ${lang} captions failed the sync check after a full re-alignment, a sentence-by-sentence re-alignment and one new voice take.`,
+        `To get the ${lang} video: reject this run at the approval gate, then re-dispatch Announce (each try uses Gemini TTS requests).`,
         `Reason: ${safeReason}`,
         notice.runUrl ? `Run: ${notice.runUrl}` : null,
       ]

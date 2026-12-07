@@ -159,11 +159,28 @@ function createMockVideoFfmpegRunner(
     versionOutput?: string;
     onCall?: (args: readonly string[]) => void;
     failOnMatch?: string;
+    /** When set, tools/align.py "hears" this text (the last TTS input), evenly over 26 s. */
+    alignText?: { text: string };
+    /** The next N aligner calls "hear" nothing (forces the sync-QA ladder). */
+    alignFailures?: { remaining: number };
   } = {},
 ): CommandRunner {
   return vi.fn(async (_cmd, args) => {
     options.onCall?.(args);
     const joined = args.join(' ');
+    if (String(args[0] ?? '').endsWith('align.py') && !options.alignText) {
+      throw new Error('mock: caption aligner not available');
+    }
+    if (options.alignText && String(args[0] ?? '').endsWith('align.py')) {
+      if (options.alignFailures && options.alignFailures.remaining > 0) {
+        options.alignFailures.remaining -= 1;
+        return { stdout: JSON.stringify({ words: [], frameMs: 10, energyDb: [] }), stderr: '' };
+      }
+      const tokens = options.alignText.text.split(/\s+/).filter(Boolean);
+      const step = Math.floor(25_000 / Math.max(1, tokens.length));
+      const words = tokens.map((word, i) => ({ word, startMs: 300 + i * step, endMs: 300 + i * step + step - 20 }));
+      return { stdout: JSON.stringify({ engine: 'faster-whisper', model: 'small', runtimeMs: 1, words, frameMs: 10, energyDb: [] }), stderr: '' };
+    }
     if (options.failOnMatch && joined.includes(options.failOnMatch)) {
       throw new Error(`mock ffmpeg failure on ${options.failOnMatch}`);
     }
@@ -201,7 +218,7 @@ function makeMockTtsProvider(
   opts: {
     fail?: boolean;
     failMessage?: string;
-    onCall?: () => void;
+    onCall?: (req: { text: string }) => void;
     durationMs?: number;
   } = {},
 ): TtsProvider {
@@ -211,7 +228,7 @@ function makeMockTtsProvider(
     supportsRomanUrdu: false,
     isAvailable: async () => true,
     synthesize: vi.fn(async (req) => {
-      opts.onCall?.();
+      opts.onCall?.(req);
       if (opts.fail) {
         throw new Error(opts.failMessage ?? `${name} synthetic failure`);
       }
@@ -764,6 +781,7 @@ describe('Sequential multi-variant rendering, TTS cap, cache reuse & fallbacks (
 describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2 publish (src/run.ts)', () => {
   it('posts Wave 1 per LANG_PLAN, queues Wave 2 in posted.json, prevents same-run double-posting, and publishes Wave 2 after delay', async () => {
     const dir = await makeTempDir();
+    const alignText = { text: '' };
     const statePath = path.join(dir, 'state', 'posted.json');
     const draftsPath = path.join(dir, 'drafts.json');
     const cardsDir = path.join(dir, 'cards');
@@ -820,9 +838,9 @@ describe('End-to-end prepare -> approve-once Telegram/summary -> Wave 1 & Wave 2
       notifyFetchFn,
       providersByLang: {
         en: [makeMockTtsProvider('edge-tts', 'en-US-AndrewNeural')],
-        ur: [makeMockTtsProvider('gemini-tts', 'gemini-3.8-flash-tts:Charon')],
+        ur: [makeMockTtsProvider('gemini-tts', 'gemini-3.8-flash-tts:Charon', { onCall: (req) => (alignText.text = req.text) })],
       },
-      runCommand: createMockVideoFfmpegRunner(),
+      runCommand: createMockVideoFfmpegRunner({ alignText }),
       stepSummaryPath: summaryPath,
       logger: () => {},
     });
@@ -1511,5 +1529,104 @@ describe('G3: a failed shared live-site capture falls back to cards instead of f
     }
     expect(alerts).toHaveLength(2);
     expect(alerts[0]).toContain('falling back to carousel/cards');
+  });
+});
+
+describe('caption sync-QA ladder (decision 18): re-align, one new voice take, then cards', () => {
+  const baseInput = () => {
+    const copy = buildFallbackCopy({
+      name: 'autopilot-live-test',
+      description: 'test',
+      readme: 'README',
+      language: 'HTML',
+      topics: [],
+      homepageUrl: null,
+      repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+      brief: SAMPLE_BRIEF,
+    });
+    return {
+      repoName: 'autopilot-live-test',
+      repoOwner: 'WebDesigner786',
+      fullName: 'WebDesigner786/autopilot-live-test',
+      repoUrl: 'https://github.com/WebDesigner786/autopilot-live-test',
+      homepageUrl: null,
+      primaryLink: 'https://github.com/WebDesigner786/autopilot-live-test',
+      brief: SAMPLE_BRIEF,
+      copy,
+      xResolvedText: 'x',
+      languages: ['en'] as Array<'en' | 'ur'>,
+    };
+  };
+
+  it('full and sentence re-alignment fail, so ONE new voice take is made; it passes and the video is ready', async () => {
+    const dir = await makeTempDir();
+    const alignText = { text: '' };
+    const alignFailures = { remaining: 2 };
+    let ttsCalls = 0;
+    const alignCalls: string[][] = [];
+    const ttsBudget = new TtsCallBudget({ maxGeminiCalls: 1 });
+    const res = await renderLanguageVariants(baseInput(), {
+      mediaDir: path.join(dir, 'media'),
+      cardsDir: path.join(dir, 'cards'),
+      videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
+      skipCapture: true,
+      noAi: true,
+      forceTemplateVideo: true,
+      geminiOnlyTts: true,
+      captionAlign: 'aligner',
+      ttsBudget,
+      providersByLang: {
+        en: [makeMockTtsProvider('gemini-tts', 'Charon', { onCall: (req) => { ttsCalls += 1; alignText.text = req.text; } })],
+      },
+      runCommand: createMockVideoFfmpegRunner({
+        alignText,
+        alignFailures,
+        onCall: (args) => { if (String(args[0] ?? '').endsWith('align.py')) alignCalls.push([...args]); },
+      }),
+    });
+    expect(res.variants.en?.status).toBe('ready');
+    expect(ttsCalls).toBe(2); // the original take + exactly one new take
+    expect(alignCalls).toHaveLength(3); // full, sentence-by-sentence (--clips), then the new take
+    expect(alignCalls[1]).toContain('--clips');
+    expect(ttsBudget.geminiCalls).toBe(2);
+    expect(ttsBudget.grantSyncRetake('en')).toBe(false); // only one retake per language
+  });
+
+  it('when the new take also fails (or the aligner cannot run), the video is skipped, cards are posted and an alert is sent', async () => {
+    for (const mode of ['out-of-sync', 'aligner-unavailable'] as const) {
+      const dir = await makeTempDir();
+      const alignText = { text: '' };
+      let ttsCalls = 0;
+      const alerts: string[] = [];
+      const res = await renderLanguageVariants(baseInput(), {
+        mediaDir: path.join(dir, 'media'),
+        cardsDir: path.join(dir, 'cards'),
+        videoBaseUrl: 'https://webdesigner786.github.io/social-autopilot',
+        skipCapture: true,
+        noAi: true,
+        forceTemplateVideo: true,
+        geminiOnlyTts: true,
+        captionAlign: 'aligner',
+        providersByLang: {
+          en: [makeMockTtsProvider('gemini-tts', 'Charon', { onCall: (req) => { ttsCalls += 1; alignText.text = req.text; } })],
+        },
+        runCommand: createMockVideoFfmpegRunner(
+          mode === 'out-of-sync' ? { alignText, alignFailures: { remaining: 99 } } : { failOnMatch: 'align.py' },
+        ),
+        onVariantFallback: (alert) => {
+          alerts.push(formatVariantFallbackMessage(alert));
+        },
+      });
+      const v = res.variants.en!;
+      expect(v.status, mode).toBe('fallback');
+      expect(v.fallbackToCarousel).toBe(true);
+      expect(v.syncQaFailed).toBe(true);
+      expect(v.videos).toBeUndefined();
+      expect(ttsCalls, mode).toBe(mode === 'out-of-sync' ? 2 : 1); // no retake when the aligner cannot run
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toContain('Video skipped: captions out of sync (en)');
+      expect(alerts[0]).toContain(mode === 'out-of-sync' ? 'one new voice take' : 'aligner (tools/align.py, faster-whisper) could not run');
+      expect(alerts[0]).toContain('reject this run at the approval gate');
+    }
   });
 });

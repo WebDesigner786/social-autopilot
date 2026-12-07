@@ -144,6 +144,28 @@ jobs:
         if: ${{ inputs.dry_run != true && inputs.skip_capture != true }}
         run: npx playwright install --with-deps chromium
 
+      - name: Set up Python for the caption aligner
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/requirements-align.txt
+
+      - name: Restore the faster-whisper model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: faster-whisper-${{ vars.ALIGN_MODEL || 'small' }}-v1
+
+      # Decision 18: if this fails, the render skips that language's video and posts cards (Telegram alert).
+      - name: Install the caption aligner (faster-whisper, MIT) and warm the model
+        continue-on-error: true
+        run: |
+          python -m pip install -r tools/requirements-align.txt
+          python tools/align.py --check --model "${ALIGN_MODEL}"
+        env:
+          ALIGN_MODEL: ${{ vars.ALIGN_MODEL || 'small' }}
+
       - name: Render vertical, landscape, and 15s teaser videos
         run: |
           set -o pipefail
@@ -183,7 +205,9 @@ jobs:
           VOICE_PITCH: ${{ vars.VOICE_PITCH || '' }}
           GEMINI_TTS_MODEL: ${{ vars.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' }}
           GEMINI_TTS_VOICE: ${{ vars.GEMINI_TTS_VOICE || 'Charon' }}
-          CAPTION_ALIGN: ${{ vars.CAPTION_ALIGN || 'silencedetect' }}
+          CAPTION_ALIGN: ${{ vars.CAPTION_ALIGN || 'aligner' }}
+          ALIGN_PYTHON: python
+          ALIGN_MODEL: ${{ vars.ALIGN_MODEL || 'small' }}
           URDU_CAPTION_SCRIPT: ${{ vars.URDU_CAPTION_SCRIPT || 'auto' }}
           MAX_TTS_CALLS_PER_RUN: ${{ vars.MAX_TTS_CALLS_PER_RUN || '4' }}
           MAX_GEMINI_TTS_CALLS_PER_RUN: ${{ vars.MAX_GEMINI_TTS_CALLS_PER_RUN || '2' }}

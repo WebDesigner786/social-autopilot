@@ -17,6 +17,7 @@ DRY_RUN=false npm run video -- wasooli --lang all        # reuses approved voice
 npm run video:diagnose -- wasooli
 DRY_RUN=false npm run video:preview -- wasooli
 npm run models:check                                     # verifies Gemini text/fallback/TTS model IDs
+npm run sync:acceptance                                  # caption aligner vs offline reference on tests/fixtures/sync (no TTS)
 ```
 Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `auth:*`, `check:*`) are listed in `package.json`.
 
@@ -36,6 +37,7 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 ## Settled decisions (do not re-litigate; detail in docs/handoff.md section 5 and Appendix A section 5)
 1. Voice: Gemini TTS "Charon" for EN and UR. Published videos use Gemini only: if it fails or is no longer free,
    skip the video, post cards, Telegram alert, never spend money. Edge/Piper only for local experiments.
+   Caption timing comes from the aligner (decision 18), never from silencedetect.
 2. Template-fallback gate: 5 failed script validations (or the `MAX_GEMINI_SCRIPT_CALLS` cap, default 12 HTTP calls) mean
    `scriptSource='template'`, and then video and TTS are skipped unless `FORCE_TEMPLATE_VIDEO=true`. Attempts alternate
    primary / `GEMINI_FALLBACK_MODEL`; Urdu guard rejections are retried with feedback naming the exact tokens, code points and Unicode ranges.
@@ -47,7 +49,8 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 7. Mobile capture is 390×780 at DSF 1, then one lanczos upscale. Never make Playwright upscale.
 8. The outro is opaque, at least 2.25 s, with a fadeblack transition. The avatar is the GitHub profile photo, with the "MA" monogram only if fetching it fails.
 9. Cloud `video.yml`: 30-min timeout, `MAX_GEMINI_TTS_CALLS_PER_RUN` default 2, ffmpeg capability fail-fast,
-   diagnose/preview steps `continue-on-error`.
+   diagnose/preview steps `continue-on-error`. `video.yml` and `announce.yml` install the caption aligner
+   (`tools/requirements-align.txt`, pip + model cache); that step is `continue-on-error` (failure = cards, decision 18).
 10. Keep `RENDER_VIDEOS=false` until a cloud render is verified.
 11. Plan B scheduling: Wave 1 now, Wave 2 about 60 h later, window 19:00–21:30 Asia/Karachi, max 1 post per platform per day.
 12. Cards are deterministic (satori + resvg + sharp → JPEG). No AI images. No talking-head AI video.
@@ -64,12 +67,24 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 17. Live-URL gate (`src/live-url.ts`): a new, forced or backlog repo is announced only if its live URL returns HTTP 2xx (3 tries,
     15 s timeout). Otherwise: skipped, not recorded (re-checked next run), one Telegram note per repo per day (ledger
     `state/alerts.json`, saved with `state:commit --alerts-only`, which never sets the state-push lock).
+18. Caption sync (`src/caption-align.ts`, `src/caption-align-runner.ts`, `src/sync-qa.ts`, `tools/align.py`; runbook section 13):
+   published captions are timed by faster-whisper (MIT code and weights, `ALIGN_MODEL` default `small`) plus a monotonic
+   fuzzy DP alignment to the known script, interpolation between anchors over speech only, and onset snapping. Announce
+   always uses it (`CAPTION_ALIGN` is ignored there). silencedetect is never published (local experiments only). Sync-QA
+   gate: structural in the cloud (all words timed, monotonic, 40 ms-2.5 s words, >=50% heard, no unheard run >4 s,
+   <=10% of words in pauses); with a reference also median <=350 ms, p95 and every line start <=600 ms. Ladder: re-align
+   sentence by sentence -> one new voice take (+1 Gemini TTS call for that language, granted once; the variable is not
+   changed) -> skip that language's video, post cards (never the other video), Telegram "Video skipped: captions out of
+   sync". Aligner cannot run -> same skip, no retake. MMS (torchaudio, CC-BY-NC 4.0) is NON-COMMERCIAL: offline reference
+   only for `tests/fixtures/sync`, never in workflows or dependencies (a test enforces it). Acceptance (no TTS): the
+   aligner passes all 14 recorded videos vs the MMS reference; silencedetect fails 12 and passes 2.
 
 ## Gemini TTS free-tier budget (details: docs/runbook.md section 9a)
 - 10 requests per day on the free tier. Each video render uses at least one request per language (EN+UR = at least 2);
   retries (up to 3 per language), re-renders and previews use more.
 - The quota resets about 13:00 PKT (midnight US Pacific; about 12:00 PKT in US summer time).
 - On an announce day, run no preview or test render before the real Announce is dispatched.
+- A sync-QA failure (decision 18) costs one more request for that language (at most +2 for EN+UR).
 - On a 429 the pipeline skips that language's video, posts its cards/carousel, spends nothing and sends the Telegram alert
   "Video skipped: Gemini TTS unavailable", which says how long until the quota is back and that rejecting the run and
   re-dispatching Announce after the reset gets the video back.
@@ -90,3 +105,7 @@ nust-concordia-app's repo Website field is dead (Vercel DEPLOYMENT_NOT_FOUND); t
 **Next:** the user fixes that Website field, then a forced Announce dry-run preview of nust-concordia-app (user rejects the gate),
 the user approves the scripts, Claude pins them in `brand/approved-scripts/`, then the same for hooklabs-ai. The first real
 announcement waits for a new eligible repo (approval gate). See docs/handoff.md section 9 and docs/runbook.md.
+**2026-12-07 (caption sync, decision 18):** the aligner, sync-QA gate and failure ladder are built and tested offline but NOT yet
+run in the cloud. Run 47822363431 (forced Announce ab-hogi-parhai, silencedetect captions) was waiting at the gate; the user decides
+it. Next: the user says when to run a cloud test (it costs Gemini TTS requests only); check the aligner install step, the
+per-language align time and the sync-QA notes in the run log. Don't dispatch or approve anything before that.

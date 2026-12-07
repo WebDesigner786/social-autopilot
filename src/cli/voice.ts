@@ -7,6 +7,8 @@ import {
 } from '../brief.js';
 import {
   getBriefsDir,
+  getAlignModel,
+  getAlignPython,
   getCaptionAlignEnv,
   getFasterWhisperModel,
   getFfmpegPath,
@@ -478,6 +480,7 @@ async function main(): Promise<void> {
     explicitProviderMode: args.provider,
     pronunciationPath,
     captionAlign,
+    alignerOptions: { pythonBin: getAlignPython(), model: getAlignModel() },
     whisperOptions: {
       whisperBin: getWhisperBin(),
       whisperModelPath: getWhisperModelPath(),

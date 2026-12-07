@@ -181,6 +181,18 @@ export function getCaptionAlignEnv(env: NodeJS.ProcessEnv = process.env): string
   return raw ? raw : undefined;
 }
 
+/** Python binary for tools/align.py (decision 18). Default: python3 (python on Windows). */
+export function getAlignPython(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.ALIGN_PYTHON?.trim();
+  return raw ? raw : undefined;
+}
+
+/** faster-whisper model for tools/align.py. Default: small (measured on the 14 recorded videos). */
+export function getAlignModel(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.ALIGN_MODEL?.trim();
+  return raw ? raw : undefined;
+}
+
 export function getWhisperBin(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const raw = env.WHISPER_BIN?.trim();
   return raw ? raw : undefined;

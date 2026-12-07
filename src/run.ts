@@ -29,7 +29,8 @@ import {
 import {
   getBrandAvatarPath,
   getBriefsDir,
-  getCaptionAlignEnv,
+  getAlignModel,
+  getAlignPython,
   getCardsBranch,
   getCardsDir,
   getCardsRepo,
@@ -175,7 +176,6 @@ import {
 import {
   formatVoiceStartupCheck,
   inspectEffectiveVoiceSettings,
-  normalizeCaptionAlignMode,
   normalizeVoiceProviderMode,
   TtsCallBudget,
   type CommandRunner,
@@ -1314,7 +1314,9 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           voiceRate: getVoiceRate(env),
           voicePitch: getVoicePitch(env),
           pronunciationPath: getPronunciationPath(env),
-          captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv(env)),
+          // Decision 18: published videos always use the aligner + sync-QA gate (CAPTION_ALIGN is ignored here).
+          captionAlign: 'aligner',
+          alignerOptions: { pythonBin: getAlignPython(env), model: getAlignModel(env) },
           urduCaptionScriptMode: getUrduCaptionScriptMode(env),
           edgeOptions: {
             voiceOverride: getVoiceName(env),

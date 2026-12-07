@@ -85,6 +85,7 @@ Every message starts with `[social-autopilot]`.
 | **Duplicate prevented** | Facebook or Instagram already had a post with this caption (a lost record), so it was not posted again; it is now recorded as posted. | Nothing. Check why the record was lost (a `state-push-failed` Issue?). |
 | **Publish stopped by kill switch** | You approved a run while `AUTOPILOT_ENABLED` was not `true`; it stopped before posting. | Nothing. Resume (section 3) and re-run Announce if you still want the post. |
 | **Video skipped: Gemini TTS unavailable** | Gemini TTS failed or is not free; that language's video is skipped and its posts use cards instead. On a quota error (HTTP 429) the message also says how long until the quota is back and that rejecting and re-dispatching after that gets the video back. | Section 9a: approve (cards) or reject and re-dispatch after the reset. |
+| **Video skipped: captions out of sync** | That language's captions failed the sync check (section 13) after a full re-alignment, a sentence-by-sentence re-alignment and one new voice take, or the caption aligner could not run in the job. Its video is skipped and its posts use cards; the other language's video is never borrowed. | Approve (cards) or reject and re-dispatch Announce (costs Gemini TTS requests, section 9a). If it says the aligner could not run, check the "Install the caption aligner" step log. |
 | **⚠️ COPY FALLBACK** (inside Drafts ready) | Gemini could not write the captions; template captions are used. | Read them carefully before approving, or Reject and retry later. |
 
 If a message is missing entirely, Telegram may be down or the bot token was changed. Posting
@@ -249,6 +250,9 @@ other language's video and never uses the Edge/Piper voice. Edge/Piper remain on
 - **Every video render uses at least one request per language**: an Announce with EN and UR
   uses at least 2, and so does each Render Project Video run with `--lang all`. Retries use more
   (the voice step tries up to 3 times per language), and so does every re-render or preview.
+  If a language's captions fail the sync check (section 13), that language gets **one** new voice
+  take: +1 request, granted once per language on top of `MAX_GEMINI_TTS_CALLS_PER_RUN` (the
+  variable itself is unchanged). Worst case for EN+UR: 2 more requests.
 - **The quota resets about 13:00 PKT** (midnight US Pacific; about 12:00 PKT while the US is
   on summer time). Gemini's 429 message gives the exact wait ("Please retry in 20h10m19s").
 - **On an announce day, run no preview or test renders before the real Announce is dispatched.**
@@ -331,3 +335,45 @@ in between, it merges record by record (a successful post or a finished queue it
 - Approving does not post anything: both waves go into the queue inside 19:00-21:30 PKT. The queue re-checks the flag and moves a
   backlog post to the next day if a new repo was announced that day. Captions say "a project I built earlier".
 - To stop: set `BACKLOG_ENABLED=false` (queued backlog items then stay pending; cancel them with **cancel_queue_item** if needed).
+
+## 13. Caption sync (decision 18): aligner, sync check, failure ladder
+
+**Why:** in December 2026, 12 of 14 published videos had captions off by more than the limits (worst lines 2-9 s
+late or early). The old timing came from `ffmpeg silencedetect` pauses matched to sentences by count, which picks the
+wrong pause even when the counts match.
+
+**What runs now (every Announce render; `CAPTION_ALIGN` is ignored there):**
+1. `tools/align.py` runs faster-whisper (`ALIGN_MODEL`, default `small`, CPU int8) on the voiceover and returns the words
+   it heard with their times, plus a 10 ms loudness envelope. Code and weights are MIT-licensed.
+2. `src/caption-align.ts` matches those words to the known script with a monotonic fuzzy alignment (dynamic programming,
+   split/merged words allowed, Urdu script matched to Roman Urdu by consonant skeleton). Words not heard are spread
+   between matched anchors over speech only, never over a pause; word starts Whisper put inside a pause move forward to
+   the speech onset.
+3. `src/sync-qa.ts` gates the words viewers see. In the cloud there is no reference timing, so the gate is structural:
+   every word timed, times in order, every word 40 ms-2.5 s long, at least 50% of words heard by the aligner, no unheard
+   stretch longer than 4 s, at most 10% of words starting inside a pause. With a reference (the acceptance test) it also
+   checks median drift <= 350 ms, 95th percentile <= 600 ms and every on-screen line start <= 600 ms.
+4. **Failure ladder:** gate fails -> re-align sentence by sentence (`--clips`) -> still fails -> **one** new voice take
+   (+1 Gemini TTS request for that language) -> still fails -> that language's video is skipped, its posts use cards and
+   Telegram says "Video skipped: captions out of sync". If the aligner cannot run at all (install failed, model missing),
+   the video is skipped the same way (no new take).
+5. silencedetect is never used for published timing. It stays available only for local experiments
+   (`CAPTION_ALIGN=silencedetect npm run video -- ...`).
+
+**Workflow cost:** the jobs install `faster-whisper==1.2.1` (`tools/requirements-align.txt`, pip cache) and cache the model
+in `~/.cache/huggingface` (key `faster-whisper-<model>-v1`; first run downloads about 460 MB for `small`). Alignment
+takes about 20-90 s per language on a 4-thread laptop (runner time not yet measured). No secrets, no paid service.
+
+**What the cloud gate cannot do:** without a reference, the structural checks cannot measure drift directly. On the 14
+recorded videos they pass the aligner (no false failures) but would also have passed 13 of the 14 silencedetect timings.
+Accuracy comes from the method, which is measured offline: `npm test` (tests/caption-sync-acceptance.test.ts) and
+`npm run sync:acceptance` compare the aligner against a reference on `tests/fixtures/sync/` (14 recorded voiceovers,
+16 kHz Opus, scripts, recorded faster-whisper output, no TTS, no model needed).
+
+**The reference (MMS) is offline only.** The reference times in the fixtures were made once, locally, with torchaudio's
+MMS forced aligner. Its weights are CC-BY-NC 4.0 (non-commercial), so MMS is never used in a workflow, never in
+`package.json` or `tools/requirements-align.txt`, and never ships (a test enforces this).
+
+**Re-recording the fixtures after an aligner change (local, optional):**
+`python tools/align.py --audio tests/fixtures/sync/<id>/audio.opus --lang en|ur --model small > tests/fixtures/sync/<id>/recognized-small.json`,
+then `npm run sync:acceptance`.

@@ -602,7 +602,8 @@ describe('ffmpeg silencedetect anchoring, sync-check (>300ms drift), and optiona
   });
 
   it('supports optional CAPTION_ALIGN=whisper (mocked faster-whisper + whisper.cpp parser) and falls back cleanly', async () => {
-    expect(normalizeCaptionAlignMode(undefined)).toBe('silencedetect');
+    expect(normalizeCaptionAlignMode(undefined)).toBe('aligner'); // decision 18
+    expect(normalizeCaptionAlignMode('silencedetect')).toBe('silencedetect');
     expect(normalizeCaptionAlignMode('whisper')).toBe('whisper');
     expect(normalizeCaptionAlignMode('estimated')).toBe('estimated');
     expect(() => normalizeCaptionAlignMode('invalid')).toThrow(/Unsupported CAPTION_ALIGN/i);

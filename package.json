@@ -20,6 +20,7 @@
     "voice": "tsx src/cli/voice.ts",
     "voice:compare": "tsx src/cli/voice-compare.ts",
     "voice:sync-check": "tsx src/cli/voice-sync-check.ts",
+    "sync:acceptance": "tsx src/cli/sync-acceptance.ts",
     "video": "tsx src/cli/video.ts",
     "video:preview": "tsx src/cli/video-preview.ts",
     "video:diagnose": "tsx src/cli/video-diagnose.ts",

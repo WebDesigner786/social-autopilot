@@ -15,6 +15,8 @@ import { loadState } from '../state.js';
 import {
   getBrandAvatarPath,
   getBriefsDir,
+  getAlignModel,
+  getAlignPython,
   getCaptionAlignEnv,
   getCardsDir,
   getFasterWhisperModel,
@@ -492,6 +494,7 @@ async function main(): Promise<void> {
       explicitProviderMode: args.provider,
       pronunciationPath,
       captionAlign: normalizeCaptionAlignMode(getCaptionAlignEnv()),
+      alignerOptions: { pythonBin: getAlignPython(), model: getAlignModel() },
       whisperOptions: {
         whisperBin: getWhisperBin(),
         whisperModelPath: getWhisperModelPath(),

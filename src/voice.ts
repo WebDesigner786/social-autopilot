@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { EdgeTTS } from 'node-edge-tts';
 import { sanitizeRepoSlug } from './card.js';
+import { alignVoiceCaptions } from './caption-align-runner.js';
 import type { FetchLike } from './github.js';
 import {
   applyPronunciationDictionary,
@@ -162,7 +163,7 @@ export const GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.co
 export const VOICE_PROVIDER_MODES = ['auto', 'edge-tts', 'piper', 'gemini-tts'] as const;
 export type VoiceProviderMode = (typeof VOICE_PROVIDER_MODES)[number];
 export type TtsAudioFormat = 'mp3' | 'wav';
-export type TimingSource = 'provider' | 'silencedetect' | 'whisper' | 'estimated';
+export type TimingSource = 'provider' | 'silencedetect' | 'whisper' | 'aligner' | 'estimated';
 
 export const DEFAULT_TTS_RETRY_ATTEMPTS = 2;
 export const DEFAULT_TTS_RETRY_BASE_DELAY_MS = 1_000;
@@ -2510,10 +2511,12 @@ export const DEFAULT_MAX_GEMINI_TTS_CALLS_PER_RUN = 1;
  * Cache hits never consume budget; only non-cached provider calls increment counters.
  */
 export class TtsCallBudget {
-  readonly maxTotalCalls: number;
-  readonly maxGeminiCalls: number;
+  maxTotalCalls: number;
+  maxGeminiCalls: number;
   totalCalls = 0;
   geminiCalls = 0;
+  /** Languages that already used their one sync-QA retake (decision 18). */
+  readonly syncRetakes = new Set<string>();
 
   constructor(options: { maxTotalCalls?: number; maxGeminiCalls?: number } = {}) {
     this.maxTotalCalls = Math.max(1, Math.floor(options.maxTotalCalls ?? DEFAULT_MAX_TTS_CALLS_PER_RUN));
@@ -2521,6 +2524,19 @@ export class TtsCallBudget {
       1,
       Math.floor(options.maxGeminiCalls ?? DEFAULT_MAX_GEMINI_TTS_CALLS_PER_RUN),
     );
+  }
+
+  /**
+   * Decision 18: captions failed the sync-QA gate, so this language may make ONE new voice take.
+   * Adds exactly one call to the caps, at most once per language (on top of
+   * MAX_GEMINI_TTS_CALLS_PER_RUN, which is left unchanged). Returns false if already used.
+   */
+  grantSyncRetake(language: string): boolean {
+    if (this.syncRetakes.has(language)) return false;
+    this.syncRetakes.add(language);
+    this.maxTotalCalls += 1;
+    this.maxGeminiCalls += 1;
+    return true;
   }
 
   checkAndConsume(providerName: string): { allowed: true } | { allowed: false; reason: string } {
@@ -2614,6 +2630,8 @@ export interface GenerateRepoVoiceoverOptions {
   pronunciationPath?: string;
   pronunciationDictionary?: PronunciationDictionary;
   captionAlign?: CaptionAlignMode;
+  /** CAPTION_ALIGN=aligner: python binary and faster-whisper model for tools/align.py. */
+  alignerOptions?: { pythonBin?: string; model?: string };
   whisperOptions?: Partial<Omit<WhisperAlignOptions, 'language' | 'runCommand'>>;
   retryAttempts?: number;
   retryBaseDelayMs?: number;
@@ -3634,7 +3652,31 @@ export async function generateRepoVoiceover(
 
   // When the TTS provider did not return real word boundaries (e.g. Gemini TTS or Piper),
   // improve caption sync using Whisper (if CAPTION_ALIGN=whisper) or ffmpeg silencedetect (default).
-  if (synth.timingSource !== 'provider') {
+  let alignedUrduCaptionWords: WordTimestamp[] | undefined;
+  if (captionAlign === 'aligner' && synth.timingSource !== 'provider') {
+    // Decision 18: word timing from tools/align.py (faster-whisper) + the sync-QA gate.
+    // Throws SyncQaError (aligner unavailable / out of sync); never falls back to silencedetect.
+    const aligned = await alignVoiceCaptions({
+      audioPath: normalized.outputPath,
+      language: script.language,
+      ttsSpokenText,
+      shots: script.shots,
+      durationMs: finalDurationMs,
+      runner: {
+        runCommand,
+        pythonBin: options.alignerOptions?.pythonBin,
+        model: options.alignerOptions?.model,
+        ffmpegPath: options.ffmpegPath,
+      },
+      onInfo: options.onInfo,
+    });
+    captionWords = aligned.captionWords;
+    timedShots = aligned.timedShots;
+    alignedUrduCaptionWords = aligned.urduCaptionWords;
+    timingSource = 'aligner';
+    timingNote = aligned.note;
+    options.onInfo?.(timingNote);
+  } else if (synth.timingSource !== 'provider') {
     let alignedByWhisper = false;
 
     if (captionAlign === 'whisper') {
@@ -3771,7 +3813,7 @@ export async function generateRepoVoiceover(
   }
 
   const urduCaptionWords = isUrduVoiceLanguage(script.language)
-    ? buildUrduCaptionWordsFromTimedShots(timedShots)
+    ? (alignedUrduCaptionWords ?? buildUrduCaptionWordsFromTimedShots(timedShots))
     : undefined;
 
   const fallbackReasons = synth.fallbackReasons ?? [];

@@ -2,6 +2,7 @@ import { access, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { computeBriefHash, type ProjectBrief } from './brief.js';
+import { isSyncQaError } from './sync-qa.js';
 import { sanitizeRepoSlug } from './card.js';
 import type { GeneratedCopy } from './copy.js';
 import type { GeminiRetryOptions } from './gemini.js';
@@ -93,6 +94,8 @@ export interface VariantRenderArtifact {
   ttsUnavailable?: boolean;
   /** Gemini TTS answered HTTP 429: whether it is the daily quota and when it should be back. */
   ttsQuota?: { daily: boolean; resetAt?: string };
+  /** Captions failed the sync-QA gate (or the aligner could not run): video skipped, cards posted. */
+  syncQaFailed?: boolean;
   error?: string;
 }
 
@@ -106,6 +109,8 @@ export interface VariantFallbackAlert {
   ttsUnavailable?: boolean;
   /** Set when the TTS failure was an HTTP 429 (quota): when the quota should be back (ISO time). */
   ttsQuota?: { daily: boolean; resetAt?: string };
+  /** Video skipped because the captions failed the sync-QA gate or the aligner could not run. */
+  syncQaFailed?: boolean;
 }
 
 export function resolvePlatformCaptionForLang(
@@ -422,6 +427,8 @@ export interface RenderLanguageVariantsOptions {
   voicePitch?: string;
   pronunciationPath?: string;
   captionAlign?: CaptionAlignMode;
+  /** CAPTION_ALIGN=aligner: python binary and faster-whisper model for tools/align.py. */
+  alignerOptions?: { pythonBin?: string; model?: string };
   urduCaptionScriptMode?: 'auto' | 'urdu' | 'roman';
   edgeOptions?: EdgeTtsProviderOptions;
   piperOptions?: PiperTtsProviderOptions;
@@ -597,12 +604,13 @@ export async function renderLanguageVariants(
           continue;
         }
 
-        const voiceRes = await generateRepoVoiceover(input.repoName, scriptRes.script, {
+        const voiceTake = (forceThisTake: boolean) =>
+          generateRepoVoiceover(input.repoName, scriptRes.script, {
           mediaDir,
           variantSubdir: lang,
           ttsBudget,
           dryRun: options.dryRun,
-          forceVoice,
+          forceVoice: forceThisTake,
           briefHash,
           scriptSource: scriptRes.scriptSource,
           voice: options.voiceOverride,
@@ -616,6 +624,7 @@ export async function renderLanguageVariants(
           geminiOnly: options.geminiOnlyTts,
           pronunciationPath: options.pronunciationPath,
           captionAlign: options.captionAlign ?? 'silencedetect',
+          alignerOptions: options.alignerOptions,
           edgeOptions: options.edgeOptions,
           piperOptions: options.piperOptions,
           geminiOptions: options.geminiTtsOptions,
@@ -623,7 +632,17 @@ export async function renderLanguageVariants(
           runCommand: options.runCommand,
           onInfo: (msg) => options.onProgress?.(`[voice:${lang}] ${msg}`),
           onWarning: (msg) => options.onProgress?.(`[voice:${lang} warn] ${msg}`),
-        });
+          });
+        let voiceRes: Awaited<ReturnType<typeof voiceTake>>;
+        try {
+          voiceRes = await voiceTake(forceVoice);
+        } catch (error) {
+          // Decision 18 ladder: captions out of sync after full + sentence re-alignment -> one new voice take.
+          if (!isSyncQaError(error) || error.kind !== 'out-of-sync' || options.dryRun) throw error;
+          options.onProgress?.(`[variant:${lang}] ${error.message}; trying one new voice take.`);
+          if (!ttsBudget.grantSyncRetake(lang)) throw error;
+          voiceRes = await voiceTake(true);
+        }
 
         const script: NarrationScript = scriptRes.script;
         const voiceoverPath: string = voiceRes.audioPath;
@@ -725,6 +744,7 @@ export async function renderLanguageVariants(
         const reason = redactErrorMessage(error).slice(0, 260);
         options.onProgress?.(`[variant:${lang} error] ${reason}`);
         const ttsUnavailable = Boolean(options.geminiOnlyTts) && isTtsUnavailableError(error);
+        const syncQaFailed = isSyncQaError(error);
         // The full message (not the 260-char log excerpt) carries Gemini's "retry in 20h10m19s" hint.
         const quota = ttsUnavailable ? detectTtsQuota(redactErrorMessage(error)) : undefined;
         const ttsQuota = quota?.quotaExhausted
@@ -739,7 +759,12 @@ export async function renderLanguageVariants(
           captionsByPlatform,
           ...(ttsUnavailable ? { ttsUnavailable: true } : {}),
           ...(ttsQuota ? { ttsQuota } : {}),
-          error: ttsUnavailable ? `Gemini TTS unavailable; video skipped (${reason})` : reason,
+          ...(syncQaFailed ? { syncQaFailed: true } : {}),
+          error: ttsUnavailable
+            ? `Gemini TTS unavailable; video skipped (${reason})`
+            : syncQaFailed
+              ? `Captions out of sync; video skipped (${reason})`
+              : reason,
         };
       }
     }
@@ -752,11 +777,11 @@ export async function renderLanguageVariants(
       const otherLang = getAlternateVariantLang(lang);
       const otherEntry = variants[otherLang];
       // TTS unavailable: decided rule is "skip video, post cards" (no other-language video).
-      let fallbackVideos =
-        !entry.ttsUnavailable && otherEntry?.status === 'ready' ? otherEntry.videos : undefined;
+      const noBorrow = Boolean(entry.ttsUnavailable || entry.syncQaFailed);
+      let fallbackVideos = !noBorrow && otherEntry?.status === 'ready' ? otherEntry.videos : undefined;
 
       // Also check if the other language was already pre-rendered on disk from an earlier run
-      if (!fallbackVideos && !entry.ttsUnavailable) {
+      if (!fallbackVideos && !noBorrow) {
         const discoveredOther = await discoverVariantVideos(
           mediaDir,
           input.repoName,
@@ -791,6 +816,7 @@ export async function renderLanguageVariants(
           reason: entry.error ?? 'variant render failed',
           ...(entry.ttsUnavailable ? { ttsUnavailable: true } : {}),
           ...(entry.ttsQuota ? { ttsQuota: entry.ttsQuota } : {}),
+          ...(entry.syncQaFailed ? { syncQaFailed: true } : {}),
         };
         fallbackAlerts.push(alert);
         await options.onVariantFallback?.(alert);

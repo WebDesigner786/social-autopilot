@@ -32,7 +32,7 @@ export interface AdaptiveSilenceDetectResult {
   triedThresholds: Array<SilenceThreshold & { segmentCount: number }>;
 }
 
-export const CAPTION_ALIGN_MODES = ['silencedetect', 'whisper', 'estimated'] as const;
+export const CAPTION_ALIGN_MODES = ['aligner', 'silencedetect', 'whisper', 'estimated'] as const;
 export type CaptionAlignMode = (typeof CAPTION_ALIGN_MODES)[number];
 
 export interface SilenceInterval {
@@ -88,7 +88,11 @@ export interface CaptionSyncReport {
 
 export function normalizeCaptionAlignMode(raw: string | undefined): CaptionAlignMode {
   const cleaned = raw?.trim().toLowerCase();
-  if (!cleaned || cleaned === 'silencedetect' || cleaned === 'silence' || cleaned === 'ffmpeg') {
+  // Decision 18: the default is the faster-whisper aligner with the sync-QA gate.
+  if (!cleaned || cleaned === 'aligner' || cleaned === 'align' || cleaned === 'faster-whisper') {
+    return 'aligner';
+  }
+  if (cleaned === 'silencedetect' || cleaned === 'silence' || cleaned === 'ffmpeg') {
     return 'silencedetect';
   }
   if (cleaned === 'whisper') {
@@ -98,7 +102,7 @@ export function normalizeCaptionAlignMode(raw: string | undefined): CaptionAlign
     return 'estimated';
   }
   throw new Error(
-    `Unsupported CAPTION_ALIGN "${raw}". Supported values: silencedetect, whisper, estimated.`,
+    `Unsupported CAPTION_ALIGN "${raw}". Supported values: aligner (default), silencedetect, whisper, estimated.`,
   );
 }
 

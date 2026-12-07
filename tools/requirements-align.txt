@@ -1,0 +1,3 @@
+# Caption aligner (decision 18). MIT-licensed code and Whisper weights. Never add MMS/torchaudio here.
+faster-whisper==1.2.1
+numpy>=1.26

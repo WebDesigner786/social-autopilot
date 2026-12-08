@@ -1,79 +1,95 @@
 1
-00:00:00,000 --> 00:00:01,302
+00:00:00,000 --> 00:00:01,880
 kya notes ki tasdeeq mushkil
 
 2
-00:00:01,322 --> 00:00:01,751
-lagti hai?
+00:00:01,880 --> 00:00:02,220
+lagti
 
 3
-00:00:02,123 --> 00:00:02,392
-talba ko aksar yeh khadsha
+00:00:03,260 --> 00:00:03,300
+hai?
 
 4
-00:00:02,396 --> 00:00:02,580
-hota hai ke un ke
+00:00:03,300 --> 00:00:03,340
+talba
 
 5
-00:00:02,584 --> 00:00:02,872
-jawabat course ke mawaad se
+00:00:03,820 --> 00:00:05,060
+ko aksar yeh khadsha hota
 
 6
-00:00:02,876 --> 00:00:02,969
-hain ya nahin.
+00:00:05,060 --> 00:00:06,640
+hai ke un ke jawabat
 
 7
-00:00:03,737 --> 00:00:05,395
-isi liye Ab Hogi Parhai
+00:00:06,890 --> 00:00:08,350
+course ke mawaad se hain
 
 8
-00:00:05,427 --> 00:00:07,085
-mein aap apne course ke
+00:00:08,350 --> 00:00:08,720
+ya nahin.
 
 9
-00:00:07,117 --> 00:00:09,178
-mawaad aur slides upload kar
+00:00:08,720 --> 00:00:10,170
+isi liye
 
 10
-00:00:09,210 --> 00:00:09,971
-sakte hain.
+00:00:10,620 --> 00:00:11,640
+Ab Hogi Parhai mein
 
 11
-00:00:10,555 --> 00:00:14,118
-yeh aap ko durust safah
+00:00:12,200 --> 00:00:13,620
+aap apne course ke mawaad
 
 12
-00:00:14,187 --> 00:00:18,267
-ke hawalon ke sath jawabat
+00:00:13,630 --> 00:00:15,160
+aur slides upload kar sakte
 
 13
-00:00:18,336 --> 00:00:21,553
-aur quiz tayar kar ke
+00:00:15,160 --> 00:00:15,260
+hain.
 
 14
-00:00:21,622 --> 00:00:22,902
-deta hai.
+00:00:15,900 --> 00:00:17,460
+yeh aap ko durust safah
 
 15
-00:00:23,744 --> 00:00:26,311
-yeh project React TypeScript Vite
+00:00:17,560 --> 00:00:19,520
+ke hawalon ke sath jawabat
 
 16
-00:00:26,407 --> 00:00:28,208
-aur Tailwind CSS ki madad
+00:00:19,570 --> 00:00:20,820
+aur quiz tayar kar ke
 
 17
-00:00:28,240 --> 00:00:29,530
-se banaya gaya hai.
+00:00:20,820 --> 00:00:21,120
+deta hai.
 
 18
-00:00:29,917 --> 00:00:32,349
-mazeed tafseelat aur live project
+00:00:21,940 --> 00:00:24,240
+yeh project React TypeScript
 
 19
-00:00:32,381 --> 00:00:34,893
-dekhne ke liye m-abdullah.me visit
+00:00:24,690 --> 00:00:26,680
+Vite aur Tailwind CSS ki
 
 20
-00:00:34,925 --> 00:00:35,400
+00:00:26,680 --> 00:00:27,680
+madad se banaya gaya
+
+21
+00:00:28,360 --> 00:00:28,550
+hai.
+
+22
+00:00:28,550 --> 00:00:30,180
+mazeed tafseelat aur live project
+
+23
+00:00:30,180 --> 00:00:33,080
+dekhne ke liye m-abdullah.me visit
+
+24
+00:00:33,120 --> 00:00:33,360
 karein.

@@ -1,71 +1,91 @@
 1
-00:00:00,000 --> 00:00:01,297
+00:00:00,000 --> 00:00:01,200
 Is your AI study helper
 
 2
-00:00:01,322 --> 00:00:02,257
+00:00:01,200 --> 00:00:01,980
 making things up?
 
 3
-00:00:02,783 --> 00:00:04,926
+00:00:02,640 --> 00:00:04,160
 Many AI tools answer from
 
 4
-00:00:04,964 --> 00:00:07,371
-the whole internet not from
+00:00:04,160 --> 00:00:04,880
+the whole internet
 
 5
-00:00:07,409 --> 00:00:08,715
-your own course.
+00:00:05,220 --> 00:00:06,140
+not from your own course.
 
 6
-00:00:09,233 --> 00:00:10,238
+00:00:06,760 --> 00:00:08,020
 So I built Ab Hogi
 
 7
-00:00:10,262 --> 00:00:12,044
-Parhai a study workspace where
+00:00:08,020 --> 00:00:08,260
+Parhai
 
 8
-00:00:12,068 --> 00:00:13,669
-you upload your slides notes
+00:00:08,800 --> 00:00:10,160
+a study workspace where you
 
 9
-00:00:13,693 --> 00:00:15,052
-and past papers then ask
+00:00:10,160 --> 00:00:11,060
+upload your slides
 
 10
-00:00:15,076 --> 00:00:16,543
-questions and take quizzes
+00:00:11,380 --> 00:00:11,600
+notes
 
 11
-00:00:16,567 --> 00:00:18,362
-answered only from your material
+00:00:11,880 --> 00:00:12,540
+and past papers
 
 12
-00:00:18,435 --> 00:00:19,844
-with exact page citations.
+00:00:13,060 --> 00:00:14,500
+then ask questions and take
 
 13
-00:00:19,844 --> 00:00:21,312
-It even reads scanned PDFs
+00:00:14,500 --> 00:00:16,260
+quizzes answered only from your
 
 14
-00:00:21,387 --> 00:00:22,794
-and it's built with React
+00:00:16,260 --> 00:00:18,020
+material with exact page
 
 15
-00:00:22,869 --> 00:00:24,756
-TypeScript Vite and Tailwind CSS.
+00:00:18,020 --> 00:00:18,580
+citations.
 
 16
-00:00:25,316 --> 00:00:26,696
-Try it live and see
+00:00:19,200 --> 00:00:20,920
+It even reads scanned PDFs
 
 17
-00:00:26,728 --> 00:00:28,281
-more of my projects at
+00:00:21,300 --> 00:00:22,180
+and it's built with React
 
 18
-00:00:28,313 --> 00:00:29,340
+00:00:22,640 --> 00:00:23,020
+TypeScript
+
+19
+00:00:23,400 --> 00:00:23,620
+Vite
+
+20
+00:00:23,880 --> 00:00:24,660
+and Tailwind CSS.
+
+21
+00:00:25,530 --> 00:00:26,540
+Try it live and see
+
+22
+00:00:26,540 --> 00:00:27,660
+more of my projects at
+
+23
+00:00:27,790 --> 00:00:28,120
 m-abdullah.me.

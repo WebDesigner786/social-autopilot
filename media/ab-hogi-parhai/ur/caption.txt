@@ -9,34 +9,30 @@ Burned-in Caption Script Mode: urdu-script
 kya notes ki tasdeeq mushkil lagti hai? talba ko aksar yeh khadsha hota hai ke un ke jawabat course ke mawaad se hain ya nahin. isi liye Ab Hogi Parhai mein aap apne course ke mawaad aur slides upload kar sakte hain. yeh aap ko durust safah ke hawalon ke sath jawabat aur quiz tayar kar ke deta hai. yeh project React, TypeScript, Vite, aur Tailwind CSS ki madad se banaya gaya hai. mazeed tafseelat aur live project dekhne ke liye m-abdullah.me visit karein.
 
 === LINKEDIN Post Caption ===
-Maine Ab Hogi Parhai build kiya hai, ek aisa study workspace jahan aap apne course PDFs upload kar ke grounded Q&A aur quizzes hasil kar sakte hain.
+Maine Ab Hogi Parhai build kiya hai jo aik aisa study workspace hai jahan students apne course PDFs upload kar ke sirf apne materials se answers aur quizzes le sakte hain, woh bhi exact page citations ke sath.
 
-Aksar students ko yeh masla hota hai ke AI answers unke course material se match kar rahe hain ya nahi. Is app mein aap ke PDFs se exact page citations ke sath jawab milte hain. Scanning ke liye OCR, backend par Express aur Supabase pgvector, aur AI ke liye Gemini API istemal kiya hai.
+Is app mein React, TypeScript, Vite, Tailwind CSS, Express, Supabase, aur Gemini API use hue hain taake students apni slides aur notes se saheeh references hasil kar sakein.
 
-Live app dekhein: https://ab-hogiparhai.netlify.app
+https://ab-hogiparhai.netlify.app
 
 === FACEBOOK Post Caption ===
-Maine Ab Hogi Parhai build kiya hai, ek aisa study workspace jahan aap apne course PDFs upload kar ke grounded Q&A aur quizzes hasil kar sakte hain.
+Maine Ab Hogi Parhai build kiya hai jo aik aisa study workspace hai jahan students apne course PDFs upload kar ke sirf apne materials se answers aur quizzes le sakte hain, woh bhi exact page citations ke sath.
 
-Aksar students ko yeh masla hota hai ke AI answers unke course material se match kar rahe hain ya nahi. Is app mein aap ke PDFs se exact page citations ke sath jawab milte hain. Scanning ke liye OCR, backend par Express aur Supabase pgvector, aur AI ke liye Gemini API istemal kiya hai.
+Is app mein React, TypeScript, Vite, Tailwind CSS, Express, Supabase, aur Gemini API use hue hain taake students apni slides aur notes se saheeh references hasil kar sakein.
 
-Live app dekhein: https://ab-hogiparhai.netlify.app
+https://ab-hogiparhai.netlify.app
 
 === INSTAGRAM Post Caption ===
-Maine Ab Hogi Parhai build kiya hai, ek citation-backed study workspace jahan students apne course PDFs upload kar ke grounded Q&A aur quizzes tayar kar sakte hain.
+Maine Ab Hogi Parhai build kiya hai jahan students apne course PDFs upload kar ke exact page citations ke sath answers aur quizzes le sakte hain. Is project mein React, TypeScript, Vite, Tailwind CSS, Express, Supabase, aur Gemini API istemal hue hain. Link in bio check karein.
 
-Is tool mein browser text extraction, scanned pages ke liye OCR, aur Supabase pgvector istemal hua hai taake har jawab ke sath exact page citation mile.
-
-Live project dekhne ke liye link in bio check karein.
-
-#TypeScript #ReactJS #WebDevelopment #EdTech #FullStack #GeminiAPI #Supabase
+#React #TypeScript #TailwindCSS #Supabase #WebDevelopment #StudentTools
 
 === X Post Caption ===
-Maine Ab Hogi Parhai build kiya hai, ek aisa study workspace jahan aap apne course PDFs upload kar ke grounded Q&A aur quizzes hasil kar sakte hain. Aksar students ko yeh masla hota hai ke AI answers unke course material se match kar rahe... https://ab-hogiparhai.netlify.app
+Maine Ab Hogi Parhai build kiya hai jo aik aisa study workspace hai jahan students apne course PDFs upload kar ke sirf apne materials se answers aur quizzes le sakte hain, woh bhi exact page citations ke sath. Is app mein React, TypeScrip... https://ab-hogiparhai.netlify.app
 
 === YOUTUBE Post Caption ===
-Maine Ab Hogi Parhai build kiya hai, ek aisa study workspace jahan aap apne course PDFs upload kar ke grounded Q&A aur quizzes hasil kar sakte hain.
+Maine Ab Hogi Parhai build kiya hai jo aik aisa study workspace hai jahan students apne course PDFs upload kar ke sirf apne materials se answers aur quizzes le sakte hain, woh bhi exact page citations ke sath.
 
-Aksar students ko yeh masla hota hai ke AI answers unke course material se match kar rahe hain ya nahi. Is app mein aap ke PDFs se exact page citations ke sath jawab milte hain. Scanning ke liye OCR, backend par Express aur Supabase pgvector, aur AI ke liye Gemini API istemal kiya hai.
+Is app mein React, TypeScript, Vite, Tailwind CSS, Express, Supabase, aur Gemini API use hue hain taake students apni slides aur notes se saheeh references hasil kar sakein.
 
-Live app dekhein: https://ab-hogiparhai.netlify.app
+https://ab-hogiparhai.netlify.app

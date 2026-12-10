@@ -1,0 +1,71 @@
+name: Gate Watchdog
+
+# An Announce run waiting at the `production` approval gate blocks every later Announce
+# (shared concurrency group). This hourly job reminds the owner on Telegram after
+# GATE_REMIND_HOURS (default 6, then every GATE_REPEAT_HOURS = 12) and cancels the run after
+# GATE_CANCEL_HOURS (default 72). It never approves and never posts; a cancelled run posts
+# nothing. Runs even while AUTOPILOT_ENABLED is off (like cancel-queue-item), because a
+# stuck gate blocks the queue either way.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Log what would happen without sending or cancelling'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: social-autopilot-gate-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Note the kill switch (the watchdog runs either way)
+        env:
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+        run: echo "AUTOPILOT_ENABLED='${AUTOPILOT_ENABLED:-<unset>}'. The watchdog only reminds or cancels; it never posts, so it runs even when paused."
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Remind or cancel stale approvals
+        run: npm run gate:watch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GATE_REMIND_HOURS: ${{ vars.GATE_REMIND_HOURS }}
+          GATE_REPEAT_HOURS: ${{ vars.GATE_REPEAT_HOURS }}
+          GATE_CANCEL_HOURS: ${{ vars.GATE_CANCEL_HOURS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.dry_run) || 'false' }}
+
+      - name: Report workflow failure
+        if: ${{ failure() }}
+        run: npm run report:failure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_JOB: watch
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

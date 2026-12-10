@@ -43,6 +43,7 @@
     "check:linkedin-token": "tsx src/cli/check-linkedin-token.ts",
     "auth:meta": "tsx scripts/meta-token.ts",
     "check:meta-token": "tsx src/cli/check-meta-token.ts",
+    "gate:watch": "tsx src/cli/gate-watch.ts",
     "report:failure": "tsx src/cli/report-failure.ts"
   },
   "devDependencies": {

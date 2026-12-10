@@ -91,6 +91,10 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
    link must return HTTP 200 (3 tries) or it is dropped and Telegram says "Case-study link dropped"; never a dead link.
    Retention pruning also removes dead media links from project files. Tests stub www.m-abdullah.me/projects/* (tests/setup-network.ts).
 
+20. Gate watchdog (`src/gate-watch.ts`, `.github/workflows/gate-watch.yml`, runbook 15): a run waiting at the `production`
+   gate blocks every later Announce (shared concurrency group). Hourly: Telegram reminder after 6 h then every 12 h; cancel
+   after 72 h (nothing posted, repo stays eligible). Never approves or rejects. Variables GATE_REMIND/REPEAT/CANCEL_HOURS.
+
 ## Gemini TTS free-tier budget (details: docs/runbook.md section 9a)
 - 10 requests per day on the free tier. Each video render uses at least one request per language (EN+UR = at least 2);
   retries (up to 3 per language), re-renders and previews use more.
@@ -121,6 +125,8 @@ announcement waits for a new eligible repo (approval gate). See docs/handoff.md 
 run in the cloud. Run 47822363431 (forced Announce ab-hogi-parhai, silencedetect captions) was waiting at the gate; the user decides
 it. Next: the user says when to run a cloud test (it costs Gemini TTS requests only); check the aligner install step, the
 per-language align time and the sync-QA notes in the run log. Don't dispatch or approve anything before that.
+**2026-12-10 (decision 20):** gate watchdog added after run 48113425715 (ab-hogi-parhai) waited two days at the gate and
+blocked every scheduled Announce. Work now also happens from the AI-Office session (clone at D:\AI-Office\products\social-autopilot).
 **2026-12-08 (decision 19):** case-study links + project feed built and tested offline; not run in the cloud. Live check today:
 /projects/{ab-hogi-parhai,nust-concordia,hooklabs-ai,wasooli} return 200 (hand-written); a new slug returns 404 until its feed file
 exists AND the portfolio deploy reads the feed (the portfolio's feat/project-feed branch must be live), otherwise links are dropped.

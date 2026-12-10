@@ -422,3 +422,23 @@ with the live/source link only, plus the Telegram note "Case-study link dropped"
 not read the feed yet (the portfolio's project-feed change must be deployed), or the "Publish the project feed" step failed
 (read its log). The portfolio caches a missing page for about 60 s, so a check right after publishing can still see 404;
 the 3 tries cover about 30 s.
+
+## 15. Stale approvals: the gate watchdog (decision 20)
+**Why:** an Announce run waiting at the `production` gate holds the `social-autopilot-announce` concurrency group. Every
+later Announce sits "pending" and GitHub replaces older pending runs, so a forgotten approval blocks all announcements
+(2026-12-08 to 2026-12-10: run 48113425715 waited two days; scheduled runs 48118295618 and 48217729053 were cancelled
+by GitHub while pending).
+
+**What runs:** `.github/workflows/gate-watch.yml`, hourly at :23 and on dispatch (dispatch defaults to dry run),
+`npm run gate:watch` (`src/gate-watch.ts`). Permissions: `actions: write` (cancel) and `issues: write` (failure report);
+no platform secrets, no environment. It runs even when `AUTOPILOT_ENABLED` is off, because it never posts.
+- After `GATE_REMIND_HOURS` (default 6) of waiting, and then every `GATE_REPEAT_HOURS` (12): Telegram
+  "[social-autopilot] Approval waiting" with the run link.
+- After `GATE_CANCEL_HOURS` (72): the run is cancelled (nothing is posted) and Telegram says
+  "Unapproved announcement cancelled". The repo stays eligible; the next Announce renders fresh media.
+- If cancelling fails: Telegram "Could not cancel a stale approval" and the job fails (failure report).
+- Waiting time is measured from the gated job's `created_at`, not the run start.
+- It never approves or rejects a deployment (a test checks that it calls no review endpoint).
+
+**Tune:** repo variables `GATE_REMIND_HOURS`, `GATE_REPEAT_HOURS`, `GATE_CANCEL_HOURS` (positive numbers; a cancel time at or
+below the first reminder is raised so at least one reminder is sent).

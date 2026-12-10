@@ -21,7 +21,47 @@
   },
   "1367176806": {
     "name": "ab-hogi-parhai",
-    "announcedAt": "2026-11-28T16:34:37.428Z"
+    "announcedAt": "2026-12-10T12:36:54.214Z",
+    "baselineAt": "2026-11-28T16:34:37.428Z",
+    "platforms": {
+      "linkedin": "ok",
+      "facebook": "ok",
+      "instagram": "ok"
+    },
+    "formats": {
+      "linkedin": {
+        "video:en": "ok"
+      },
+      "facebook": {
+        "video:ur": "ok"
+      },
+      "instagram": {
+        "video:ur": "ok"
+      }
+    },
+    "queue": [
+      {
+        "platform": "linkedin",
+        "lang": "ur",
+        "notBefore": "2026-12-13T14:09:00.000Z",
+        "queuedAt": "2026-12-10T12:36:54.214Z",
+        "wave": 2
+      },
+      {
+        "platform": "facebook",
+        "lang": "en",
+        "notBefore": "2026-12-13T14:10:00.000Z",
+        "queuedAt": "2026-12-10T12:36:54.214Z",
+        "wave": 2
+      },
+      {
+        "platform": "instagram",
+        "lang": "en",
+        "notBefore": "2026-12-13T14:10:00.000Z",
+        "queuedAt": "2026-12-10T12:36:54.214Z",
+        "wave": 2
+      }
+    ]
   },
   "1369392738": {
     "name": "my-portfolio",

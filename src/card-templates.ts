@@ -2681,7 +2681,9 @@ export function buildCarouselSlideElement(ctx: CarouselRenderContext): SatoriEle
               display: 'flex',
               flexDirection: 'row',
               alignItems: 'center',
-              width: '100%',
+              // Stretch to the column instead of width: '100%': satori adds padding and border
+              // outside a 100% width, which pushed each row ~57 px past the right margin.
+              alignSelf: 'stretch',
               padding: '24px 28px',
               borderRadius: 22,
               backgroundColor: idx === 0 ? palette.surfaceElevated : palette.surface,

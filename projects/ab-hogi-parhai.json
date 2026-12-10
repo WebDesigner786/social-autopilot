@@ -1,0 +1,40 @@
+{
+  "slug": "ab-hogi-parhai",
+  "displayName": "Ab Hogi Parhai",
+  "tagline": "Citation-backed study workspace for course PDFs, Q&A, and quizzes.",
+  "summary": "Ab Hogi Parhai is a study workspace where students upload their course PDFs and get answers and quizzes only from their own material, with exact page citations. Upload course PDFs, extract text with browser tools and OCR, and run grounded Q&A and quizzes backed by page-level citations using vector search.",
+  "features": [
+    "Upload your slides, notes and past papers as PDFs, including scanned pages.",
+    "Ask questions and get answers with exact page citations, only from your own PDFs.",
+    "Take quizzes of up to 10 questions, each linked to the page it came from.",
+    "Sign in with Google; each student only sees their own courses and files."
+  ],
+  "stack": [
+    "React",
+    "TypeScript",
+    "Vite",
+    "Tailwind CSS",
+    "Express",
+    "Supabase",
+    "Gemini API"
+  ],
+  "liveUrl": "https://ab-hogiparhai.netlify.app/",
+  "sourceUrl": "https://github.com/itxmeabdullah/abhogiparhai",
+  "announcedAt": "2026-12-10T12:35:51.788Z",
+  "media": {
+    "en": {
+      "vertical": "https://media.m-abdullah.me/media/ab-hogi-parhai/en/vertical.5f2afaedea94.mp4",
+      "landscape": "https://media.m-abdullah.me/media/ab-hogi-parhai/en/landscape.e691405bb4ea.mp4",
+      "teaser": "https://media.m-abdullah.me/media/ab-hogi-parhai/en/teaser-15s.3a7bf89a7610.mp4"
+    },
+    "ur": {
+      "vertical": "https://media.m-abdullah.me/media/ab-hogi-parhai/ur/vertical.aa2d37c2019d.mp4",
+      "landscape": "https://media.m-abdullah.me/media/ab-hogi-parhai/ur/landscape.da317a071c5a.mp4",
+      "teaser": "https://media.m-abdullah.me/media/ab-hogi-parhai/ur/teaser-15s.0d7ee36e3074.mp4"
+    }
+  },
+  "cards": {
+    "portrait": "https://media.m-abdullah.me/cards/ab-hogi-parhai/portrait.742dfde3d7e4.jpg",
+    "landscape": "https://media.m-abdullah.me/cards/ab-hogi-parhai/landscape.2db42fe2deac.jpg"
+  }
+}

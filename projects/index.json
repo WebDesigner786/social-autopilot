@@ -1,0 +1,12 @@
+{
+  "projects": [
+    {
+      "slug": "ab-hogi-parhai",
+      "displayName": "Ab Hogi Parhai",
+      "tagline": "Citation-backed study workspace for course PDFs, Q&A, and quizzes.",
+      "announcedAt": "2026-12-10T12:35:51.788Z",
+      "liveUrl": "https://ab-hogiparhai.netlify.app/",
+      "sourceUrl": "https://github.com/itxmeabdullah/abhogiparhai"
+    }
+  ]
+}

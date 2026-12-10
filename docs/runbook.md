@@ -442,3 +442,22 @@ no platform secrets, no environment. It runs even when `AUTOPILOT_ENABLED` is of
 
 **Tune:** repo variables `GATE_REMIND_HOURS`, `GATE_REPEAT_HOURS`, `GATE_CANCEL_HOURS` (positive numbers; a cancel time at or
 below the first reminder is raised so at least one reminder is sent).
+
+## 16. YouTube Shorts setup (owner-only steps; `npm run auth:youtube`)
+The publisher (`src/platforms/youtube.ts`) uploads the vertical video as a Short. It needs three secrets, which only the
+owner can create (Google sign-in and consent are human steps).
+1. **Channel:** sign in to youtube.com with the account that should own the channel and create the channel there.
+2. **Google Cloud project** (console.cloud.google.com, same account): create a project, enable **YouTube Data API v3**.
+3. **OAuth consent screen:** User type External; app name e.g. "social-autopilot"; your email as support and developer
+   contact; add yourself as a test user; then **Publish app** (status "In production"). In "Testing" status Google expires
+   refresh tokens after 7 days. An unverified app shows a warning screen to you only; continue as the owner.
+4. **Credentials:** Create credentials, OAuth client ID, type **Desktop app**. Keep the window open.
+5. In **your own PowerShell window** (not an AI session): `cd D:\social-autopilot\social-autopilot` then
+   `npm run auth:youtube`. Paste the Client ID and secret (the secret is hidden), sign in, pick the channel, allow access,
+   check the channel name it prints, answer `yes`. It saves YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and
+   YOUTUBE_REFRESH_TOKEN straight into GitHub secrets (needs `gh` signed in). Nothing is printed or saved on disk.
+6. Turn it on: repo variable `ENABLE_YOUTUBE=true` (repo level, never in the production environment).
+
+**Private until audited:** Google locks uploads from unaudited API projects to `private`. Until the YouTube API Services
+audit passes (then set `YOUTUBE_API_AUDITED=true` and `YOUTUBE_PRIVACY_STATUS=public`), each Short arrives private: open
+YouTube Studio and switch it to Public by hand (10 seconds). `LANG_PLAN` sends YouTube the Urdu video by default.

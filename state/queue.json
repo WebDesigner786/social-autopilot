@@ -227,8 +227,8 @@
       "language": "ur",
       "format": "video",
       "dueAt": "2026-12-13T14:09:00.000Z",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "createdAt": "2026-12-10T12:36:54.214Z",
       "wave": 2,
       "wave1Language": "en",
@@ -268,7 +268,9 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/ur/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/ab-hogi-parhai/ur/landscape.da317a071c5a.mp4",
       "landscapeVideoDurationSec": 36.26,
-      "landscapeVideoBytes": 3238273
+      "landscapeVideoBytes": 3238273,
+      "completedAt": "2026-12-13T14:09:49.228Z",
+      "postUrl": "https://www.linkedin.com/feed/update/urn%3Ali%3AugcPost%3A7537881524394930176/"
     },
     {
       "id": "ab-hogi-parhai-facebook-en-w2-327ff8",
@@ -320,7 +322,8 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/ab-hogi-parhai/en/landscape.e691405bb4ea.mp4",
       "landscapeVideoDurationSec": 32,
-      "landscapeVideoBytes": 2997946
+      "landscapeVideoBytes": 2997946,
+      "preAlertSentAt": "2026-12-13T14:09:49.228Z"
     },
     {
       "id": "ab-hogi-parhai-instagram-en-w2-5e4869",
@@ -372,7 +375,8 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/ab-hogi-parhai/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/ab-hogi-parhai/en/landscape.e691405bb4ea.mp4",
       "landscapeVideoDurationSec": 32,
-      "landscapeVideoBytes": 2997946
+      "landscapeVideoBytes": 2997946,
+      "preAlertSentAt": "2026-12-13T14:09:49.228Z"
     }
   ]
 }

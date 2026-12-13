@@ -34,28 +34,14 @@
         "video:ur": "ok"
       },
       "facebook": {
-        "video:ur": "ok"
+        "video:ur": "ok",
+        "video:en": "ok"
       },
       "instagram": {
-        "video:ur": "ok"
+        "video:ur": "ok",
+        "video:en": "ok"
       }
-    },
-    "queue": [
-      {
-        "platform": "facebook",
-        "lang": "en",
-        "notBefore": "2026-12-13T14:10:00.000Z",
-        "queuedAt": "2026-12-10T12:36:54.214Z",
-        "wave": 2
-      },
-      {
-        "platform": "instagram",
-        "lang": "en",
-        "notBefore": "2026-12-13T14:10:00.000Z",
-        "queuedAt": "2026-12-10T12:36:54.214Z",
-        "wave": 2
-      }
-    ]
+    }
   },
   "1369392738": {
     "name": "my-portfolio",

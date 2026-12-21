@@ -2,6 +2,8 @@ import { getGitHubToken, getGitHubUsername, getStateFilePath, isDryRun, loadDotE
 import { detectCandidates } from '../github.js';
 import { checkLiveUrl } from '../live-url.js';
 import { loadState } from '../state.js';
+import { appendFile } from 'node:fs/promises';
+import { formatSkipReport, skipDigestLine, type SkippedRepo } from '../skip-report.js';
 
 async function main(): Promise<void> {
   loadDotEnv();
@@ -22,10 +24,12 @@ async function main(): Promise<void> {
     );
   }
 
+  const skipped: SkippedRepo[] = [];
   const found = await detectCandidates({
     username,
     token,
     postedState,
+    onSkip: (s) => skipped.push(s),
   });
   // Live-URL gate (same rule as Announce): a repo whose live URL does not load is not a candidate yet.
   const candidates = [];
@@ -36,7 +40,18 @@ async function main(): Promise<void> {
     }
     const r = await checkLiveUrl(c.liveUrl);
     if (r.ok) candidates.push(c);
-    else console.error(`[live-url] "${c.fullName}": ${c.liveUrl} is not loading (${r.detail}); not a candidate this run.`);
+    else {
+      console.error(`[live-url] "${c.fullName}": ${c.liveUrl} is not loading (${r.detail}); not a candidate this run.`);
+      skipped.push({ fullName: c.fullName, reasons: [`live URL ${c.liveUrl} is not loading (${r.detail ?? 'not 2xx'})`], kinds: ['url-down'] });
+    }
+  }
+
+  // Informational only: why public repos were not announced. Never changes what is posted.
+  const report = formatSkipReport(skipped);
+  if (report) {
+    console.error(skipDigestLine(skipped));
+    const summaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
+    if (summaryPath) await appendFile(summaryPath, `\n${report}\n`, 'utf8').catch(() => undefined);
   }
 
   console.error(`Detected ${candidates.length} new eligible candidate(s) for "${username}".`);

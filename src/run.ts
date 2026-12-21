@@ -85,6 +85,7 @@ import {
   resolveLiveUrl,
   type FetchLike,
 } from './github.js';
+import { formatSkipReport, skipDigestLine, type SkippedRepo } from './skip-report.js';
 import {
   addHoursIso,
   DEFAULT_SECOND_WAVE_PLATFORMS,
@@ -1028,6 +1029,7 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
   const existingQueueFile = await loadQueue(queuePath);
 
   let target: SelectedRepoTarget | null = null;
+  const skippedRepos: SkippedRepo[] = [];
   const forcedRepo = options.forcedRepo?.trim() || null;
   const skipRepos = options.skipRepos ?? loadSkipRepos({ env });
 
@@ -1116,7 +1118,14 @@ export async function runPrepare(options: PrepareOptions): Promise<PrepareResult
           fetchFn: options.fetchFn,
           skipRepos,
           logger: log,
+          onSkip: (s) => skippedRepos.push(s),
         });
+        // Informational only: tell the owner why public repos were left out (changes nothing about posting).
+        const skipReport = formatSkipReport(skippedRepos);
+        if (skipReport) {
+          log(skipDigestLine(skippedRepos));
+          await appendStepSummary(skipReport, options.stepSummaryPath).catch(() => undefined);
+        }
         let firstCandidate: (typeof candidates)[number] | undefined;
         for (const c of candidates) {
           if (await liveUrlLoads(c.fullName, c.name, c.liveUrl)) {

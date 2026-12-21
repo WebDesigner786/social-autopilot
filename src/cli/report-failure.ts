@@ -1,4 +1,5 @@
 import { getGitHubToken, loadDotEnv } from '../env.js';
+import { fetchFailureDetails } from '../failure-details.js';
 import { reportWorkflowFailureIssue } from '../failure-issue.js';
 import { fetchRunApprovals, formatGateRejectedMessage, isGateRejected } from '../gate-rejection.js';
 import { buildGitHubActionsRunUrl, notifyFailed, sendTelegramMessage } from '../notify.js';
@@ -32,6 +33,9 @@ async function main(): Promise<void> {
   }
 
   if (repository && githubToken) {
+    const extra = runId
+      ? await fetchFailureDetails({ repository, runId, token: githubToken, failedJob: job, env: process.env })
+      : {};
     const issueResult = await reportWorkflowFailureIssue({
       repository,
       githubToken,
@@ -43,6 +47,7 @@ async function main(): Promise<void> {
         runUrl,
         timestampIso,
         summary,
+        ...extra,
       },
       env: process.env,
     });

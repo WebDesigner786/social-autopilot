@@ -140,6 +140,7 @@ describe('per-platform idempotency helpers', () => {
     expect(initial['42']).toEqual({
       name: 'cool-app',
       announcedAt: '2026-11-28T10:00:00.000Z',
+      postedAt: { linkedin: '2026-11-28T10:00:00.000Z' },
       platforms: { linkedin: 'ok', facebook: 'failed: rate limited' },
     });
 
@@ -154,6 +155,7 @@ describe('per-platform idempotency helpers', () => {
     expect(retried['42']).toEqual({
       name: 'cool-app',
       announcedAt: '2026-11-28T10:00:00.000Z',
+      postedAt: { linkedin: '2026-11-28T10:00:00.000Z', facebook: '2026-11-28T16:00:00.000Z' },
       platforms: { linkedin: 'ok', facebook: 'ok' },
     });
   });

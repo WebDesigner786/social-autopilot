@@ -2,6 +2,7 @@ import { formatSkipLog, isRepoSkipped, loadSkipRepos, type SkipRepoList } from '
 import { DEFAULT_GITHUB_USERNAME } from './env.js';
 import { redactText } from './redact.js';
 import type { PostedState } from './state.js';
+import { countReadmeMedia, skipKindsFromReasons, type SkippedRepo } from './skip-report.js';
 
 export const GITHUB_API_BASE = 'https://api.github.com';
 export const MIN_README_LENGTH = 300;
@@ -117,6 +118,8 @@ export interface DetectCandidatesOptions extends FetchReposOptions {
   /** Permanent skip list (default: brand/skip-repos.json + SKIP_REPOS) */
   skipRepos?: SkipRepoList;
   logger?: (message: string) => void;
+  /** Informational only: called for each public repo that was left out and why (never changes selection). */
+  onSkip?: (skipped: SkippedRepo) => void;
 }
 
 function cleanUrlForDisplay(url: URL): string {
@@ -666,10 +669,15 @@ export async function detectCandidates(options: DetectCandidatesOptions): Promis
     }
 
     // Never fetch READMEs for private, forked, or archived repos without the announce override.
-    if (repo.private || repo.fork) {
+    if (repo.private) {
+      continue;
+    }
+    if (repo.fork) {
+      options.onSkip?.({ fullName: repo.full_name, reasons: ['repository is a fork'], kinds: ['fork'] });
       continue;
     }
     if (repo.archived && !hasAnnounceTopic(repo.topics)) {
+      options.onSkip?.({ fullName: repo.full_name, reasons: ['repository is archived'], kinds: ['archived'] });
       continue;
     }
 
@@ -682,6 +690,9 @@ export async function detectCandidates(options: DetectCandidatesOptions): Promis
     const evaluation = evaluateRepoEligibility(repo, readme);
     if (evaluation.eligible) {
       candidates.push(toRepoCandidate(repo, evaluation));
+    } else {
+      const reasons = evaluation.rejectionReasons ?? [];
+      options.onSkip?.({ fullName: repo.full_name, reasons, kinds: skipKindsFromReasons(reasons), readmeMedia: countReadmeMedia(readme) });
     }
   }
 

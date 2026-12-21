@@ -5,7 +5,7 @@
   "type": "module",
   "description": "GitHub Actions automation that detects new public GitHub repos for WebDesigner786 and announces them across social platforms.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

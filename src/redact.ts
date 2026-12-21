@@ -30,6 +30,12 @@ const REDACTION_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }
       /([?&](?:access_token|input_token|fb_exchange_token|client_secret|key|api_key|token|auth)=)[^&\s"'<>]+/gi,
     replacement: '$1[REDACTED]',
   },
+  // Sensitive JSON fields, e.g. {"access_token":"..."} in an API error body (QA 2026-12-22)
+  {
+    pattern:
+      /("(?:access_token|refresh_token|id_token|client_secret|api_key|token)"\s*:\s*")[^"]*"/gi,
+    replacement: '$1[REDACTED]"',
+  },
   // Common provider token prefixes (GitHub, Google AI, Meta)
   {
     pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{16,}\b/g,

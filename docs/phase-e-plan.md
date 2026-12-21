@@ -37,7 +37,14 @@ Facts this plan builds on:
 - Scheduling new wave-2 items already avoids days that hold a queued or wave-1 post
   (`buildScheduledQueueItems` with `extraOccupiedSlots`), so only these two run-time checks are missing.
 
-**Required fix (not implemented yet):**
+**Status 2026-12-22 (kaizen/2026-12-22): half 2 is done, half 1 is still open.**
+`state/posted.json` records a per-platform `postedAt` (first success), and `processQueue` counts direct wave-1 posts
+(`countStatePostsOnDay`, `src/queue.ts`); records written before the field fall back to `announcedAt`, nothing is migrated or
+rewritten. A due queue item on a platform that already had a direct post today slides to the next window slot. The gap test in
+`tests/forced-baseline.test.ts` now expects the slide. Still open: item 1 below (an Announce wave 1 does not look at queue items
+already done or due today); it changes what an approved Announce posts, so it stays a Boss decision before `BACKLOG_ENABLED=true`.
+
+**Required fix:**
 
 1. Wave-1 direct posts count queue items for that platform that are due, or already done, on the
    same local day. If the cap is reached: do not post that platform now. Queue its wave 1 into the

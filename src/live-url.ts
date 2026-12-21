@@ -119,7 +119,7 @@ export function formatLiveUrlNotLoadingMessage(o: { fullName: string; result: Li
     `URL: ${o.result.url}`,
     `Result: ${o.result.detail ?? 'not 2xx'} (${o.result.attempts} attempt(s))`,
     'Nothing was posted and it is not marked as announced; every Announce run checks it again (this note: once per day).',
-    'Fix: make the site load, or correct the repo Website field.',
+    'Fix: make the site load, or correct the repo Website field (or add the GitHub topic `announce` to post it with the repo link instead).',
     o.runUrl ? `Run: ${o.runUrl}` : null,
   ]
     .filter((l): l is string => Boolean(l))

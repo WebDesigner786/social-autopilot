@@ -12,6 +12,10 @@ export interface WorkflowFailureDetails {
   runUrl: string;
   timestampIso: string;
   summary?: string;
+  /** Name of the step that failed (from the Actions API; best effort). */
+  failingStep?: string;
+  /** Redacted log lines around the first error; logs expire, the issue keeps them. */
+  logExcerpt?: string[];
 }
 
 export interface ReportFailureIssueOptions {
@@ -72,8 +76,19 @@ export function buildFailureIssueBody(
     `- **Trigger:** \`${safeEvent}\` (\`${safeRef}\`)`,
     `- **Time (UTC):** \`${details.timestampIso}\``,
     `- **Workflow Run:** ${details.runUrl}`,
+    details.failingStep ? `- **Failing step:** ${redactText(details.failingStep, env)}` : null,
     details.summary ? `- **Summary:** ${redactText(details.summary, env)}` : null,
     '',
+    ...(details.logExcerpt && details.logExcerpt.length > 0
+      ? [
+          '### Log excerpt (redacted)',
+          '```text',
+          // Redact again here so a caller can never skip it, and keep a stray fence from closing the block.
+          ...details.logExcerpt.map((l) => redactText(l, env).replace(/```/g, "'''")),
+          '```',
+          '',
+        ]
+      : []),
     '### Recent Failed Runs',
     ...dedupedHistory,
     '',

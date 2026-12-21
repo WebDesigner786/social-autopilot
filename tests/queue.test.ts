@@ -1020,3 +1020,15 @@ describe('announce second-wave selection defers to queue.json (run 47482451795)'
     expect(excludeSecondWaveResolvedInQueue(due, { version: 1, items: [] })).toHaveLength(1);
   });
 });
+
+describe('cancel_queue_item with empty inputs', () => {
+  it('is detected up front (the CLI exits 0 with a notice) while the library still refuses to guess', async () => {
+    const { cancelInputsMissing, CANCEL_NO_INPUT_NOTICE } = await import('../src/queue.js');
+    expect(cancelInputsMissing(undefined, undefined)).toBe(true);
+    expect(cancelInputsMissing('  ', '')).toBe(true);
+    expect(cancelInputsMissing('x', undefined)).toBe(false);
+    expect(cancelInputsMissing(undefined, 'repo')).toBe(false);
+    expect(CANCEL_NO_INPUT_NOTICE).toContain('Nothing to cancel');
+    await expect(cancelQueueItems({ queuePath: 'unused.json', dryRun: true })).rejects.toThrow(/requires either/);
+  });
+});

@@ -1,5 +1,5 @@
 import { getQueueFilePath, isDryRun, loadDotEnv } from '../env.js';
-import { cancelQueueItems } from '../queue.js';
+import { CANCEL_NO_INPUT_NOTICE, cancelInputsMissing, cancelQueueItems } from '../queue.js';
 import { redactErrorMessage } from '../redact.js';
 
 function parseCancelCli(argv: readonly string[]): { id?: string; repo?: string } {
@@ -24,6 +24,11 @@ function parseCancelCli(argv: readonly string[]): { id?: string; repo?: string }
 async function main(): Promise<void> {
   loadDotEnv();
   const { id, repo } = parseCancelCli(process.argv.slice(2));
+  if (cancelInputsMissing(id, repo)) {
+    console.log(`::notice::${CANCEL_NO_INPUT_NOTICE}`);
+    console.log(JSON.stringify({ dryRun: isDryRun(), cancelledIds: [], notice: CANCEL_NO_INPUT_NOTICE }, null, 2));
+    return;
+  }
   const result = await cancelQueueItems({
     queuePath: getQueueFilePath(),
     id,

@@ -390,6 +390,14 @@ export interface CancelQueueResult {
   queue: QueueFile;
 }
 
+/** A manual run with both inputs empty has nothing to cancel: a clear notice, not a red run. */
+export const CANCEL_NO_INPUT_NOTICE =
+  'Nothing to cancel: run "cancel_queue_item" again with an item "id" (see state/queue.json) or a "repo" name. No queue item was changed.';
+
+export function cancelInputsMissing(id?: string, repo?: string): boolean {
+  return !id?.trim() && !repo?.trim();
+}
+
 export async function cancelQueueItems(options: CancelQueueOptions): Promise<CancelQueueResult> {
   const env = options.env ?? process.env;
   const log = options.logger ?? ((m: string) => console.log(m));

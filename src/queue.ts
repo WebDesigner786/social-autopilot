@@ -398,6 +398,44 @@ export function cancelInputsMissing(id?: string, repo?: string): boolean {
   return !id?.trim() && !repo?.trim();
 }
 
+/**
+ * Direct (wave-1) posts never become queue items, so the queue cannot see them. This reads them from
+ * state/posted.json instead: one entry per (repo, platform) whose first success happened on `dateKey`
+ * (local day in `timeZone`). Read-only, so it can never cause or repeat a post; it can only make the
+ * daily cap slide a queue item later.
+ * - Uses `postedAt[platform]`; records written before that field existed fall back to `announcedAt`
+ *   (the first success time), so nothing has to be migrated.
+ * - A (repo, platform) that already has a queue item done on that day is not counted twice.
+ */
+export function countStatePostsOnDay(
+  state: PostedState,
+  queueItems: readonly QueueItem[],
+  dateKey: string,
+  timeZone: string,
+): PlatformName[] {
+  const countedByQueue = new Set<string>();
+  for (const item of queueItems) {
+    if (item.status !== 'done' || !item.completedAt) continue;
+    const ms = Date.parse(item.completedAt);
+    if (Number.isFinite(ms) && getLocalDateTimeParts(ms, timeZone).dateKey === dateKey) {
+      countedByQueue.add(`${item.repoId}:${item.platform}`);
+    }
+  }
+  const out: PlatformName[] = [];
+  for (const [repoId, record] of Object.entries(state)) {
+    for (const [platformKey, status] of Object.entries(record.platforms ?? {})) {
+      if (status !== 'ok') continue;
+      const platform = platformKey as PlatformName;
+      const at = record.postedAt?.[platform] ?? record.announcedAt;
+      const ms = Date.parse(at);
+      if (!Number.isFinite(ms) || getLocalDateTimeParts(ms, timeZone).dateKey !== dateKey) continue;
+      if (countedByQueue.has(`${repoId}:${platform}`)) continue;
+      out.push(platform);
+    }
+  }
+  return out;
+}
+
 export async function cancelQueueItems(options: CancelQueueOptions): Promise<CancelQueueResult> {
   const env = options.env ?? process.env;
   const log = options.logger ?? ((m: string) => console.log(m));
@@ -895,6 +933,7 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
   }
 
   // Count already-published posts on today's local date in `timeZone` across ALL repos (for daily cap)
+  // (queue items done today, plus direct wave-1 posts recorded in state/posted.json)
   const todayLocal = getLocalDateTimeParts(nowMs, timeZone);
   const publishedTodayCount = new Map<PlatformName, number>();
   const bumpToday = (p: PlatformName) =>
@@ -908,6 +947,9 @@ export async function processQueue(options: ProcessQueueOptions): Promise<Proces
         bumpToday(item.platform);
       }
     }
+  }
+  for (const platform of countStatePostsOnDay(postedState, queue.items, todayLocal.dateKey, timeZone)) {
+    bumpToday(platform);
   }
 
   // 2. Collect due pending items oldest-first

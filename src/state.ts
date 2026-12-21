@@ -32,6 +32,12 @@ export interface PostedRepoRecord {
    * announcement time.
    */
   baselineAt?: string;
+  /**
+   * When each platform first succeeded (ISO UTC). Written by mergePublishResultsIntoState on the first
+   * 'ok' per platform; lets the queue count direct wave-1 posts against the daily cap.
+   * Optional: older records have none and are never rewritten (see countStatePostsOnDay in queue.ts).
+   */
+  postedAt?: Partial<Record<PlatformName, string>>;
 }
 
 export type PostedState = Record<string, PostedRepoRecord>;
@@ -122,6 +128,20 @@ export function validatePostedState(data: unknown, sourceLabel: string): PostedS
         throw new Error(`Invalid "baselineAt" field for repo ID "${repoId}" in "${sourceLabel}".`);
       }
       entry.baselineAt = record.baselineAt;
+    }
+
+    if (record.postedAt !== undefined) {
+      if (typeof record.postedAt !== 'object' || record.postedAt === null || Array.isArray(record.postedAt)) {
+        throw new Error(`Invalid "postedAt" field for repo ID "${repoId}" in "${sourceLabel}": expected an object mapping platform names to ISO times.`);
+      }
+      const postedAt: Partial<Record<PlatformName, string>> = {};
+      for (const [platformKey, at] of Object.entries(record.postedAt as Record<string, unknown>)) {
+        if (!VALID_PLATFORM_SET.has(platformKey) || typeof at !== 'string' || !Number.isFinite(Date.parse(at))) {
+          throw new Error(`Invalid "postedAt.${platformKey}" for repo ID "${repoId}" in "${sourceLabel}".`);
+        }
+        postedAt[platformKey as PlatformName] = at;
+      }
+      if (Object.keys(postedAt).length > 0) entry.postedAt = postedAt;
     }
 
     if (record.originalLang !== undefined) {
@@ -591,6 +611,14 @@ export function mergePublishResultsIntoState(
 
   // First successful post of a repo that only had a baseline record: announcedAt becomes the real
   // announcement time and the baseline date is kept in baselineAt.
+  // Per-platform first-success time (never overwritten, never invented for old successes).
+  const postedAt: Partial<Record<PlatformName, string>> = { ...(existing?.postedAt ?? {}) };
+  for (const [platformKey, status] of Object.entries(attemptedResults)) {
+    const platform = platformKey as PlatformName;
+    if (status === 'ok' && existing?.platforms?.[platform] !== 'ok' && !postedAt[platform]) {
+      postedAt[platform] = timestamp;
+    }
+  }
   const hadLiveSuccess = Object.values(existing?.platforms ?? {}).some((s) => s === 'ok');
   const firstLiveSuccess = Boolean(existing) && !hadLiveSuccess && Object.values(attemptedResults).some((s) => s === 'ok');
   const baselineAt = existing?.baselineAt ?? (firstLiveSuccess ? existing?.announcedAt : undefined);
@@ -600,6 +628,7 @@ export function mergePublishResultsIntoState(
     ...(existing?.originalLang ? { originalLang: existing.originalLang } : {}),
     ...(existing?.backlogQueuedAt ? { backlogQueuedAt: existing.backlogQueuedAt } : {}),
     ...(baselineAt ? { baselineAt } : {}),
+    ...(Object.keys(postedAt).length > 0 ? { postedAt } : {}),
     platforms: mergedPlatforms,
     ...(mergedFormats ? { formats: mergedFormats } : {}),
   };

@@ -189,7 +189,7 @@ describe('forced Announce of a repo with a baseline record (no successful post)'
     expect(localDay(fb.dueAt)).toBe('2026-12-12');
   });
 
-  it('daily cap gap: a queue item already due on the wave-1 day still posts (direct wave-1 posts are not counted by the queue)', async () => {
+  it('daily cap: a queue item due on the wave-1 day slides to the next day (direct wave-1 posts count against the cap)', async () => {
     // other-app's Facebook wave 2 is queued for 19:00 PKT on 2026-12-10, the same local day as study-app's wave 1.
     const r = await announce([otherItem({ id: 'other-app-fb', platform: 'facebook', dueAt: '2026-12-10T14:00:00.000Z' })]);
     const publish = vi.fn(async () => ({ status: 'ok' as const, dryRun: false, detail: 'posted', postUrl: 'https://fb/2', format: 'image' as const }));
@@ -206,9 +206,14 @@ describe('forced Announce of a repo with a baseline record (no successful post)'
       rng: () => 0,
       logger: () => {},
     } as never);
-    // Documents current behaviour: the second Facebook post of the local day goes out.
-    expect(res.executions.find((e: { itemId?: string; id?: string }) => (e.itemId ?? e.id) === 'other-app-fb')).toMatchObject({ action: 'posted' });
-    expect(publish).toHaveBeenCalledTimes(1);
+    // The wave-1 Facebook post of this local day is in state (postedAt), so the queue item slides: never dropped, never doubled.
+    expect(res.executions.find((e: { itemId?: string; id?: string }) => (e.itemId ?? e.id) === 'other-app-fb')).toMatchObject({ action: 'slid-daily-cap' });
+    expect(publish).not.toHaveBeenCalled();
+    const q = await loadQueue(r.queuePath);
+    const slid = q.items.find((i) => i.id === 'other-app-fb')!;
+    expect(slid.status).toBe('pending');
+    expect(localDay(slid.dueAt)).toBe('2026-12-11');
+    expect((await loadState(r.statePath))['801']!.postedAt?.facebook).toBe(r.publishedAt);
   });
 });
 

@@ -169,24 +169,28 @@ jobs:
       - name: Render vertical, landscape, and 15s teaser videos
         run: |
           set -o pipefail
-          ARGS=("${{ inputs.repo }}" "--lang" "${{ inputs.voice_lang }}")
-          if [ "${{ inputs.skip_capture }}" = "true" ]; then
+          ARGS=("$INPUT_REPO" "--lang" "$INPUT_VOICE_LANG")
+          if [ "$INPUT_SKIP_CAPTURE" = "true" ]; then
             ARGS+=("--no-capture")
           fi
-          if [ "${{ inputs.force_voice }}" = "true" ]; then
+          if [ "$INPUT_FORCE_VOICE" = "true" ]; then
             ARGS+=("--force-voice")
           fi
           npm run video -- "${ARGS[@]}" | tee /tmp/video-render.log
           TIMINGS="$(awk '/^=== Stage Timings ===/{flag=1} flag{print; if (/^- total:/) flag=0}' /tmp/video-render.log || true)"
           if [ -n "$TIMINGS" ]; then
             {
-              echo "#### Render Stage Timings (\`${{ inputs.repo }}\`)"
+              echo "#### Render Stage Timings (\`${INPUT_REPO}\`)"
               echo '```text'
               echo "$TIMINGS"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
         env:
+          INPUT_REPO: ${{ inputs.repo }}
+          INPUT_VOICE_LANG: ${{ inputs.voice_lang }}
+          INPUT_SKIP_CAPTURE: ${{ inputs.skip_capture }}
+          INPUT_FORCE_VOICE: ${{ inputs.force_voice }}
           DRY_RUN: ${{ inputs.dry_run }}
           FORCE_VOICE: ${{ inputs.force_voice }}
           GITHUB_USERNAME: WebDesigner786
@@ -217,11 +221,12 @@ jobs:
         if: ${{ inputs.dry_run != true }}
         continue-on-error: true
         env:
+          INPUT_REPO: ${{ inputs.repo }}
           DRY_RUN: 'false'
           MEDIA_DIR: media
         run: |
           set +e
-          DIAG_OUTPUT="$(npm run video:diagnose -- "${{ inputs.repo }}" 2>&1)"
+          DIAG_OUTPUT="$(npm run video:diagnose -- "$INPUT_REPO" 2>&1)"
           DIAG_EXIT=$?
           set -e
           echo "$DIAG_OUTPUT"
@@ -236,27 +241,29 @@ jobs:
       - name: Generate video preview contact sheets (video:preview)
         if: ${{ inputs.dry_run != true }}
         env:
+          INPUT_REPO: ${{ inputs.repo }}
           DRY_RUN: 'false'
           MEDIA_DIR: media
-        run: DRY_RUN=false npm run video:preview -- "${{ inputs.repo }}"
+        run: DRY_RUN=false npm run video:preview -- "$INPUT_REPO"
 
       - name: Check caption sync drift and summarize rendered video artifacts
         if: ${{ inputs.dry_run != true }}
         env:
+          INPUT_REPO: ${{ inputs.repo }}
           DRY_RUN: 'false'
           MEDIA_DIR: media
         run: |
           {
-            echo "### Rendered Video Assets for \`${{ inputs.repo }}\`"
+            echo "### Rendered Video Assets for \`${INPUT_REPO}\`"
             echo ""
-            find "media/${{ inputs.repo }}" -maxdepth 2 -type f ! -path '*/cache/*' ! -path '*/compare/*' -exec ls -lh {} + || true
+            find "media/${INPUT_REPO}" -maxdepth 2 -type f ! -path '*/cache/*' ! -path '*/compare/*' -exec ls -lh {} + || true
             echo ""
             echo "#### Caption Sync Check"
             for lang in en ur; do
-              if [ -f "media/${{ inputs.repo }}/$lang/captions.srt" ]; then
+              if [ -f "media/${INPUT_REPO}/$lang/captions.srt" ]; then
                 echo "##### Variant: \`$lang\`"
                 echo '```text'
-                npm run voice:sync-check -- "${{ inputs.repo }}" --lang "$lang" || true
+                npm run voice:sync-check -- "$INPUT_REPO" --lang "$lang" || true
                 echo '```'
               fi
             done
@@ -264,8 +271,9 @@ jobs:
 
       - name: Publish rendered video to gh-pages branch (optional)
         if: ${{ inputs.dry_run != true && inputs.publish_gh_pages == true }}
-        run: npm run media:publish -- "${{ inputs.repo }}"
+        run: npm run media:publish -- "$INPUT_REPO"
         env:
+          INPUT_REPO: ${{ inputs.repo }}
           DRY_RUN: ${{ inputs.dry_run }}
           CARDS_REPO: ${{ github.repository }}
           MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL || '' }}

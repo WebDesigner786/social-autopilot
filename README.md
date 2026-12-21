@@ -1,6 +1,6 @@
 # social-autopilot
 
-GitHub Actions-only automation (Node.js 20 + TypeScript ESM, `strict` mode) that detects new public GitHub repositories from `WebDesigner786` (listed on [m-abdullah.me](https://m-abdullah.me)) and prepares announcements for LinkedIn, Facebook Page, Instagram, and X.
+GitHub Actions-only automation (Node.js 24 + TypeScript ESM, `strict` mode) that detects new public GitHub repositories from `WebDesigner786` (listed on [m-abdullah.me](https://m-abdullah.me)) and prepares announcements for LinkedIn, Facebook Page, Instagram, and X.
 
 ## Repository Eligibility Rules
 
@@ -20,7 +20,7 @@ A repository is detected as a candidate if it is **not** already recorded in `st
 
 ### 1. Install Dependencies
 
-Requires **Node.js 20+**.
+Requires **Node.js 24+** (what CI runs; `.nvmrc` pins it).
 
 ```bash
 npm install

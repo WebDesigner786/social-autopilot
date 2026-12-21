@@ -85,6 +85,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read # lets report:failure read the failing step name and log lines
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

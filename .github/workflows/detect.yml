@@ -12,6 +12,7 @@ concurrency:
 permissions:
   contents: read
   issues: write
+  actions: read # lets report:failure read the failing step name and log lines
 
 jobs:
   detect:

@@ -61,3 +61,24 @@ describe('skip report', () => {
     ]);
   });
 });
+
+describe('README media (showcase candidates)', () => {
+  it('counts demo images, GIFs and videos but not badges', async () => {
+    const { countReadmeMedia } = await import('../src/skip-report.js');
+    const md = [
+      '![build](https://img.shields.io/badge/build-passing-green.svg)',
+      '![demo](docs/demo.gif)',
+      '<img src="https://example.com/shot.PNG?raw=true" width="300">',
+      '![same](docs/demo.gif)',
+      '![vid](https://github.com/user-attachments/assets/abc-123)',
+      '[link](https://example.com/page)',
+    ].join('\n');
+    expect(countReadmeMedia(md)).toBe(3);
+    expect(countReadmeMedia('# no pictures')).toBe(0);
+  });
+
+  it('shows the count in the report', () => {
+    const md = formatSkipReport([{ fullName: 'o/a', reasons: ['no live website URL in homepage or README'], kinds: ['no-live-url'], readmeMedia: 2 }]);
+    expect(md).toContain('2 (good showcase candidate)');
+  });
+});

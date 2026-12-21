@@ -10,6 +10,22 @@ export interface SkippedRepo {
   /** Plain-English reasons, one per rule that failed. */
   reasons: string[];
   kinds: SkipKind[];
+  /** Number of images/GIFs/videos found in the README (informational: a no-URL repo with some is a good showcase candidate). */
+  readmeMedia?: number;
+}
+
+const README_MEDIA_RE = /!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img\b[^>]*\bsrc=["']([^"']+)["']/gi;
+const MEDIA_EXT_RE = /\.(?:png|jpe?g|gif|webp|mp4|webm)(?:[?#].*)?$/i;
+
+/** Counts distinct demo media (images, GIFs, short videos) a README embeds. Badges (shields.io etc.) are ignored. */
+export function countReadmeMedia(readme: string): number {
+  const urls = new Set<string>();
+  for (const m of readme.matchAll(README_MEDIA_RE)) {
+    const url = (m[1] ?? m[2] ?? '').trim();
+    if (!url || /shields\.io|badge|img\.shields|github\.com\/.*\/workflows\//i.test(url)) continue;
+    if (MEDIA_EXT_RE.test(url) || /user-attachments\/assets\//.test(url)) urls.add(url);
+  }
+  return urls.size;
 }
 
 /** Map eligibility rejection strings (src/github.ts) to a stable kind. Unknown text is ignored. */
@@ -37,9 +53,9 @@ export function formatSkipReport(skipped: readonly SkippedRepo[]): string {
     '',
     `${sorted.length} public repo(s) were left out of this run (${noUrl} with no live URL).`,
     '',
-    '| Repo | Why not |',
-    '| --- | --- |',
-    ...sorted.map((s) => `| ${s.fullName} | ${s.reasons.join('; ').replace(/\|/g, '/')} |`),
+    '| Repo | Why not | README media |',
+    '| --- | --- | --- |',
+    ...sorted.map((s) => `| ${s.fullName} | ${s.reasons.join('; ').replace(/\|/g, '/')} | ${s.readmeMedia ? `${s.readmeMedia} (good showcase candidate)` : '-'} |`),
     '',
     SKIP_HINT,
   ];

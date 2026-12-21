@@ -8,6 +8,7 @@ import {
   formatMetaGraphError,
   getMetaGraphVersion,
 } from './meta-shared.js';
+import { withHttpRetry } from './http-retry.js';
 import {
   isPlatformFlagEnabled,
   type CarouselSlideAsset,
@@ -648,7 +649,7 @@ export async function publishToInstagram(
 ): Promise<PlatformPublishOutcome> {
   const env = options.env ?? process.env;
   const log = options.logger ?? console.log;
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn = options.fetchFn ?? withHttpRetry(fetch, { env, log });
   const version = getMetaGraphVersion(env);
   const pollIntervalMs = options.pollIntervalMs ?? INSTAGRAM_POLL_INTERVAL_MS;
   const timeoutMs = options.timeoutMs ?? INSTAGRAM_POLL_TIMEOUT_MS;

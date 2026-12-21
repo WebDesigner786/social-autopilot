@@ -3,6 +3,7 @@ import { withVideoDisclosure } from '../disclosure.js';
 import { readFile } from 'node:fs/promises';
 import type { FetchLike } from '../github.js';
 import { redactErrorMessage, redactText } from '../redact.js';
+import { withHttpRetry } from './http-retry.js';
 import {
   isPlatformFlagEnabled,
   type CarouselSlideAsset,
@@ -586,7 +587,7 @@ export async function publishToLinkedIn(
 ): Promise<PlatformPublishOutcome> {
   const env = options.env ?? process.env;
   const log = options.logger ?? console.log;
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn = options.fetchFn ?? withHttpRetry(fetch, { env, log });
   const readImageFile = options.readImageFile ?? ((filePath: string) => readFile(filePath));
   const readVideoFile = options.readVideoFile ?? ((filePath: string) => readFile(filePath));
   const pollIntervalMs = options.pollIntervalMs ?? LINKEDIN_VIDEO_POLL_INTERVAL_MS;

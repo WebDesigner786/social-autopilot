@@ -7,6 +7,7 @@ import {
   formatMetaGraphError,
   getMetaGraphVersion,
 } from './meta-shared.js';
+import { withHttpRetry } from './http-retry.js';
 import {
   isPlatformFlagEnabled,
   type PlatformPostPayload,
@@ -152,7 +153,7 @@ export async function publishToFacebook(
 ): Promise<PlatformPublishOutcome> {
   const env = options.env ?? process.env;
   const log = options.logger ?? console.log;
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn = options.fetchFn ?? withHttpRetry(fetch, { env, log });
   const version = getMetaGraphVersion(env);
 
   if (!isPlatformFlagEnabled(FACEBOOK_ENV_FLAG, env)) {

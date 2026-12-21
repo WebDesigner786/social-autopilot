@@ -94,6 +94,11 @@ Other scripts (`voice:sync-check`, `queue:*`, `run:prepare`, `run:publish`, `aut
 20. Gate watchdog (`src/gate-watch.ts`, `.github/workflows/gate-watch.yml`, runbook 15): a run waiting at the `production`
    gate blocks every later Announce (shared concurrency group). Hourly: Telegram reminder after 6 h then every 12 h; cancel
    after 72 h (nothing posted, repo stays eligible). Never approves or rejects. Variables GATE_REMIND/REPEAT/CANCEL_HOURS.
+21. Platform HTTP retry (`src/platforms/http-retry.ts`, QA audit 2026-12-22 fix 2): LinkedIn/Facebook/Instagram calls made
+   with the default fetch are retried at most 3 attempts (1 s, 3 s; Retry-After honoured up to 30 s). GET/HEAD/OPTIONS/PUT
+   retry on network errors and 408/425/429/5xx; POST retries ONLY on 429 (never on a 5xx, timeout or network error, which
+   may have posted). Aborted requests and stream bodies are never retried; logs drop query strings. Off switch:
+   `PLATFORM_HTTP_RETRY=false`. The queue-level 30 min / 2 h retry and duplicate guard are unchanged.
 
 ## Gemini TTS free-tier budget (details: docs/runbook.md section 9a)
 - 10 requests per day on the free tier. Each video render uses at least one request per language (EN+UR = at least 2);

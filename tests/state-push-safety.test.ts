@@ -262,6 +262,10 @@ describe('a post whose state push failed is never published twice (queue retry)'
   });
 
   it('even without the lock, Instagram/Facebook see the existing post and record it instead of re-posting', async () => {
+    // The duplicate guard reads the wall clock; pin it to the scenario's own date so this test never rots.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T14:31:00.000Z'));
+    try {
     const s = await scenario();
     await processQueue({ ...s.common, checkStateLock: async () => ({ locked: false, reason: 'none' }) });
     await writeFile(s.statePath, s.before.state);
@@ -287,6 +291,9 @@ describe('a post whose state push failed is never published twice (queue retry)'
     const item = (await loadQueue(s.queuePath)).items[0]!;
     expect(item.status).toBe('done');
     expect((await loadState(s.statePath))['1']!.formats?.instagram).toMatchObject({ 'image:en': 'ok' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

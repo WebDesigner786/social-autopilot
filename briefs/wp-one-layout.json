@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "repoName": "wp-one-layout",
+  "fullName": "WebDesigner786/wp-one-layout",
+  "homepageUrl": "https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/",
+  "generatedAt": "2026-12-26T21:22:16.218Z",
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "brief": {
+    "oneLiner": "A WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+    "problem": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+    "solution": "It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+    "features": [
+      "Master layout structure shared across all page types",
+      "Built-in quote form with server-side validation and rate limiting without requiring external plugins",
+      "Automated 301 redirect mapping and built-in local business structured data",
+      "Lightweight front-end styling with no external fonts or heavy scripts"
+    ],
+    "techStack": [
+      "PHP",
+      "JavaScript",
+      "CSS"
+    ],
+    "targetAudience": "Outdoor contractors and small business owners managing WordPress websites.",
+    "buildStory": "I built this WordPress theme to solve the maintenance headaches of duplicated small business pages by using one unified master layout. It streamlines updates and integrates essential business features cleanly without relying on external plugins.",
+    "keyNumbers": [
+      "21 tests"
+    ],
+    "contentAngles": [
+      {
+        "type": "launch",
+        "hook": "I built a WordPress theme designed around a single master layout.",
+        "angle": "Explaining how centralizing page templates saves maintenance time for small business websites."
+      },
+      {
+        "type": "behind-the-scenes",
+        "hook": "Here is how the built-in quote form handles rate limiting without plugins.",
+        "angle": "Walking through the server-side validation and secure database storage logic."
+      },
+      {
+        "type": "tech-deep-dive",
+        "hook": "Testing a WordPress theme inside WebAssembly without local PHP or MySQL.",
+        "angle": "Covering how automated testing workflows validate multi-page templates."
+      },
+      {
+        "type": "lesson-learned",
+        "hook": "Why small business sites get messy and how reusable layouts fix it.",
+        "angle": "Discussing the maintenance pain points of duplicated page templates."
+      },
+      {
+        "type": "demo",
+        "hook": "Watch how adding a new town updates the navigation and structured data automatically.",
+        "angle": "A live demonstration of structured content management inside the theme."
+      }
+    ],
+    "confidenceNote": "High confidence derived from the comprehensive README and package descriptions detailing the theme architecture, test results, and feature set."
+  }
+}

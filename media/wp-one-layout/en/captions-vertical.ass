@@ -1,0 +1,111 @@
+[Script Info]
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Inter,70,&H00FFFFFF&,&H0045E6FF&,&H00080A0F&,&H96000000&,-1,0,0,0,100,100,0,0,1,5,3,2,90,150,380,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.31,0:00:00.45,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Fix{\r} messy WordPress
+Dialogue: 0,0:00:00.45,0:00:00.87,Caption,,0,0,0,,Fix {\c&H0045E6FF&\fscx108\fscy108}messy{\r} WordPress
+Dialogue: 0,0:00:00.87,0:00:01.11,Caption,,0,0,0,,Fix messy {\c&H0045E6FF&\fscx108\fscy108}WordPress{\r}
+Dialogue: 0,0:00:01.11,0:00:01.63,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}business{\r} websites
+Dialogue: 0,0:00:01.63,0:00:02.19,Caption,,0,0,0,,business {\c&H0045E6FF&\fscx108\fscy108}websites{\r}
+Dialogue: 0,0:00:02.19,0:00:02.65,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}easily.{\r}
+Dialogue: 0,0:00:03.40,0:00:03.63,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Small{\r} business websites
+Dialogue: 0,0:00:03.63,0:00:03.91,Caption,,0,0,0,,Small {\c&H0045E6FF&\fscx108\fscy108}business{\r} websites
+Dialogue: 0,0:00:03.91,0:00:04.43,Caption,,0,0,0,,Small business {\c&H0045E6FF&\fscx108\fscy108}websites{\r}
+Dialogue: 0,0:00:04.43,0:00:04.81,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}often{\r} grow by copying
+Dialogue: 0,0:00:04.81,0:00:05.09,Caption,,0,0,0,,often {\c&H0045E6FF&\fscx108\fscy108}grow{\r} by copying
+Dialogue: 0,0:00:05.09,0:00:05.38,Caption,,0,0,0,,often grow {\c&H0045E6FF&\fscx108\fscy108}by{\r} copying
+Dialogue: 0,0:00:05.38,0:00:05.77,Caption,,0,0,0,,often grow by {\c&H0045E6FF&\fscx108\fscy108}copying{\r}
+Dialogue: 0,0:00:05.77,0:00:06.59,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}pages{\r} leading to
+Dialogue: 0,0:00:06.59,0:00:06.75,Caption,,0,0,0,,pages {\c&H0045E6FF&\fscx108\fscy108}leading{\r} to
+Dialogue: 0,0:00:06.75,0:00:06.97,Caption,,0,0,0,,pages leading {\c&H0045E6FF&\fscx108\fscy108}to{\r}
+Dialogue: 0,0:00:06.97,0:00:07.55,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}inconsistent{\r} header
+Dialogue: 0,0:00:07.55,0:00:07.85,Caption,,0,0,0,,inconsistent {\c&H0045E6FF&\fscx108\fscy108}header{\r}
+Dialogue: 0,0:00:07.85,0:00:08.21,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}spacing{\r} and duplicate
+Dialogue: 0,0:00:08.21,0:00:08.55,Caption,,0,0,0,,spacing {\c&H0045E6FF&\fscx108\fscy108}and{\r} duplicate
+Dialogue: 0,0:00:08.55,0:00:08.85,Caption,,0,0,0,,spacing and {\c&H0045E6FF&\fscx108\fscy108}duplicate{\r}
+Dialogue: 0,0:00:08.85,0:00:09.33,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}blocks{\r} that make
+Dialogue: 0,0:00:09.33,0:00:09.55,Caption,,0,0,0,,blocks {\c&H0045E6FF&\fscx108\fscy108}that{\r} make
+Dialogue: 0,0:00:09.55,0:00:09.67,Caption,,0,0,0,,blocks that {\c&H0045E6FF&\fscx108\fscy108}make{\r}
+Dialogue: 0,0:00:09.67,0:00:10.15,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}updating{\r} simple details
+Dialogue: 0,0:00:10.15,0:00:10.49,Caption,,0,0,0,,updating {\c&H0045E6FF&\fscx108\fscy108}simple{\r} details
+Dialogue: 0,0:00:10.49,0:00:10.91,Caption,,0,0,0,,updating simple {\c&H0045E6FF&\fscx108\fscy108}details{\r}
+Dialogue: 0,0:00:10.91,0:00:11.17,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}like{\r} a phone number
+Dialogue: 0,0:00:11.17,0:00:11.31,Caption,,0,0,0,,like {\c&H0045E6FF&\fscx108\fscy108}a{\r} phone number
+Dialogue: 0,0:00:11.31,0:00:11.51,Caption,,0,0,0,,like a {\c&H0045E6FF&\fscx108\fscy108}phone{\r} number
+Dialogue: 0,0:00:11.51,0:00:11.77,Caption,,0,0,0,,like a phone {\c&H0045E6FF&\fscx108\fscy108}number{\r}
+Dialogue: 0,0:00:11.77,0:00:12.13,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}tedious.{\r}
+Dialogue: 0,0:00:13.09,0:00:13.17,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}I{\r} built a WordPress
+Dialogue: 0,0:00:13.17,0:00:13.37,Caption,,0,0,0,,I {\c&H0045E6FF&\fscx108\fscy108}built{\r} a WordPress
+Dialogue: 0,0:00:13.37,0:00:13.51,Caption,,0,0,0,,I built {\c&H0045E6FF&\fscx108\fscy108}a{\r} WordPress
+Dialogue: 0,0:00:13.51,0:00:13.75,Caption,,0,0,0,,I built a {\c&H0045E6FF&\fscx108\fscy108}WordPress{\r}
+Dialogue: 0,0:00:13.75,0:00:14.21,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}theme{\r} featuring a single
+Dialogue: 0,0:00:14.21,0:00:14.53,Caption,,0,0,0,,theme {\c&H0045E6FF&\fscx108\fscy108}featuring{\r} a single
+Dialogue: 0,0:00:14.53,0:00:14.85,Caption,,0,0,0,,theme featuring {\c&H0045E6FF&\fscx108\fscy108}a{\r} single
+Dialogue: 0,0:00:14.85,0:00:15.13,Caption,,0,0,0,,theme featuring a {\c&H0045E6FF&\fscx108\fscy108}single{\r}
+Dialogue: 0,0:00:15.13,0:00:15.53,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}master{\r} layout and
+Dialogue: 0,0:00:15.53,0:00:15.93,Caption,,0,0,0,,master {\c&H0045E6FF&\fscx108\fscy108}layout{\r} and
+Dialogue: 0,0:00:15.93,0:00:16.19,Caption,,0,0,0,,master layout {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:16.19,0:00:16.59,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}built-in{\r} quote form for
+Dialogue: 0,0:00:16.59,0:00:16.81,Caption,,0,0,0,,built-in {\c&H0045E6FF&\fscx108\fscy108}quote{\r} form for
+Dialogue: 0,0:00:16.81,0:00:17.15,Caption,,0,0,0,,built-in quote {\c&H0045E6FF&\fscx108\fscy108}form{\r} for
+Dialogue: 0,0:00:17.15,0:00:17.35,Caption,,0,0,0,,built-in quote form {\c&H0045E6FF&\fscx108\fscy108}for{\r}
+Dialogue: 0,0:00:17.35,0:00:17.65,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}outdoor{\r} contractors.
+Dialogue: 0,0:00:17.65,0:00:18.27,Caption,,0,0,0,,outdoor {\c&H0045E6FF&\fscx108\fscy108}contractors.{\r}
+Dialogue: 0,0:00:18.85,0:00:18.97,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}It{\r} uses one master
+Dialogue: 0,0:00:18.97,0:00:19.15,Caption,,0,0,0,,It {\c&H0045E6FF&\fscx108\fscy108}uses{\r} one master
+Dialogue: 0,0:00:19.15,0:00:19.47,Caption,,0,0,0,,It uses {\c&H0045E6FF&\fscx108\fscy108}one{\r} master
+Dialogue: 0,0:00:19.47,0:00:19.77,Caption,,0,0,0,,It uses one {\c&H0045E6FF&\fscx108\fscy108}master{\r}
+Dialogue: 0,0:00:19.77,0:00:20.15,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}layout{\r} with reusable
+Dialogue: 0,0:00:20.15,0:00:20.41,Caption,,0,0,0,,layout {\c&H0045E6FF&\fscx108\fscy108}with{\r} reusable
+Dialogue: 0,0:00:20.41,0:00:20.73,Caption,,0,0,0,,layout with {\c&H0045E6FF&\fscx108\fscy108}reusable{\r}
+Dialogue: 0,0:00:20.73,0:00:21.19,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}parts{\r} and centralized
+Dialogue: 0,0:00:21.19,0:00:21.47,Caption,,0,0,0,,parts {\c&H0045E6FF&\fscx108\fscy108}and{\r} centralized
+Dialogue: 0,0:00:21.47,0:00:21.83,Caption,,0,0,0,,parts and {\c&H0045E6FF&\fscx108\fscy108}centralized{\r}
+Dialogue: 0,0:00:21.83,0:00:22.44,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}functions{\r} so that
+Dialogue: 0,0:00:22.44,0:00:22.89,Caption,,0,0,0,,functions {\c&H0045E6FF&\fscx108\fscy108}so{\r} that
+Dialogue: 0,0:00:22.89,0:00:23.03,Caption,,0,0,0,,functions so {\c&H0045E6FF&\fscx108\fscy108}that{\r}
+Dialogue: 0,0:00:23.03,0:00:23.43,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}site-wide{\r} updates apply
+Dialogue: 0,0:00:23.43,0:00:23.81,Caption,,0,0,0,,site-wide {\c&H0045E6FF&\fscx108\fscy108}updates{\r} apply
+Dialogue: 0,0:00:23.81,0:00:24.17,Caption,,0,0,0,,site-wide updates {\c&H0045E6FF&\fscx108\fscy108}apply{\r}
+Dialogue: 0,0:00:24.17,0:00:24.85,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}uniformly{\r} across all
+Dialogue: 0,0:00:24.85,0:00:25.23,Caption,,0,0,0,,uniformly {\c&H0045E6FF&\fscx108\fscy108}across{\r} all
+Dialogue: 0,0:00:25.23,0:00:25.63,Caption,,0,0,0,,uniformly across {\c&H0045E6FF&\fscx108\fscy108}all{\r}
+Dialogue: 0,0:00:25.63,0:00:26.01,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}pages.{\r}
+Dialogue: 0,0:00:26.75,0:00:26.85,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}The{\r} theme includes a
+Dialogue: 0,0:00:26.85,0:00:27.05,Caption,,0,0,0,,The {\c&H0045E6FF&\fscx108\fscy108}theme{\r} includes a
+Dialogue: 0,0:00:27.05,0:00:27.37,Caption,,0,0,0,,The theme {\c&H0045E6FF&\fscx108\fscy108}includes{\r} a
+Dialogue: 0,0:00:27.37,0:00:27.53,Caption,,0,0,0,,The theme includes {\c&H0045E6FF&\fscx108\fscy108}a{\r}
+Dialogue: 0,0:00:27.53,0:00:27.85,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}built-in{\r} quote form with
+Dialogue: 0,0:00:27.85,0:00:28.07,Caption,,0,0,0,,built-in {\c&H0045E6FF&\fscx108\fscy108}quote{\r} form with
+Dialogue: 0,0:00:28.07,0:00:28.45,Caption,,0,0,0,,built-in quote {\c&H0045E6FF&\fscx108\fscy108}form{\r} with
+Dialogue: 0,0:00:28.45,0:00:28.67,Caption,,0,0,0,,built-in quote form {\c&H0045E6FF&\fscx108\fscy108}with{\r}
+Dialogue: 0,0:00:28.67,0:00:29.17,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}server-side{\r} validation
+Dialogue: 0,0:00:29.17,0:00:29.69,Caption,,0,0,0,,server-side {\c&H0045E6FF&\fscx108\fscy108}validation{\r}
+Dialogue: 0,0:00:29.69,0:00:30.03,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}and{\r} automated 301
+Dialogue: 0,0:00:30.03,0:00:30.47,Caption,,0,0,0,,and {\c&H0045E6FF&\fscx108\fscy108}automated{\r} 301
+Dialogue: 0,0:00:30.47,0:00:31.11,Caption,,0,0,0,,and automated {\c&H0045E6FF&\fscx108\fscy108}301{\r}
+Dialogue: 0,0:00:31.11,0:00:31.41,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}redirect{\r} mapping built
+Dialogue: 0,0:00:31.41,0:00:32.13,Caption,,0,0,0,,redirect {\c&H0045E6FF&\fscx108\fscy108}mapping{\r} built
+Dialogue: 0,0:00:32.13,0:00:32.27,Caption,,0,0,0,,redirect mapping {\c&H0045E6FF&\fscx108\fscy108}built{\r}
+Dialogue: 0,0:00:32.27,0:00:32.57,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}using{\r} PHP JavaScript and
+Dialogue: 0,0:00:32.57,0:00:33.39,Caption,,0,0,0,,using {\c&H0045E6FF&\fscx108\fscy108}PHP{\r} JavaScript and
+Dialogue: 0,0:00:33.39,0:00:34.05,Caption,,0,0,0,,using PHP {\c&H0045E6FF&\fscx108\fscy108}JavaScript{\r} and
+Dialogue: 0,0:00:34.05,0:00:34.17,Caption,,0,0,0,,using PHP JavaScript {\c&H0045E6FF&\fscx108\fscy108}and{\r}
+Dialogue: 0,0:00:34.17,0:00:34.49,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}CSS.{\r}
+Dialogue: 0,0:00:35.38,0:00:35.49,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}Check{\r} out my portfolio
+Dialogue: 0,0:00:35.49,0:00:35.65,Caption,,0,0,0,,Check {\c&H0045E6FF&\fscx108\fscy108}out{\r} my portfolio
+Dialogue: 0,0:00:35.65,0:00:35.75,Caption,,0,0,0,,Check out {\c&H0045E6FF&\fscx108\fscy108}my{\r} portfolio
+Dialogue: 0,0:00:35.75,0:00:36.23,Caption,,0,0,0,,Check out my {\c&H0045E6FF&\fscx108\fscy108}portfolio{\r}
+Dialogue: 0,0:00:36.23,0:00:36.69,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}at{\r} m-abdullah.me for
+Dialogue: 0,0:00:36.69,0:00:37.93,Caption,,0,0,0,,at {\c&H0045E6FF&\fscx108\fscy108}m-abdullah.me{\r} for
+Dialogue: 0,0:00:37.93,0:00:38.25,Caption,,0,0,0,,at m-abdullah.me {\c&H0045E6FF&\fscx108\fscy108}for{\r}
+Dialogue: 0,0:00:38.25,0:00:38.37,Caption,,0,0,0,,{\c&H0045E6FF&\fscx108\fscy108}more{\r} details.

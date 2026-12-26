@@ -1,0 +1,1335 @@
+{
+  "version": 1,
+  "repoName": "wp-one-layout",
+  "variantSubdir": "ur",
+  "generatedAt": "2026-12-26T21:29:01.009Z",
+  "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/ur/voice.mp3",
+  "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/ur/captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "ur",
+  "rate": "-8%",
+  "pitch": "+0Hz",
+  "spokenTextHash": "ca0335f1151a01c9419c2041",
+  "briefHash": "d9a2fc44084e02ca647a7a18",
+  "scriptSource": "gemini",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 34350,
+  "timingSource": "aligner",
+  "timingNote": "Aligned 59 caption words with faster-whisper small (88% of spoken words heard); sync-QA passed.",
+  "cacheHit": false,
+  "cacheKey": "c6e2f6c3547e2d75aaad0179",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "ttsSpokenText": "کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟\nچھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔\nWp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔\nاس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔\nمکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے ایم عبداللہ ڈاٹ ایم ای ملاحظہ کریں۔",
+  "script": {
+    "language": "ur",
+    "hook": "کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟",
+    "problem": "چھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔",
+    "whatItDoes": "Wp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔",
+    "proofDetail": "اس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔",
+    "callToAction": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+    "fullScript": "Kia choti karobari website update karna mushkil lagta hai? Choti business websites par pages copy karne se header aur blocks bikhar jate hain. Wp One Layout aik master layout aur mushtarka hisson ka istemal karti hai. Is project ki technology mein PHP, JavaScript, aur CSS istemal hue hain. Mukamal tafseelat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+    "spokenScript": "کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟ چھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔ Wp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔ اس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔ مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+    "captionScript": "Kia choti karobari website update karna mushkil lagta hai? Choti business websites par pages copy karne se header aur blocks bikhar jate hain. Wp One Layout aik master layout aur mushtarka hisson ka istemal karti hai. Is project ki technology mein PHP, JavaScript, aur CSS istemal hue hain. Mukamal tafseelat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+    "estimatedDurationSec": 33.4,
+    "shots": [
+      {
+        "text": "Kia choti karobari website update karna mushkil lagta hai?",
+        "spokenText": "کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟",
+        "startHint": 0,
+        "screenAction": "Show opening hook text on screen."
+      },
+      {
+        "text": "Choti business websites par pages copy karne se header aur blocks bikhar jate hain.",
+        "spokenText": "چھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔",
+        "startHint": 3,
+        "screenAction": "Display messy page duplication issues."
+      },
+      {
+        "text": "Wp One Layout aik master layout aur mushtarka hisson ka istemal karti hai.",
+        "spokenText": "Wp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔",
+        "startHint": 11,
+        "screenAction": "Show clean master layout code structure."
+      },
+      {
+        "text": "Is project ki technology mein PHP, JavaScript, aur CSS istemal hue hain.",
+        "spokenText": "اس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔",
+        "startHint": 21,
+        "screenAction": "Highlight technology stack badges."
+      },
+      {
+        "text": "Mukamal tafseelat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+        "spokenText": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+        "startHint": 30,
+        "screenAction": "Show final portfolio link m-abdullah.me."
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Kia choti karobari website update karna mushkil lagta hai?",
+      "spokenText": "کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟",
+      "startHint": 0,
+      "screenAction": "Show opening hook text on screen.",
+      "startMs": 0,
+      "endMs": 5290,
+      "startSec": 0,
+      "endSec": 5.29
+    },
+    {
+      "text": "Choti business websites par pages copy karne se header aur blocks bikhar jate hain.",
+      "spokenText": "چھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔",
+      "startHint": 3,
+      "screenAction": "Display messy page duplication issues.",
+      "startMs": 5290,
+      "endMs": 14920,
+      "startSec": 5.29,
+      "endSec": 14.92
+    },
+    {
+      "text": "Wp One Layout aik master layout aur mushtarka hisson ka istemal karti hai.",
+      "spokenText": "Wp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔",
+      "startHint": 11,
+      "screenAction": "Show clean master layout code structure.",
+      "startMs": 14920,
+      "endMs": 19200,
+      "startSec": 14.92,
+      "endSec": 19.2
+    },
+    {
+      "text": "Is project ki technology mein PHP, JavaScript, aur CSS istemal hue hain.",
+      "spokenText": "اس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔",
+      "startHint": 21,
+      "screenAction": "Highlight technology stack badges.",
+      "startMs": 19200,
+      "endMs": 28230,
+      "startSec": 19.2,
+      "endSec": 28.23
+    },
+    {
+      "text": "Mukamal tafseelat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.",
+      "spokenText": "مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔",
+      "startHint": 30,
+      "screenAction": "Show final portfolio link m-abdullah.me.",
+      "startMs": 28920,
+      "endMs": 34320,
+      "startSec": 28.92,
+      "endSec": 34.32
+    }
+  ],
+  "words": [
+    {
+      "word": "Kia",
+      "startMs": 0,
+      "endMs": 160
+    },
+    {
+      "word": "choti",
+      "startMs": 160,
+      "endMs": 660
+    },
+    {
+      "word": "karobari",
+      "startMs": 660,
+      "endMs": 980
+    },
+    {
+      "word": "website",
+      "startMs": 1220,
+      "endMs": 1520
+    },
+    {
+      "word": "update",
+      "startMs": 1820,
+      "endMs": 2280
+    },
+    {
+      "word": "karna",
+      "startMs": 2280,
+      "endMs": 2720
+    },
+    {
+      "word": "mushkil",
+      "startMs": 2720,
+      "endMs": 3380
+    },
+    {
+      "word": "lagta",
+      "startMs": 3380,
+      "endMs": 3740
+    },
+    {
+      "word": "hai?",
+      "startMs": 5100,
+      "endMs": 5290
+    },
+    {
+      "word": "Choti",
+      "startMs": 5290,
+      "endMs": 5480
+    },
+    {
+      "word": "business",
+      "startMs": 5550,
+      "endMs": 5960
+    },
+    {
+      "word": "websites",
+      "startMs": 5960,
+      "endMs": 6260
+    },
+    {
+      "word": "par",
+      "startMs": 6560,
+      "endMs": 6800
+    },
+    {
+      "word": "pages",
+      "startMs": 6910,
+      "endMs": 7200
+    },
+    {
+      "word": "copy",
+      "startMs": 7200,
+      "endMs": 7540
+    },
+    {
+      "word": "karne",
+      "startMs": 7540,
+      "endMs": 7900
+    },
+    {
+      "word": "se",
+      "startMs": 7900,
+      "endMs": 8060
+    },
+    {
+      "word": "header",
+      "startMs": 8060,
+      "endMs": 8310
+    },
+    {
+      "word": "aur",
+      "startMs": 8310,
+      "endMs": 8560
+    },
+    {
+      "word": "blocks",
+      "startMs": 8680,
+      "endMs": 9120
+    },
+    {
+      "word": "bikhar",
+      "startMs": 9120,
+      "endMs": 9480
+    },
+    {
+      "word": "jate",
+      "startMs": 13240,
+      "endMs": 13360
+    },
+    {
+      "word": "hain.",
+      "startMs": 13360,
+      "endMs": 14920
+    },
+    {
+      "word": "Wp",
+      "startMs": 14920,
+      "endMs": 15640
+    },
+    {
+      "word": "One",
+      "startMs": 15640,
+      "endMs": 15670
+    },
+    {
+      "word": "Layout",
+      "startMs": 15640,
+      "endMs": 16180
+    },
+    {
+      "word": "aik",
+      "startMs": 16180,
+      "endMs": 16340
+    },
+    {
+      "word": "master",
+      "startMs": 16420,
+      "endMs": 16880
+    },
+    {
+      "word": "layout",
+      "startMs": 16880,
+      "endMs": 17110
+    },
+    {
+      "word": "aur",
+      "startMs": 17110,
+      "endMs": 17500
+    },
+    {
+      "word": "mushtarka",
+      "startMs": 17500,
+      "endMs": 18060
+    },
+    {
+      "word": "hisson",
+      "startMs": 18060,
+      "endMs": 18380
+    },
+    {
+      "word": "ka",
+      "startMs": 18380,
+      "endMs": 18500
+    },
+    {
+      "word": "istemal",
+      "startMs": 18500,
+      "endMs": 18880
+    },
+    {
+      "word": "karti",
+      "startMs": 18880,
+      "endMs": 19040
+    },
+    {
+      "word": "hai.",
+      "startMs": 19040,
+      "endMs": 19200
+    },
+    {
+      "word": "Is",
+      "startMs": 19200,
+      "endMs": 23860
+    },
+    {
+      "word": "project",
+      "startMs": 23860,
+      "endMs": 24240
+    },
+    {
+      "word": "ki",
+      "startMs": 24310,
+      "endMs": 24440
+    },
+    {
+      "word": "technology",
+      "startMs": 24440,
+      "endMs": 24940
+    },
+    {
+      "word": "mein",
+      "startMs": 24940,
+      "endMs": 25080
+    },
+    {
+      "word": "PHP",
+      "startMs": 25080,
+      "endMs": 25540
+    },
+    {
+      "word": "JavaScript",
+      "startMs": 25540,
+      "endMs": 26830
+    },
+    {
+      "word": "aur",
+      "startMs": 26830,
+      "endMs": 27230
+    },
+    {
+      "word": "CSS",
+      "startMs": 27230,
+      "endMs": 27520
+    },
+    {
+      "word": "istemal",
+      "startMs": 27520,
+      "endMs": 27740
+    },
+    {
+      "word": "hue",
+      "startMs": 27740,
+      "endMs": 27950
+    },
+    {
+      "word": "hain.",
+      "startMs": 27950,
+      "endMs": 28230
+    },
+    {
+      "word": "Mukamal",
+      "startMs": 28920,
+      "endMs": 29360
+    },
+    {
+      "word": "tafseelat",
+      "startMs": 29360,
+      "endMs": 29940
+    },
+    {
+      "word": "aur",
+      "startMs": 30070,
+      "endMs": 30200
+    },
+    {
+      "word": "mera",
+      "startMs": 30200,
+      "endMs": 30520
+    },
+    {
+      "word": "portfolio",
+      "startMs": 30590,
+      "endMs": 30820
+    },
+    {
+      "word": "dekhne",
+      "startMs": 31000,
+      "endMs": 31380
+    },
+    {
+      "word": "ke",
+      "startMs": 31420,
+      "endMs": 31600
+    },
+    {
+      "word": "liye",
+      "startMs": 31600,
+      "endMs": 32150
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 32150,
+      "endMs": 33420
+    },
+    {
+      "word": "mulahiza",
+      "startMs": 33420,
+      "endMs": 33750
+    },
+    {
+      "word": "karein.",
+      "startMs": 34080,
+      "endMs": 34320
+    }
+  ],
+  "urduCaptionWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 160
+    },
+    {
+      "word": "چھوٹی",
+      "startMs": 160,
+      "endMs": 660
+    },
+    {
+      "word": "کاروباری",
+      "startMs": 660,
+      "endMs": 980
+    },
+    {
+      "word": "ویب",
+      "startMs": 1220,
+      "endMs": 1520
+    },
+    {
+      "word": "سائٹ",
+      "startMs": 1520,
+      "endMs": 1820
+    },
+    {
+      "word": "اپڈیٹ",
+      "startMs": 1820,
+      "endMs": 2280
+    },
+    {
+      "word": "کرنا",
+      "startMs": 2280,
+      "endMs": 2720
+    },
+    {
+      "word": "مشکل",
+      "startMs": 2720,
+      "endMs": 3380
+    },
+    {
+      "word": "لگتا",
+      "startMs": 3380,
+      "endMs": 3740
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 3740,
+      "endMs": 4100
+    },
+    {
+      "word": "چھوٹی",
+      "startMs": 5100,
+      "endMs": 5480
+    },
+    {
+      "word": "کاروباری",
+      "startMs": 5480,
+      "endMs": 5780
+    },
+    {
+      "word": "ویب",
+      "startMs": 5960,
+      "endMs": 6260
+    },
+    {
+      "word": "سائٹس",
+      "startMs": 6260,
+      "endMs": 6560
+    },
+    {
+      "word": "پر",
+      "startMs": 6560,
+      "endMs": 6800
+    },
+    {
+      "word": "پیجز",
+      "startMs": 6890,
+      "endMs": 7260
+    },
+    {
+      "word": "کاپی",
+      "startMs": 7260,
+      "endMs": 7540
+    },
+    {
+      "word": "کرنے",
+      "startMs": 7540,
+      "endMs": 7900
+    },
+    {
+      "word": "سے",
+      "startMs": 7900,
+      "endMs": 8060
+    },
+    {
+      "word": "ہیڈر",
+      "startMs": 8060,
+      "endMs": 8560
+    },
+    {
+      "word": "اور",
+      "startMs": 8560,
+      "endMs": 8680
+    },
+    {
+      "word": "بلاکس",
+      "startMs": 8680,
+      "endMs": 9120
+    },
+    {
+      "word": "بکھر",
+      "startMs": 9120,
+      "endMs": 9480
+    },
+    {
+      "word": "جاتے",
+      "startMs": 9480,
+      "endMs": 9820
+    },
+    {
+      "word": "ہیں",
+      "startMs": 9820,
+      "endMs": 9940
+    },
+    {
+      "word": "اور",
+      "startMs": 10360,
+      "endMs": 10540
+    },
+    {
+      "word": "فون",
+      "startMs": 10540,
+      "endMs": 10860
+    },
+    {
+      "word": "نمبر",
+      "startMs": 10860,
+      "endMs": 11180
+    },
+    {
+      "word": "جیسے",
+      "startMs": 11180,
+      "endMs": 11540
+    },
+    {
+      "word": "چھوٹے",
+      "startMs": 11540,
+      "endMs": 11880
+    },
+    {
+      "word": "ڈیٹیلز",
+      "startMs": 11880,
+      "endMs": 12360
+    },
+    {
+      "word": "تبدیل",
+      "startMs": 12360,
+      "endMs": 12660
+    },
+    {
+      "word": "کرنا",
+      "startMs": 12660,
+      "endMs": 12920
+    },
+    {
+      "word": "مشکل",
+      "startMs": 12920,
+      "endMs": 13240
+    },
+    {
+      "word": "ہو",
+      "startMs": 13240,
+      "endMs": 13360
+    },
+    {
+      "word": "جاتا",
+      "startMs": 13360,
+      "endMs": 13600
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 13600,
+      "endMs": 13960
+    },
+    {
+      "word": "Wp",
+      "startMs": 14920,
+      "endMs": 15640
+    },
+    {
+      "word": "One",
+      "startMs": 15640,
+      "endMs": 15670
+    },
+    {
+      "word": "Layout",
+      "startMs": 15640,
+      "endMs": 16180
+    },
+    {
+      "word": "ایک",
+      "startMs": 16180,
+      "endMs": 16420
+    },
+    {
+      "word": "ماسٹر",
+      "startMs": 16420,
+      "endMs": 16880
+    },
+    {
+      "word": "لے",
+      "startMs": 16880,
+      "endMs": 17110
+    },
+    {
+      "word": "آؤٹ",
+      "startMs": 17110,
+      "endMs": 17340
+    },
+    {
+      "word": "اور",
+      "startMs": 17340,
+      "endMs": 17500
+    },
+    {
+      "word": "مشترکہ",
+      "startMs": 17500,
+      "endMs": 18060
+    },
+    {
+      "word": "حصوں",
+      "startMs": 18060,
+      "endMs": 18380
+    },
+    {
+      "word": "کا",
+      "startMs": 18380,
+      "endMs": 18500
+    },
+    {
+      "word": "استعمال",
+      "startMs": 18500,
+      "endMs": 18880
+    },
+    {
+      "word": "کرتی",
+      "startMs": 18880,
+      "endMs": 19200
+    },
+    {
+      "word": "ہے",
+      "startMs": 19200,
+      "endMs": 19360
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 19360,
+      "endMs": 19980
+    },
+    {
+      "word": "تمام",
+      "startMs": 20060,
+      "endMs": 20420
+    },
+    {
+      "word": "پیجز",
+      "startMs": 20420,
+      "endMs": 20860
+    },
+    {
+      "word": "پر",
+      "startMs": 20860,
+      "endMs": 21040
+    },
+    {
+      "word": "اپڈیٹس",
+      "startMs": 21040,
+      "endMs": 21620
+    },
+    {
+      "word": "یک",
+      "startMs": 21620,
+      "endMs": 21850
+    },
+    {
+      "word": "ساتھ",
+      "startMs": 21850,
+      "endMs": 22080
+    },
+    {
+      "word": "اپلائی",
+      "startMs": 22080,
+      "endMs": 22440
+    },
+    {
+      "word": "ہوں۔",
+      "startMs": 22440,
+      "endMs": 22600
+    },
+    {
+      "word": "اس",
+      "startMs": 23730,
+      "endMs": 23860
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 23860,
+      "endMs": 24240
+    },
+    {
+      "word": "کی",
+      "startMs": 24240,
+      "endMs": 24380
+    },
+    {
+      "word": "ٹیکنالوجی",
+      "startMs": 24380,
+      "endMs": 24940
+    },
+    {
+      "word": "میں",
+      "startMs": 24940,
+      "endMs": 25080
+    },
+    {
+      "word": "پی",
+      "startMs": 25080,
+      "endMs": 25390
+    },
+    {
+      "word": "ایچ",
+      "startMs": 25390,
+      "endMs": 25750
+    },
+    {
+      "word": "پی",
+      "startMs": 25750,
+      "endMs": 25920
+    },
+    {
+      "word": "جاوا",
+      "startMs": 25980,
+      "endMs": 26360
+    },
+    {
+      "word": "اسکرپٹ",
+      "startMs": 26360,
+      "endMs": 26780
+    },
+    {
+      "word": "اور",
+      "startMs": 26780,
+      "endMs": 26900
+    },
+    {
+      "word": "سی",
+      "startMs": 26900,
+      "endMs": 27270
+    },
+    {
+      "word": "ایس",
+      "startMs": 27270,
+      "endMs": 27520
+    },
+    {
+      "word": "ایس",
+      "startMs": 27520,
+      "endMs": 27740
+    },
+    {
+      "word": "استعمال",
+      "startMs": 27740,
+      "endMs": 27960
+    },
+    {
+      "word": "ہوئے",
+      "startMs": 27960,
+      "endMs": 28180
+    },
+    {
+      "word": "ہیں۔",
+      "startMs": 28180,
+      "endMs": 28320
+    },
+    {
+      "word": "مکمل",
+      "startMs": 28920,
+      "endMs": 29360
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 29360,
+      "endMs": 29940
+    },
+    {
+      "word": "اور",
+      "startMs": 30050,
+      "endMs": 30200
+    },
+    {
+      "word": "میرا",
+      "startMs": 30200,
+      "endMs": 30520
+    },
+    {
+      "word": "پورٹ",
+      "startMs": 30590,
+      "endMs": 30820
+    },
+    {
+      "word": "فولیو",
+      "startMs": 30820,
+      "endMs": 31000
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 31000,
+      "endMs": 31380
+    },
+    {
+      "word": "کے",
+      "startMs": 31380,
+      "endMs": 31440
+    },
+    {
+      "word": "لیے",
+      "startMs": 31440,
+      "endMs": 31820
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 31970,
+      "endMs": 33420
+    },
+    {
+      "word": "ملاحظہ",
+      "startMs": 33420,
+      "endMs": 33750
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 34080,
+      "endMs": 34320
+    }
+  ],
+  "spokenWords": [
+    {
+      "word": "کیا",
+      "startMs": 0,
+      "endMs": 242
+    },
+    {
+      "word": "چھوٹی",
+      "startMs": 283,
+      "endMs": 687
+    },
+    {
+      "word": "کاروباری",
+      "startMs": 727,
+      "endMs": 1373
+    },
+    {
+      "word": "ویب",
+      "startMs": 1413,
+      "endMs": 1655
+    },
+    {
+      "word": "سائٹ",
+      "startMs": 1696,
+      "endMs": 2019
+    },
+    {
+      "word": "اپڈیٹ",
+      "startMs": 2059,
+      "endMs": 2463
+    },
+    {
+      "word": "کرنا",
+      "startMs": 2503,
+      "endMs": 2826
+    },
+    {
+      "word": "مشکل",
+      "startMs": 2866,
+      "endMs": 3189
+    },
+    {
+      "word": "لگتا",
+      "startMs": 3229,
+      "endMs": 3552
+    },
+    {
+      "word": "ہے؟",
+      "startMs": 3592,
+      "endMs": 3753
+    },
+    {
+      "word": "چھوٹی",
+      "startMs": 4012,
+      "endMs": 4416
+    },
+    {
+      "word": "کاروباری",
+      "startMs": 4456,
+      "endMs": 5102
+    },
+    {
+      "word": "ویب",
+      "startMs": 5142,
+      "endMs": 5384
+    },
+    {
+      "word": "سائٹس",
+      "startMs": 5425,
+      "endMs": 5829
+    },
+    {
+      "word": "پر",
+      "startMs": 5869,
+      "endMs": 6030
+    },
+    {
+      "word": "پیجز",
+      "startMs": 6071,
+      "endMs": 6394
+    },
+    {
+      "word": "کاپی",
+      "startMs": 6434,
+      "endMs": 6757
+    },
+    {
+      "word": "کرنے",
+      "startMs": 6797,
+      "endMs": 7120
+    },
+    {
+      "word": "سے",
+      "startMs": 7160,
+      "endMs": 7321
+    },
+    {
+      "word": "ہیڈر",
+      "startMs": 7362,
+      "endMs": 7685
+    },
+    {
+      "word": "اور",
+      "startMs": 7725,
+      "endMs": 7967
+    },
+    {
+      "word": "بلاکس",
+      "startMs": 8008,
+      "endMs": 8412
+    },
+    {
+      "word": "بکھر",
+      "startMs": 8452,
+      "endMs": 8775
+    },
+    {
+      "word": "جاتے",
+      "startMs": 8815,
+      "endMs": 9138
+    },
+    {
+      "word": "ہیں",
+      "startMs": 9178,
+      "endMs": 9420
+    },
+    {
+      "word": "اور",
+      "startMs": 9461,
+      "endMs": 9703
+    },
+    {
+      "word": "فون",
+      "startMs": 9744,
+      "endMs": 9986
+    },
+    {
+      "word": "نمبر",
+      "startMs": 10027,
+      "endMs": 10350
+    },
+    {
+      "word": "جیسے",
+      "startMs": 10390,
+      "endMs": 10713
+    },
+    {
+      "word": "چھوٹے",
+      "startMs": 10753,
+      "endMs": 11157
+    },
+    {
+      "word": "ڈیٹیلز",
+      "startMs": 11197,
+      "endMs": 11681
+    },
+    {
+      "word": "تبدیل",
+      "startMs": 11722,
+      "endMs": 12126
+    },
+    {
+      "word": "کرنا",
+      "startMs": 12166,
+      "endMs": 12489
+    },
+    {
+      "word": "مشکل",
+      "startMs": 12529,
+      "endMs": 12852
+    },
+    {
+      "word": "ہو",
+      "startMs": 12892,
+      "endMs": 13053
+    },
+    {
+      "word": "جاتا",
+      "startMs": 13094,
+      "endMs": 13417
+    },
+    {
+      "word": "ہے۔",
+      "startMs": 13457,
+      "endMs": 13618
+    },
+    {
+      "word": "Wp",
+      "startMs": 13877,
+      "endMs": 14038
+    },
+    {
+      "word": "One",
+      "startMs": 14079,
+      "endMs": 14321
+    },
+    {
+      "word": "Layout",
+      "startMs": 14362,
+      "endMs": 14846
+    },
+    {
+      "word": "ایک",
+      "startMs": 14887,
+      "endMs": 15129
+    },
+    {
+      "word": "ماسٹر",
+      "startMs": 15170,
+      "endMs": 15574
+    },
+    {
+      "word": "لے",
+      "startMs": 15614,
+      "endMs": 15775
+    },
+    {
+      "word": "آؤٹ",
+      "startMs": 15816,
+      "endMs": 16058
+    },
+    {
+      "word": "اور",
+      "startMs": 16099,
+      "endMs": 16341
+    },
+    {
+      "word": "مشترکہ",
+      "startMs": 16382,
+      "endMs": 16866
+    },
+    {
+      "word": "حصوں",
+      "startMs": 16907,
+      "endMs": 17230
+    },
+    {
+      "word": "کا",
+      "startMs": 17270,
+      "endMs": 17431
+    },
+    {
+      "word": "استعمال",
+      "startMs": 17472,
+      "endMs": 18037
+    },
+    {
+      "word": "کرتی",
+      "startMs": 18078,
+      "endMs": 18401
+    },
+    {
+      "word": "ہے",
+      "startMs": 18441,
+      "endMs": 18602
+    },
+    {
+      "word": "تاکہ",
+      "startMs": 18643,
+      "endMs": 18966
+    },
+    {
+      "word": "تمام",
+      "startMs": 19006,
+      "endMs": 19329
+    },
+    {
+      "word": "پیجز",
+      "startMs": 19369,
+      "endMs": 19692
+    },
+    {
+      "word": "پر",
+      "startMs": 19732,
+      "endMs": 19893
+    },
+    {
+      "word": "اپڈیٹس",
+      "startMs": 19934,
+      "endMs": 20418
+    },
+    {
+      "word": "یک",
+      "startMs": 20459,
+      "endMs": 20620
+    },
+    {
+      "word": "ساتھ",
+      "startMs": 20661,
+      "endMs": 20984
+    },
+    {
+      "word": "اپلائی",
+      "startMs": 21024,
+      "endMs": 21508
+    },
+    {
+      "word": "ہوں۔",
+      "startMs": 21549,
+      "endMs": 21791
+    },
+    {
+      "word": "اس",
+      "startMs": 22050,
+      "endMs": 22211
+    },
+    {
+      "word": "پراجیکٹ",
+      "startMs": 22252,
+      "endMs": 22817
+    },
+    {
+      "word": "کی",
+      "startMs": 22858,
+      "endMs": 23019
+    },
+    {
+      "word": "ٹیکنالوجی",
+      "startMs": 23060,
+      "endMs": 23787
+    },
+    {
+      "word": "میں",
+      "startMs": 23827,
+      "endMs": 24069
+    },
+    {
+      "word": "پی",
+      "startMs": 24110,
+      "endMs": 24271
+    },
+    {
+      "word": "ایچ",
+      "startMs": 24312,
+      "endMs": 24554
+    },
+    {
+      "word": "پی",
+      "startMs": 24595,
+      "endMs": 24756
+    },
+    {
+      "word": "جاوا",
+      "startMs": 24902,
+      "endMs": 25225
+    },
+    {
+      "word": "اسکرپٹ",
+      "startMs": 25265,
+      "endMs": 25749
+    },
+    {
+      "word": "اور",
+      "startMs": 25895,
+      "endMs": 26137
+    },
+    {
+      "word": "سی",
+      "startMs": 26178,
+      "endMs": 26339
+    },
+    {
+      "word": "ایس",
+      "startMs": 26380,
+      "endMs": 26622
+    },
+    {
+      "word": "ایس",
+      "startMs": 26663,
+      "endMs": 26905
+    },
+    {
+      "word": "استعمال",
+      "startMs": 26946,
+      "endMs": 27511
+    },
+    {
+      "word": "ہوئے",
+      "startMs": 27552,
+      "endMs": 27875
+    },
+    {
+      "word": "ہیں۔",
+      "startMs": 27915,
+      "endMs": 28157
+    },
+    {
+      "word": "مکمل",
+      "startMs": 28416,
+      "endMs": 28739
+    },
+    {
+      "word": "تفصیلات",
+      "startMs": 28779,
+      "endMs": 29344
+    },
+    {
+      "word": "اور",
+      "startMs": 29385,
+      "endMs": 29627
+    },
+    {
+      "word": "میرا",
+      "startMs": 29668,
+      "endMs": 29991
+    },
+    {
+      "word": "پورٹ",
+      "startMs": 30031,
+      "endMs": 30354
+    },
+    {
+      "word": "فولیو",
+      "startMs": 30394,
+      "endMs": 30798
+    },
+    {
+      "word": "دیکھنے",
+      "startMs": 30838,
+      "endMs": 31322
+    },
+    {
+      "word": "کے",
+      "startMs": 31363,
+      "endMs": 31524
+    },
+    {
+      "word": "لیے",
+      "startMs": 31565,
+      "endMs": 31807
+    },
+    {
+      "word": "ایم",
+      "startMs": 31848,
+      "endMs": 32090
+    },
+    {
+      "word": "عبداللہ",
+      "startMs": 32131,
+      "endMs": 32696
+    },
+    {
+      "word": "ڈاٹ",
+      "startMs": 32737,
+      "endMs": 32979
+    },
+    {
+      "word": "ایم",
+      "startMs": 33020,
+      "endMs": 33262
+    },
+    {
+      "word": "ای",
+      "startMs": 33303,
+      "endMs": 33464
+    },
+    {
+      "word": "ملاحظہ",
+      "startMs": 33505,
+      "endMs": 33989
+    },
+    {
+      "word": "کریں۔",
+      "startMs": 34030,
+      "endMs": 34350
+    }
+  ]
+}

@@ -1,0 +1,637 @@
+{
+  "version": 1,
+  "repoName": "wp-one-layout",
+  "variantSubdir": "en",
+  "generatedAt": "2026-12-26T21:24:37.662Z",
+  "audioPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/en/voice.mp3",
+  "srtPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/en/captions.srt",
+  "provider": "gemini-tts",
+  "voice": "gemini-3.8-flash-tts:Charon",
+  "model": "gemini-3.8-flash-tts",
+  "language": "en",
+  "rate": "default",
+  "pitch": "default",
+  "spokenTextHash": "d9d69bd9efbb96f524c63f50",
+  "briefHash": "d9a2fc44084e02ca647a7a18",
+  "scriptSource": "gemini",
+  "requestedProviderMode": "gemini-tts",
+  "loudnessLufs": -16,
+  "twoPassLoudnorm": true,
+  "durationMs": 38620,
+  "timingSource": "aligner",
+  "timingNote": "Aligned 99 caption words with faster-whisper small (99% of spoken words heard); sync-QA passed.",
+  "cacheHit": false,
+  "cacheKey": "e1add5e6d20a4aa92a507367",
+  "fallbackUsed": false,
+  "fallbackReasons": [],
+  "ttsSpokenText": "Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at M Abdullah dot me for more details.",
+  "script": {
+    "language": "en",
+    "hook": "Fix messy WordPress business websites easily.",
+    "problem": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+    "whatItDoes": "I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors, using one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+    "proofDetail": "The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping.",
+    "callToAction": "Check out my portfolio at m-abdullah.me for more details.",
+    "fullScript": "Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at m-abdullah.me for more details.",
+    "spokenScript": "Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at m-abdullah.me for more details.",
+    "captionScript": "Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at m-abdullah.me for more details.",
+    "estimatedDurationSec": 44,
+    "shots": [
+      {
+        "text": "Fix messy WordPress business websites easily.",
+        "spokenText": "Fix messy WordPress business websites easily.",
+        "startHint": 0,
+        "screenAction": "Show title card displaying the project name."
+      },
+      {
+        "text": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+        "spokenText": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+        "startHint": 3,
+        "screenAction": "Show screen recording of messy duplicated WordPress pages."
+      },
+      {
+        "text": "I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+        "spokenText": "I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+        "startHint": 12,
+        "screenAction": "Highlight the master layout architecture in the codebase."
+      },
+      {
+        "text": "It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+        "spokenText": "It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+        "startHint": 21,
+        "screenAction": "Demonstrate updating site-wide details instantly."
+      },
+      {
+        "text": "The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS.",
+        "spokenText": "The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS.",
+        "startHint": 30,
+        "screenAction": "Display the quote form and server-side validation logic."
+      },
+      {
+        "text": "Check out my portfolio at m-abdullah.me for more details.",
+        "spokenText": "Check out my portfolio at m-abdullah.me for more details.",
+        "startHint": 40,
+        "screenAction": "Show browser navigating to m-abdullah.me."
+      }
+    ]
+  },
+  "timedShots": [
+    {
+      "text": "Fix messy WordPress business websites easily.",
+      "spokenText": "Fix messy WordPress business websites easily.",
+      "startHint": 0,
+      "screenAction": "Show title card displaying the project name.",
+      "startMs": 60,
+      "endMs": 2400,
+      "startSec": 0.06,
+      "endSec": 2.4
+    },
+    {
+      "text": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+      "spokenText": "Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious.",
+      "startHint": 3,
+      "screenAction": "Show screen recording of messy duplicated WordPress pages.",
+      "startMs": 3150,
+      "endMs": 11880,
+      "startSec": 3.15,
+      "endSec": 11.88
+    },
+    {
+      "text": "I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+      "spokenText": "I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+      "startHint": 12,
+      "screenAction": "Highlight the master layout architecture in the codebase.",
+      "startMs": 12840,
+      "endMs": 18020,
+      "startSec": 12.84,
+      "endSec": 18.02
+    },
+    {
+      "text": "It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+      "spokenText": "It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+      "startHint": 21,
+      "screenAction": "Demonstrate updating site-wide details instantly.",
+      "startMs": 18600,
+      "endMs": 25760,
+      "startSec": 18.6,
+      "endSec": 25.76
+    },
+    {
+      "text": "The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS.",
+      "spokenText": "The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS.",
+      "startHint": 30,
+      "screenAction": "Display the quote form and server-side validation logic.",
+      "startMs": 26500,
+      "endMs": 34240,
+      "startSec": 26.5,
+      "endSec": 34.24
+    },
+    {
+      "text": "Check out my portfolio at m-abdullah.me for more details.",
+      "spokenText": "Check out my portfolio at m-abdullah.me for more details.",
+      "startHint": 40,
+      "screenAction": "Show browser navigating to m-abdullah.me.",
+      "startMs": 35130,
+      "endMs": 38400,
+      "startSec": 35.13,
+      "endSec": 38.4
+    }
+  ],
+  "words": [
+    {
+      "word": "Fix",
+      "startMs": 60,
+      "endMs": 200
+    },
+    {
+      "word": "messy",
+      "startMs": 200,
+      "endMs": 620
+    },
+    {
+      "word": "WordPress",
+      "startMs": 620,
+      "endMs": 860
+    },
+    {
+      "word": "business",
+      "startMs": 860,
+      "endMs": 1380
+    },
+    {
+      "word": "websites",
+      "startMs": 1380,
+      "endMs": 1940
+    },
+    {
+      "word": "easily.",
+      "startMs": 1940,
+      "endMs": 2400
+    },
+    {
+      "word": "Small",
+      "startMs": 3150,
+      "endMs": 3380
+    },
+    {
+      "word": "business",
+      "startMs": 3380,
+      "endMs": 3660
+    },
+    {
+      "word": "websites",
+      "startMs": 3660,
+      "endMs": 4180
+    },
+    {
+      "word": "often",
+      "startMs": 4180,
+      "endMs": 4560
+    },
+    {
+      "word": "grow",
+      "startMs": 4560,
+      "endMs": 4840
+    },
+    {
+      "word": "by",
+      "startMs": 4840,
+      "endMs": 5060
+    },
+    {
+      "word": "copying",
+      "startMs": 5130,
+      "endMs": 5520
+    },
+    {
+      "word": "pages",
+      "startMs": 5520,
+      "endMs": 6020
+    },
+    {
+      "word": "leading",
+      "startMs": 6340,
+      "endMs": 6500
+    },
+    {
+      "word": "to",
+      "startMs": 6500,
+      "endMs": 6720
+    },
+    {
+      "word": "inconsistent",
+      "startMs": 6720,
+      "endMs": 7300
+    },
+    {
+      "word": "header",
+      "startMs": 7300,
+      "endMs": 7600
+    },
+    {
+      "word": "spacing",
+      "startMs": 7600,
+      "endMs": 7960
+    },
+    {
+      "word": "and",
+      "startMs": 7960,
+      "endMs": 8300
+    },
+    {
+      "word": "duplicate",
+      "startMs": 8300,
+      "endMs": 8600
+    },
+    {
+      "word": "blocks",
+      "startMs": 8600,
+      "endMs": 9080
+    },
+    {
+      "word": "that",
+      "startMs": 9080,
+      "endMs": 9300
+    },
+    {
+      "word": "make",
+      "startMs": 9300,
+      "endMs": 9420
+    },
+    {
+      "word": "updating",
+      "startMs": 9420,
+      "endMs": 9900
+    },
+    {
+      "word": "simple",
+      "startMs": 9900,
+      "endMs": 10240
+    },
+    {
+      "word": "details",
+      "startMs": 10240,
+      "endMs": 10660
+    },
+    {
+      "word": "like",
+      "startMs": 10660,
+      "endMs": 10920
+    },
+    {
+      "word": "a",
+      "startMs": 10920,
+      "endMs": 11060
+    },
+    {
+      "word": "phone",
+      "startMs": 11060,
+      "endMs": 11260
+    },
+    {
+      "word": "number",
+      "startMs": 11260,
+      "endMs": 11520
+    },
+    {
+      "word": "tedious.",
+      "startMs": 11520,
+      "endMs": 11880
+    },
+    {
+      "word": "I",
+      "startMs": 12840,
+      "endMs": 12920
+    },
+    {
+      "word": "built",
+      "startMs": 12920,
+      "endMs": 13120
+    },
+    {
+      "word": "a",
+      "startMs": 13120,
+      "endMs": 13260
+    },
+    {
+      "word": "WordPress",
+      "startMs": 13260,
+      "endMs": 13500
+    },
+    {
+      "word": "theme",
+      "startMs": 13500,
+      "endMs": 13960
+    },
+    {
+      "word": "featuring",
+      "startMs": 13960,
+      "endMs": 14280
+    },
+    {
+      "word": "a",
+      "startMs": 14280,
+      "endMs": 14600
+    },
+    {
+      "word": "single",
+      "startMs": 14600,
+      "endMs": 14880
+    },
+    {
+      "word": "master",
+      "startMs": 14880,
+      "endMs": 15280
+    },
+    {
+      "word": "layout",
+      "startMs": 15280,
+      "endMs": 15680
+    },
+    {
+      "word": "and",
+      "startMs": 15680,
+      "endMs": 15940
+    },
+    {
+      "word": "built-in",
+      "startMs": 15940,
+      "endMs": 16180
+    },
+    {
+      "word": "quote",
+      "startMs": 16340,
+      "endMs": 16560
+    },
+    {
+      "word": "form",
+      "startMs": 16560,
+      "endMs": 16900
+    },
+    {
+      "word": "for",
+      "startMs": 16900,
+      "endMs": 17100
+    },
+    {
+      "word": "outdoor",
+      "startMs": 17100,
+      "endMs": 17400
+    },
+    {
+      "word": "contractors.",
+      "startMs": 17400,
+      "endMs": 18020
+    },
+    {
+      "word": "It",
+      "startMs": 18600,
+      "endMs": 18720
+    },
+    {
+      "word": "uses",
+      "startMs": 18720,
+      "endMs": 18900
+    },
+    {
+      "word": "one",
+      "startMs": 18900,
+      "endMs": 19220
+    },
+    {
+      "word": "master",
+      "startMs": 19220,
+      "endMs": 19520
+    },
+    {
+      "word": "layout",
+      "startMs": 19520,
+      "endMs": 19900
+    },
+    {
+      "word": "with",
+      "startMs": 19900,
+      "endMs": 20160
+    },
+    {
+      "word": "reusable",
+      "startMs": 20160,
+      "endMs": 20480
+    },
+    {
+      "word": "parts",
+      "startMs": 20480,
+      "endMs": 20940
+    },
+    {
+      "word": "and",
+      "startMs": 20940,
+      "endMs": 21220
+    },
+    {
+      "word": "centralized",
+      "startMs": 21220,
+      "endMs": 21580
+    },
+    {
+      "word": "functions",
+      "startMs": 21580,
+      "endMs": 22100
+    },
+    {
+      "word": "so",
+      "startMs": 22190,
+      "endMs": 22640
+    },
+    {
+      "word": "that",
+      "startMs": 22640,
+      "endMs": 22780
+    },
+    {
+      "word": "site-wide",
+      "startMs": 22780,
+      "endMs": 22980
+    },
+    {
+      "word": "updates",
+      "startMs": 23180,
+      "endMs": 23560
+    },
+    {
+      "word": "apply",
+      "startMs": 23560,
+      "endMs": 23920
+    },
+    {
+      "word": "uniformly",
+      "startMs": 23920,
+      "endMs": 24600
+    },
+    {
+      "word": "across",
+      "startMs": 24600,
+      "endMs": 24980
+    },
+    {
+      "word": "all",
+      "startMs": 24980,
+      "endMs": 25380
+    },
+    {
+      "word": "pages.",
+      "startMs": 25380,
+      "endMs": 25760
+    },
+    {
+      "word": "The",
+      "startMs": 26500,
+      "endMs": 26600
+    },
+    {
+      "word": "theme",
+      "startMs": 26600,
+      "endMs": 26800
+    },
+    {
+      "word": "includes",
+      "startMs": 26800,
+      "endMs": 27120
+    },
+    {
+      "word": "a",
+      "startMs": 27120,
+      "endMs": 27280
+    },
+    {
+      "word": "built-in",
+      "startMs": 27280,
+      "endMs": 27480
+    },
+    {
+      "word": "quote",
+      "startMs": 27600,
+      "endMs": 27820
+    },
+    {
+      "word": "form",
+      "startMs": 27820,
+      "endMs": 28200
+    },
+    {
+      "word": "with",
+      "startMs": 28200,
+      "endMs": 28420
+    },
+    {
+      "word": "server-side",
+      "startMs": 28420,
+      "endMs": 28660
+    },
+    {
+      "word": "validation",
+      "startMs": 28920,
+      "endMs": 29440
+    },
+    {
+      "word": "and",
+      "startMs": 29440,
+      "endMs": 29780
+    },
+    {
+      "word": "automated",
+      "startMs": 29780,
+      "endMs": 30220
+    },
+    {
+      "word": "301",
+      "startMs": 30220,
+      "endMs": 30860
+    },
+    {
+      "word": "redirect",
+      "startMs": 30860,
+      "endMs": 31160
+    },
+    {
+      "word": "mapping",
+      "startMs": 31160,
+      "endMs": 31600
+    },
+    {
+      "word": "built",
+      "startMs": 31880,
+      "endMs": 32020
+    },
+    {
+      "word": "using",
+      "startMs": 32020,
+      "endMs": 32320
+    },
+    {
+      "word": "PHP",
+      "startMs": 32320,
+      "endMs": 32580
+    },
+    {
+      "word": "JavaScript",
+      "startMs": 33140,
+      "endMs": 33480
+    },
+    {
+      "word": "and",
+      "startMs": 33800,
+      "endMs": 33920
+    },
+    {
+      "word": "CSS.",
+      "startMs": 33920,
+      "endMs": 34240
+    },
+    {
+      "word": "Check",
+      "startMs": 35130,
+      "endMs": 35240
+    },
+    {
+      "word": "out",
+      "startMs": 35240,
+      "endMs": 35400
+    },
+    {
+      "word": "my",
+      "startMs": 35400,
+      "endMs": 35500
+    },
+    {
+      "word": "portfolio",
+      "startMs": 35500,
+      "endMs": 35980
+    },
+    {
+      "word": "at",
+      "startMs": 35980,
+      "endMs": 36360
+    },
+    {
+      "word": "m-abdullah.me",
+      "startMs": 36440,
+      "endMs": 36760
+    },
+    {
+      "word": "for",
+      "startMs": 37680,
+      "endMs": 38000
+    },
+    {
+      "word": "more",
+      "startMs": 38000,
+      "endMs": 38160
+    },
+    {
+      "word": "details.",
+      "startMs": 38160,
+      "endMs": 38400
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+Repository: wp-one-layout
+Language: en
+Burned-in Caption Script Mode: english
+
+=== Video Spoken Script ===
+Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at m-abdullah.me for more details.
+
+=== Video Caption Script ===
+Fix messy WordPress business websites easily. Small business websites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. I built a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages. The theme includes a built-in quote form with server-side validation and automated 301 redirect mapping, built using PHP, JavaScript, and CSS. Check out my portfolio at m-abdullah.me for more details.
+
+=== LINKEDIN Post Caption ===
+I built Thornlake, a WordPress theme featuring a single master layout and built-in quote form designed for outdoor contractors to eliminate site maintenance headaches.
+
+Small business sites often grow by copying pages, leading to inconsistent header spacing and duplicate blocks that make updating simple details like a phone number tedious. This theme uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.
+
+The project includes verified features such as a master layout structure shared across all page types, a built-in quote form with server-side validation and rate limiting without requiring external plugins, automated 301 redirect mapping, and built-in local business structured data. It runs on PHP, JavaScript, and CSS with 21 tests.
+
+https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/
+
+=== FACEBOOK Post Caption ===
+I built Thornlake, a WordPress theme for outdoor contractors featuring a single master layout and a built-in quote form to solve small business website maintenance headaches. It uses centralized functions so site-wide updates apply uniformly, along with automated 301 redirects and built-in local business structured data.
+
+=== INSTAGRAM Post Caption ===
+I built Thornlake, a WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It solves small business website maintenance headaches by using centralized functions for uniform updates across all pages without external plugins. Check out the live demo via link in bio! 🛠️
+
+#WordPress #PHP #WebDevelopment #OpenSource #WebDesign #Coding
+
+=== X Post Caption ===
+I built Thornlake: a WordPress theme featuring a single master layout and a built-in quote form for outdoor contractors to solve page duplication and maintenance headaches. Built with PHP, JavaScript, and CSS. https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/
+
+=== YOUTUBE Post Caption ===
+I built Thornlake, a WordPress theme for outdoor contractors featuring a single master layout and a built-in quote form to solve small business website maintenance headaches. It uses centralized functions so site-wide updates apply uniformly, along with automated 301 redirects and built-in local business structured data.

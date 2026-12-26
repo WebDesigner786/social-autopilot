@@ -1,0 +1,67 @@
+1
+00:00:00,000 --> 00:00:01,520
+Kia choti karobari website
+
+2
+00:00:01,820 --> 00:00:03,740
+update karna mushkil lagta
+
+3
+00:00:05,100 --> 00:00:05,290
+hai?
+
+4
+00:00:05,290 --> 00:00:06,260
+Choti business websites
+
+5
+00:00:06,560 --> 00:00:08,060
+par pages copy karne se
+
+6
+00:00:08,060 --> 00:00:09,480
+header aur blocks bikhar
+
+7
+00:00:13,240 --> 00:00:14,920
+jate hain.
+
+8
+00:00:14,920 --> 00:00:16,880
+Wp One Layout aik master
+
+9
+00:00:16,880 --> 00:00:18,500
+layout aur mushtarka hisson ka
+
+10
+00:00:18,500 --> 00:00:19,200
+istemal karti hai.
+
+11
+00:00:19,200 --> 00:00:25,080
+Is project ki technology mein
+
+12
+00:00:25,080 --> 00:00:27,740
+PHP JavaScript aur CSS istemal
+
+13
+00:00:27,740 --> 00:00:28,230
+hue hain.
+
+14
+00:00:28,920 --> 00:00:30,520
+Mukamal tafseelat aur mera
+
+15
+00:00:30,590 --> 00:00:32,150
+portfolio dekhne ke liye
+
+16
+00:00:32,150 --> 00:00:33,750
+m-abdullah.me mulahiza
+
+17
+00:00:34,080 --> 00:00:34,320
+karein.

@@ -1,0 +1,28 @@
+Repository: wp-one-layout
+Language: ur
+Burned-in Caption Script Mode: urdu-script
+
+=== Video Spoken Script ===
+کیا چھوٹی کاروباری ویب سائٹ اپڈیٹ کرنا مشکل لگتا ہے؟ چھوٹی کاروباری ویب سائٹس پر پیجز کاپی کرنے سے ہیڈر اور بلاکس بکھر جاتے ہیں اور فون نمبر جیسے چھوٹے ڈیٹیلز تبدیل کرنا مشکل ہو جاتا ہے۔ Wp One Layout ایک ماسٹر لے آؤٹ اور مشترکہ حصوں کا استعمال کرتی ہے تاکہ تمام پیجز پر اپڈیٹس یک ساتھ اپلائی ہوں۔ اس پراجیکٹ کی ٹیکنالوجی میں پی ایچ پی، جاوا اسکرپٹ، اور سی ایس ایس استعمال ہوئے ہیں۔ مکمل تفصیلات اور میرا پورٹ فولیو دیکھنے کے لیے m-abdullah.me ملاحظہ کریں۔
+
+=== Video Caption Script ===
+Kia choti karobari website update karna mushkil lagta hai? Choti business websites par pages copy karne se header aur blocks bikhar jate hain. Wp One Layout aik master layout aur mushtarka hisson ka istemal karti hai. Is project ki technology mein PHP, JavaScript, aur CSS istemal hue hain. Mukamal tafseelat aur mera portfolio dekhne ke liye m-abdullah.me mulahiza karein.
+
+=== LINKEDIN Post Caption ===
+Maine Thornlake build kiya hai jo ke outdoor contractors ke liye ek WordPress theme hai. Isme ek single master layout aur built-in quote form shamil hai taake bar bar pages copy karne ka masla khatam ho aur site-wide updates aik hi jagah se uniformly apply ho sakein. Is project mein PHP, JavaScript, aur CSS use hua hai aur isme 21 tests bhi shamil hain.
+
+https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/
+
+=== FACEBOOK Post Caption ===
+Maine Thornlake build kiya hai jo ke outdoor contractors ke liye ek WordPress theme hai. Isme ek single master layout aur built-in quote form shamil hai taake bar bar pages copy karne ka masla khatam ho aur site-wide updates aik hi jagah se uniformly apply ho sakein. Is project mein PHP, JavaScript, aur CSS use hua hai aur isme 21 tests bhi shamil hain.
+
+=== INSTAGRAM Post Caption ===
+Maine Thornlake build kiya hai, jo ke outdoor contractors ke liye ek WordPress theme hai jisme ek single master layout aur built-in quote form shamil hai. Yeh theme small business websites ke maintenance masle hal karti hai aur centralized functions ke zariye updates ko asan banati hai. Mazeed details ke liye link in bio check karein! 🛠️
+
+#WordPress #PHP #WebDevelopment #OpenSource #WebDesign #Coding
+
+=== X Post Caption ===
+Maine Thornlake build kiya hai jo ke outdoor contractors ke liye ek WordPress theme hai. Isme ek single master layout aur built-in quote form shamil hai taake bar bar pages co... https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/
+
+=== YOUTUBE Post Caption ===
+Maine Thornlake build kiya hai jo ke outdoor contractors ke liye ek WordPress theme hai. Isme ek single master layout aur built-in quote form shamil hai taake bar bar pages copy karne ka masla khatam ho aur site-wide updates aik hi jagah se uniformly apply ho sakein. Is project mein PHP, JavaScript, aur CSS use hua hai aur isme 21 tests bhi shamil hain.

@@ -1,0 +1,36 @@
+{
+  "slug": "wp-one-layout",
+  "displayName": "Thornlake WordPress Theme",
+  "tagline": "A WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+  "summary": "A WordPress theme featuring a single master layout and built-in quote form for outdoor contractors. It uses one master layout with reusable parts and centralized functions so that site-wide updates apply uniformly across all pages.",
+  "features": [
+    "Master layout structure shared across all page types",
+    "Built-in quote form with server-side validation and rate limiting without requiring external plugins",
+    "Automated 301 redirect mapping and built-in local business structured data",
+    "Lightweight front-end styling with no external fonts or heavy scripts"
+  ],
+  "stack": [
+    "PHP",
+    "JavaScript",
+    "CSS"
+  ],
+  "liveUrl": "https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/",
+  "sourceUrl": "https://github.com/WebDesigner786/wp-one-layout",
+  "announcedAt": "2026-12-26T21:46:57.768Z",
+  "media": {
+    "en": {
+      "vertical": "https://media.m-abdullah.me/media/wp-one-layout/en/vertical.677b702a7337.mp4",
+      "landscape": "https://media.m-abdullah.me/media/wp-one-layout/en/landscape.68782d25ffae.mp4",
+      "teaser": "https://media.m-abdullah.me/media/wp-one-layout/en/teaser-15s.5ed81225395d.mp4"
+    },
+    "ur": {
+      "vertical": "https://media.m-abdullah.me/media/wp-one-layout/ur/vertical.1cd8af8346b7.mp4",
+      "landscape": "https://media.m-abdullah.me/media/wp-one-layout/ur/landscape.88bb180f0cf5.mp4",
+      "teaser": "https://media.m-abdullah.me/media/wp-one-layout/ur/teaser-15s.60adcf1036b9.mp4"
+    }
+  },
+  "cards": {
+    "portrait": "https://media.m-abdullah.me/cards/wp-one-layout/portrait.0acd8e7d5fa9.jpg",
+    "landscape": "https://media.m-abdullah.me/cards/wp-one-layout/landscape.b8f784780cb9.jpg"
+  }
+}

@@ -1,6 +1,14 @@
 {
   "projects": [
     {
+      "slug": "wp-one-layout",
+      "displayName": "Thornlake WordPress Theme",
+      "tagline": "A WordPress theme featuring a single master layout and built-in quote form for outdoor contractors.",
+      "announcedAt": "2026-12-26T21:46:57.768Z",
+      "liveUrl": "https://wordpress.github.io/wordpress-playground/developers/local-development/wp-playground-cli/",
+      "sourceUrl": "https://github.com/WebDesigner786/wp-one-layout"
+    },
+    {
       "slug": "ab-hogi-parhai",
       "displayName": "Ab Hogi Parhai",
       "tagline": "Citation-backed study workspace for course PDFs, Q&A, and quizzes.",

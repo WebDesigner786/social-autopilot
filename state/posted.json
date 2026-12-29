@@ -145,21 +145,13 @@
         "video:ur": "ok"
       },
       "facebook": {
-        "video:ur": "ok"
+        "video:ur": "ok",
+        "video:en": "ok"
       },
       "instagram": {
         "video:ur": "ok",
         "video:en": "ok"
       }
-    },
-    "queue": [
-      {
-        "platform": "facebook",
-        "lang": "en",
-        "notBefore": "2026-12-29T14:06:00.000Z",
-        "queuedAt": "2026-12-26T21:48:01.011Z",
-        "wave": 2
-      }
-    ]
+    }
   }
 }

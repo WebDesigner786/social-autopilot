@@ -445,8 +445,8 @@
       "language": "en",
       "format": "video",
       "dueAt": "2026-12-29T14:05:00.000Z",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "createdAt": "2026-12-26T21:48:01.011Z",
       "wave": 2,
       "wave1Language": "ur",
@@ -487,7 +487,9 @@
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/wp-one-layout/en/landscape.68782d25ffae.mp4",
       "landscapeVideoDurationSec": 41.27,
       "landscapeVideoBytes": 6541991,
-      "preAlertSentAt": "2026-12-29T14:04:16.165Z"
+      "preAlertSentAt": "2026-12-29T14:04:16.165Z",
+      "completedAt": "2026-12-29T14:05:46.456Z",
+      "postUrl": "https://www.instagram.com/reel/DhiQKPgNJ2D/"
     },
     {
       "id": "wp-one-layout-facebook-en-w2-d4836a",

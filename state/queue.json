@@ -391,8 +391,8 @@
       "language": "ur",
       "format": "video",
       "dueAt": "2026-12-29T14:03:00.000Z",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "createdAt": "2026-12-26T21:48:01.011Z",
       "wave": 2,
       "wave1Language": "en",
@@ -432,7 +432,9 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/ur/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/wp-one-layout/ur/landscape.88bb180f0cf5.mp4",
       "landscapeVideoDurationSec": 37,
-      "landscapeVideoBytes": 5222225
+      "landscapeVideoBytes": 5222225,
+      "completedAt": "2026-12-29T14:04:16.165Z",
+      "postUrl": "https://www.linkedin.com/feed/update/urn%3Ali%3AugcPost%3A7543678337186172929/"
     },
     {
       "id": "wp-one-layout-instagram-en-w2-19cfbb",
@@ -484,7 +486,8 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/wp-one-layout/en/landscape.68782d25ffae.mp4",
       "landscapeVideoDurationSec": 41.27,
-      "landscapeVideoBytes": 6541991
+      "landscapeVideoBytes": 6541991,
+      "preAlertSentAt": "2026-12-29T14:04:16.165Z"
     },
     {
       "id": "wp-one-layout-facebook-en-w2-d4836a",
@@ -536,7 +539,8 @@
       "landscapeVideoPath": "/home/runner/work/social-autopilot/social-autopilot/media/wp-one-layout/en/landscape.mp4",
       "landscapeVideoUrl": "https://media.m-abdullah.me/media/wp-one-layout/en/landscape.68782d25ffae.mp4",
       "landscapeVideoDurationSec": 41.27,
-      "landscapeVideoBytes": 6541991
+      "landscapeVideoBytes": 6541991,
+      "preAlertSentAt": "2026-12-29T14:04:16.165Z"
     }
   ]
 }

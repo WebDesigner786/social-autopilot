@@ -141,7 +141,8 @@
     },
     "formats": {
       "linkedin": {
-        "video:en": "ok"
+        "video:en": "ok",
+        "video:ur": "ok"
       },
       "facebook": {
         "video:ur": "ok"
@@ -151,13 +152,6 @@
       }
     },
     "queue": [
-      {
-        "platform": "linkedin",
-        "lang": "ur",
-        "notBefore": "2026-12-29T14:03:00.000Z",
-        "queuedAt": "2026-12-26T21:48:01.011Z",
-        "wave": 2
-      },
       {
         "platform": "instagram",
         "lang": "en",
